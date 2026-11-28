@@ -35,7 +35,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: 570e4048694c87845847b2c35d600798, type: 3}
+        m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _OutlineWidthMask:
@@ -76,7 +76,7 @@ Material:
     - _OpaqueCullMode: 2
     - _OutlineDepthPush: 4
     - _OutlineMaxPixels: 3
-    - _OutlineTexBlend: 0.8
+    - _OutlineTexBlend: 0
     - _OutlineTexDarken: 0.55
     - _OutlineWidth: 0.0025
     - _PerPixelSorting: 0
@@ -105,7 +105,7 @@ Material:
     m_Colors:
     - _DoubleSidedConstants: {r: 1, g: 1, b: -1, a: 0}
     - _EmissionColor: {r: 1, g: 1, b: 1, a: 1}
-    - _OutlineColor: {r: 0, g: 0, b: 0, a: 1}
+    - _OutlineColor: {r: 0.44, g: 0.44, b: 0.44, a: 1}
     - _OutlineTint: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

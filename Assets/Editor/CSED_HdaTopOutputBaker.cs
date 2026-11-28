@@ -39,7 +39,7 @@ public static class CSED_HdaTopOutputBaker
     private const string rebuildMenuPath = "Tools/HDA/地区Prefabの当たり判定を作り直す";
 
     // まとめた BoxCollider を置く子オブジェクトの名前
-    private const string colliderRootName = "Colliders";
+    public const string colliderRootName = "Colliders";
 
     // 面のずれと隙間がこの距離(m)以内なら、1つの箱にまとめる
     private const float mergeTolerance = 0.1f;

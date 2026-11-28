@@ -192,7 +192,7 @@ public static class CSED_HdaTopOutputBaker
     /// <summary>
     /// 出力先の基準フォルダにある、地区Prefabのパスを返す(地区フォルダの中のPrefabだけ)。
     /// </summary>
-    private static List<string> GetDistrictPrefabPaths()
+    public static List<string> GetDistrictPrefabPaths()
     {
         List<string> paths = new List<string>();
         foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { baseFolder }))

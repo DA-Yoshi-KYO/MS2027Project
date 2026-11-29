@@ -101,6 +101,11 @@ public class CS_VillainSpawner : MonoBehaviour
     [Tooltip("グループがいなくなった(全滅・犯罪完遂)位置に、次のグループを生成しない時間(秒)。同時にいるグループ数を保てない場合は例外")]
     private float _respawnCooldown = 20f;
 
+    [Header("SE")]
+    [SerializeField]
+    [Tooltip("悪人が出現した時のSE(VillainSpawn)を鳴らすか(保留で既定オフ)")]
+    private bool _playSpawnSe = false;
+
     [Header("オフライン用")]
     [SerializeField, Min(1)]
     [Tooltip("NetworkManagerが動いていないテストシーンで、プレイヤーがまだ出現していない間に想定するプレイヤーの数")]
@@ -565,7 +570,7 @@ public class CS_VillainSpawner : MonoBehaviour
             villain.Spawn(true);
         }
 
-        CS_NetworkSoundPlayer.instance?.PlaySeForEveryone(CSE_SeId.VillainSpawn, position);
+        if (_playSpawnSe) CS_NetworkSoundPlayer.instance?.PlaySeForEveryone(CSE_SeId.VillainSpawn, position);
         return villain;
     }
 

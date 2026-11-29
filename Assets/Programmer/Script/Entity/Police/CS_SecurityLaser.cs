@@ -69,6 +69,14 @@ public class CS_SecurityLaser : MonoBehaviour
     [Tooltip("レーザーの色を変えるクラス")]
     private CS_SecurityBlink _blink = null;
 
+    [Header("＝＝＝ SE ＝＝＝")]
+    [SerializeField]
+    [Tooltip("稼働中の電気音(SecurityLaserElectric)をループで鳴らすか。音量・3Dの設定はSEのデータベースのものを使う")]
+    private bool _playHumSe = true;
+
+    // 稼働中の電気音を鳴らすAudioSource(子オブジェクトに作る。レーザーと一緒に動く)
+    private AudioSource _humSource = null;
+
     private void Awake()
     {
         _originPosition = transform.position;
@@ -89,6 +97,35 @@ public class CS_SecurityLaser : MonoBehaviour
     private void Update()
     {
         transform.position = GetPosition(GetTime());
+        UpdateHumSe();
+    }
+
+    /// <summary>
+    /// 稼働中の電気音を、レーザーの位置からループで鳴らし始めるメソッド(各マシンで鳴らす。通信しない)
+    /// サウンドマネージャーがまだ無い時は、次のフレームでもう一度試す
+    /// </summary>
+    private void UpdateHumSe()
+    {
+        if (!_playHumSe || _humSource != null) return;
+
+        CS_SoundManager manager = CS_SoundManager.instance;
+        if (manager == null) return;
+
+        GameObject sourceObject = new GameObject("LaserHumSe");
+        sourceObject.transform.SetParent(transform, false);
+        AudioSource source = sourceObject.AddComponent<AudioSource>();
+        source.playOnAwake = false;
+        if (!manager.TrySetupLoopSe(CSE_SeId.SecurityLaserElectric, source))
+        {
+            Destroy(sourceObject);
+            _playHumSe = false;   // データベースに無い・音が無い時は、試し続けない
+            return;
+        }
+
+        // 複数のレーザーの音が揃って聞こえないよう、始める位置をずらす
+        if (source.clip != null && source.clip.length > 0f) source.time = Random.Range(0f, source.clip.length * 0.99f);
+        source.Play();
+        _humSource = source;
     }
 
     private void FixedUpdate()

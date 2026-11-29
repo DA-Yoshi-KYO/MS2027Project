@@ -81,10 +81,18 @@ public class CS_PlayerHide : NetworkBehaviour
     [Header("見つかる距離")]
     [SerializeField][Min(0f)] private float _revealDistance = 2f;       // 隠れていても、警察・悪人とこの距離以内なら見つかる(m。高さ込み)
 
+    [Header("SE")]
+    [SerializeField] private bool _playHideAttachSe = false;   // 隠れた瞬間に張り付きのSE(PlayerHideAttach)を鳴らすか(飛ぶ時のSEと同じ音で二重になるため、保留で既定オフ)
+    [SerializeField] private bool _playStealthSe = false;      // 隠れ始め・隠れ終わりのSE(PlayerStealthEnter / PlayerStealthExit)を鳴らすか(保留で既定オフ。代わりにBGMをこもらせる)
+
+    [Header("BGM")]
+    [SerializeField] private bool _muffleBgmWhileHidden = true;   // 自分のプレイヤーが隠れている間、BGMをこもらせて小さくするか(こもり具合はCS_SoundManagerで調整)
+
     // 隠れているか(書き込みはサーバー、またはオフラインのみ。全員で分かる)
     private readonly NetworkVariable<bool> _isHidden = new NetworkVariable<bool>();
     private bool _hasHiddenSeBaseline;      // 隠れ始め・隠れ終わりのSEの前の状態を覚えたか
     private bool _wasHiddenForSe;           // 前のフレームで隠れていたか(SE用)
+    private bool _isMufflingBgm;            // 自分が隠れていて、BGMをこもらせているか(消える時に戻すため)
 
     private const int _sightHitBufferSize = 16;   // 視線の判定で一度に調べる当たりの上限
     private readonly RaycastHit[] _sightHits = new RaycastHit[_sightHitBufferSize];
@@ -156,6 +164,13 @@ public class CS_PlayerHide : NetworkBehaviour
         if (_isFlying) EndFly();
         EndGhost();
         SetHidden(false);
+
+        // 隠れたまま消えた・無効になった時は、こもらせたBGMを元に戻す
+        if (_isMufflingBgm)
+        {
+            _isMufflingBgm = false;
+            CS_SoundManager.instance?.SetBgmMuffled(false);
+        }
     }
 
     private void Update()
@@ -272,14 +287,21 @@ public class CS_PlayerHide : NetworkBehaviour
 
         if (!isChanged || CS_SoundManager.instance == null) return;
 
+        // 自分のプレイヤーが隠れている間は、BGMをこもらせて小さくする(自分のPCだけ。他の人のプレイヤーでは変えない)
+        if (_muffleBgmWhileHidden && _player != null && _player.isLocalPlayer)
+        {
+            CS_SoundManager.instance.SetBgmMuffled(hidden);
+            _isMufflingBgm = hidden;
+        }
+
         if (hidden)
         {
-            CS_SoundManager.instance.PlaySe(CSE_SeId.PlayerHideAttach, transform.position);
-            CS_SoundManager.instance.PlaySe(CSE_SeId.PlayerStealthEnter, transform.position);
+            if (_playHideAttachSe) CS_SoundManager.instance.PlaySe(CSE_SeId.PlayerHideAttach, transform.position);
+            if (_playStealthSe) CS_SoundManager.instance.PlaySe(CSE_SeId.PlayerStealthEnter, transform.position);
             return;
         }
 
-        CS_SoundManager.instance.PlaySe(CSE_SeId.PlayerStealthExit, transform.position);
+        if (_playStealthSe) CS_SoundManager.instance.PlaySe(CSE_SeId.PlayerStealthExit, transform.position);
     }
 
     private void SetHidden(bool hidden)

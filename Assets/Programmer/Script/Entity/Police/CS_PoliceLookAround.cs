@@ -4,6 +4,7 @@
  * 制作者：宇留野陸斗
  * ------------------------------------------------
  * 2026-11-29 | 初回作成
+ * 2026-11-29 | 追跡中は、頭が相手を目で追う(左右は視界にも使う。上下は見た目だけ)ようにした
  * ================================================ */
 
 using Unity.Netcode;
@@ -11,11 +12,12 @@ using UnityEngine;
 using UnityEngine.AI;
 
 /// <summary>
-/// 警察の見回し(首振り)を管理するクラス。頭の向きに合わせて、視界(見つかる範囲)も動かす
+/// 警察の頭の向き(見回しと、追跡中の目線)を管理するクラス。頭の向きに合わせて、視界(見つかる範囲)も動かす
 /// ・探索中・待機中に立ち止まると、左を見て止まり、右を見て止まる
 /// ・決めた角度を、視界の判定(CS_PoliceVision)・地面の光(CS_PoliceVisionLight)・モデルの頭の3つに使うので、見た目と判定がずれない
 ///   (アニメーションの頭の向きを読んで判定すると、画面外の警察はアニメーションが更新されず、判定がずれるため、角度はここで決める)
-/// ・歩き出したら正面へ戻る。標的を見つけた時は、体が標的へ向く速さで頭を戻す(戻る間も、標的を視界に入れ続ける)
+/// ・歩き出したら正面へ戻る
+/// ・追跡中は、体より先に頭が相手の方を向き、目で追う。相手が高い所にいれば見上げる(上下の向きは見た目だけで、判定には使わない)
 /// 角度はサーバー(またはオフライン)が決め、NetworkVariableで全員へ同期する
 /// </summary>
 [RequireComponent(typeof(CS_PoliceBrain), typeof(CS_PoliceVision), typeof(NavMeshAgent))]
@@ -27,14 +29,16 @@ public class CS_PoliceLookAround : NetworkBehaviour
     // これより小さい角度は、正面とみなす(度)
     private const float _minYaw = 0.01f;
 
-    // 見回している角度(度。体の正面が0、右が正)。書き込みはサーバーのみ
+    // 頭の左右の角度(度。体の正面が0、右が正)と、上下の角度(度。下が正)。書き込みはサーバーのみ
     private readonly NetworkVariable<float> _syncedYaw = new NetworkVariable<float>();
+    private readonly NetworkVariable<float> _syncedPitch = new NetworkVariable<float>();
 
     private CS_PoliceBrain _brain = null;
     private CS_PoliceVision _vision = null;
     private NavMeshAgent _agent = null;
 
     private float _yaw = 0.0f;
+    private float _pitch = 0.0f;
 
     // 立ち止まって見回せる状態が続いている時間
     private float _standingTime = 0.0f;
@@ -70,8 +74,21 @@ public class CS_PoliceLookAround : NetworkBehaviour
     private float _standingSpeed = 0.4f;
 
     [SerializeField, Min(1f)]
-    [Tooltip("見回しをやめた時に、正面へ戻る速さ(度/秒)。標的を見つけた時は、体の向きを変える速さで戻る")]
+    [Tooltip("見回しをやめた時に、正面へ戻る速さ(度/秒)。陽動ホログラムを追い始めた時は、体の向きを変える速さで戻る")]
     private float _returnSpeed = 180.0f;
+
+    [Header("＝＝＝ 追跡中の目線 ＝＝＝")]
+    [SerializeField, Min(1f)]
+    [Tooltip("追跡中に、頭を相手の方へ向ける速さ(度/秒)。左右に向ける角度は、見回しの角度まで")]
+    private float _gazeSpeed = 720.0f;
+
+    [SerializeField, Range(0f, 60f)]
+    [Tooltip("追跡中に見上げる角度の上限(度)")]
+    private float _maxLookUp = 30.0f;
+
+    [SerializeField, Range(0f, 45f)]
+    [Tooltip("追跡中に見下ろす角度の上限(度)")]
+    private float _maxLookDown = 10.0f;
 
     private void Awake()
     {
@@ -84,20 +101,35 @@ public class CS_PoliceLookAround : NetworkBehaviour
     {
         if (CS_PoliceSquad.IsNetworkClientOnly())
         {
-            _yaw = Mathf.Lerp(_yaw, _syncedYaw.Value, 1.0f - Mathf.Exp(-_followSharpness * Time.deltaTime));
+            float rate = 1.0f - Mathf.Exp(-_followSharpness * Time.deltaTime);
+            _yaw = Mathf.Lerp(_yaw, _syncedYaw.Value, rate);
+            _pitch = Mathf.Lerp(_pitch, _syncedPitch.Value, rate);
         }
         else
         {
-            UpdateYaw();
+            CS_PlayerHealth chased = _brain.isActing && !_brain.isStunned ? _brain.chasedPlayer : null;
+            if (chased != null)
+            {
+                FollowWithEyes(chased.transform);
+            }
+            else
+            {
+                UpdateYaw();
+                _pitch = Mathf.MoveTowards(_pitch, 0.0f, _returnSpeed * Time.deltaTime);
+            }
 
             // 同じ値を入れても同期されないので、毎回入れてよい
-            if (IsSpawned && IsServer) _syncedYaw.Value = _yaw;
+            if (IsSpawned && IsServer)
+            {
+                _syncedYaw.Value = _yaw;
+                _syncedPitch.Value = _pitch;
+            }
         }
 
         _vision.SetLookYaw(_yaw);
     }
 
-    // アニメーションで頭が動いた後に、見回しの角度を足す
+    // アニメーションで頭が動いた後に、見回し・目線の角度を足す
     private void LateUpdate()
     {
         if (_head == null) return;
@@ -106,15 +138,33 @@ public class CS_PoliceLookAround : NetworkBehaviour
         if (_hasWrittenHead && _head.localRotation.Equals(_writtenHeadRotation)) _head.localRotation = _animatedHeadRotation;
         _hasWrittenHead = false;
 
-        if (Mathf.Abs(_yaw) < _minYaw) return;
+        if (Mathf.Abs(_yaw) < _minYaw && Mathf.Abs(_pitch) < _minYaw) return;
 
         _animatedHeadRotation = _head.localRotation;
-        _head.rotation = Quaternion.AngleAxis(_yaw, Vector3.up) * _head.rotation;
+        Quaternion turn = Quaternion.AngleAxis(_yaw, Vector3.up);
+        _head.rotation = Quaternion.AngleAxis(_pitch, turn * transform.right) * turn * _head.rotation;
         _writtenHeadRotation = _head.localRotation;
         _hasWrittenHead = true;
     }
 
-    // 今の警察の状態から、見回しの角度を進める(サーバー、またはオフライン)
+    // 追跡している相手の方へ、頭を向ける(サーバー、またはオフライン)
+    private void FollowWithEyes(Transform target)
+    {
+        _standingTime = 0.0f;
+
+        Vector3 eyePosition = transform.position + Vector3.up * _vision.eyeHeight;
+        Vector3 toTarget = (target.TryGetComponent(out Collider targetCollider) ? targetCollider.bounds.center : target.position) - eyePosition;
+        Vector3 flatToTarget = new Vector3(toTarget.x, 0.0f, toTarget.z);
+        Vector3 flatForward = new Vector3(transform.forward.x, 0.0f, transform.forward.z);
+
+        // 体より先に頭が向く。体が向くにつれて、頭は正面へ戻る
+        float targetYaw = Mathf.Clamp(Vector3.SignedAngle(flatForward, flatToTarget, Vector3.up), -_angle, _angle);
+        float targetPitch = Mathf.Clamp(-Mathf.Atan2(toTarget.y, Mathf.Max(0.1f, flatToTarget.magnitude)) * Mathf.Rad2Deg, -_maxLookUp, _maxLookDown);
+        _yaw = Mathf.MoveTowards(_yaw, targetYaw, _gazeSpeed * Time.deltaTime);
+        _pitch = Mathf.MoveTowards(_pitch, targetPitch, _gazeSpeed * Time.deltaTime);
+    }
+
+    // 追跡していない時に、今の警察の状態から、見回しの角度を進める(サーバー、またはオフライン)
     private void UpdateYaw()
     {
         _standingTime = CanLookAround() ? _standingTime + Time.deltaTime : 0.0f;

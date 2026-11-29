@@ -128,6 +128,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CS_PoliceVision
   _eyeHeight: 0.6
   _noticeDistance: 1.5
+  _saChase:
+    _isEnabled: 1
+    _trackDistance: 20
+    _holdTime: 1.5
+    _sightGraceTime: 1.5
+    _flySpeedMin: 18
+    _flySpeedMax: 50
+    _standRadius: 1.5
 --- !u!114 &7209839225254977017
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -545,6 +553,9 @@ MonoBehaviour:
   _startDelay: 0.2
   _standingSpeed: 0.4
   _returnSpeed: 180
+  _gazeSpeed: 720
+  _maxLookUp: 30
+  _maxLookDown: 10
 --- !u!1001 &1398018234155978036
 PrefabInstance:
   m_ObjectHideFlags: 0

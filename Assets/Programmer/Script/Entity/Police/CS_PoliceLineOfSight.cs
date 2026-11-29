@@ -4,6 +4,7 @@
  * 制作者：宇留野陸斗
  * ------------------------------------------------
  * 2026-09-25 | 初回作成
+ * 2026-11-29 | 標的の頭の位置を求めるメソッドを追加
  * ================================================ */
 
 using UnityEngine;
@@ -43,6 +44,19 @@ public static class CS_PoliceLineOfSight
             if (!IsIgnorable(_hitBuffer[i].collider, targetRoot)) return false;
         }
         return true;
+    }
+
+    /// <summary>
+    /// 標的の頭の高さの位置を取得するメソッド(体の中心が足場の角などに隠れていても、頭が見えるかを調べるのに使う)
+    /// </summary>
+    /// <param name="target">標的</param>
+    /// <returns>頭の位置(当たり判定が無ければ標的の位置)</returns>
+    public static Vector3 GetHeadPoint(Transform target)
+    {
+        if (!target.TryGetComponent(out Collider targetCollider)) return target.position;
+
+        Bounds bounds = targetCollider.bounds;
+        return new Vector3(bounds.center.x, bounds.max.y - 0.15f, bounds.center.z);
     }
 
     /// <summary>

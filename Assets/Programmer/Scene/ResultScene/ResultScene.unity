@@ -210,6 +210,10 @@ PrefabInstance:
       propertyPath: _presenter
       value: 
       objectReference: {fileID: 528129888}
+    - target: {fileID: 2839814291742009594, guid: 488835be7e3a5724b8dc889d3783dcdb, type: 3}
+      propertyPath: _revealDelay
+      value: 0.1
+      objectReference: {fileID: 0}
     - target: {fileID: 3535361905891425759, guid: 488835be7e3a5724b8dc889d3783dcdb, type: 3}
       propertyPath: m_Name
       value: ResultCutsceneController
@@ -271,9 +275,9 @@ PrefabInstance:
       propertyPath: m_Name
       value: ResultCutSceneCanvas
       objectReference: {fileID: 0}
-    - target: {fileID: 410978763872268267, guid: ac187e7246631fc40a2f622436c4f9f3, type: 3}
-      propertyPath: m_IsActive
-      value: 1
+    - target: {fileID: 3674956499225776592, guid: ac187e7246631fc40a2f622436c4f9f3, type: 3}
+      propertyPath: _closeSpeed
+      value: 4
       objectReference: {fileID: 0}
     - target: {fileID: 7729201521008025833, guid: ac187e7246631fc40a2f622436c4f9f3, type: 3}
       propertyPath: m_Pivot.x

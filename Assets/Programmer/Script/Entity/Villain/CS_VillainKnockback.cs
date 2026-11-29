@@ -31,8 +31,9 @@ using UnityEngine;
  *   3. blowAwayMoveTime 秒かけて、背中側へ blowAwayDistance(m) 吹き飛ぶ(壁は越えない)
  *      進み方は blowAwayCurve(横軸: 経過の割合0〜1 / 縦軸: 進んだ割合0〜1)。既定は最初に一気に進み、最後にゆっくり止まる
  *   4. 見た目だけ(モデル。visualRoot)を、吹き飛ぶ間 blowAwayArcHeight(m) の山なりに浮かせ、着地で landBounceHeight(m) だけ跳ねさせる
- *      当たり判定・移動は地面(NavMesh)の上のまま。動き始めた回数(blowAwayStartCount)を全員に同期し、各画面で同じ動きを再生する
+ *      当たり判定・移動は地面(NavMesh)の上のまま。動き始めた回数(_blowAwayStartCount)を全員に同期し、各画面で同じ動きを再生する
  *      見た目はゲームの時間で動かす(スロー中はスローで浮く)
+ *      当たった瞬間(ヒットストップの開始)の回数(blowAwayHitCount)も全員に同期する。見た目(CS_VillainVisual)は、これで強い被弾のモーションを始める
  *   奇襲は必ず倒すので、撃退済み(死亡モーション中)・逃走中の悪人も吹き飛ぶ。攻撃中のスーパーアーマーも効かない
  *   死亡モーションを見せるため、くらいモーション(knockbackCount)は増やさない
  */
@@ -104,11 +105,15 @@ public class CS_VillainKnockback : NetworkBehaviour, IKnockbackable
     private bool _hasBlowStarted;     // 吹き飛びが動き始めたか(止まる時間が終わったか)
 
     // 見た目(モデル)を浮かせる(全クライアント)
+    private int _localBlowAwayHitCount;     // オフライン用の、奇襲が当たった回数
     private int _localBlowAwayStartCount;   // オフライン用の、吹き飛びが動き始めた回数
     private int _seenBlowAwayStartCount;    // この画面で再生した回数
     private float _arcTimer = -1f;          // 浮かせ始めてからの時間(秒。負なら浮かせていない)
     private float _visualBaseY;             // 見た目の元の高さ(ローカル)
     private bool _hasVisualBaseY;
+
+    // 奇襲が当たった回数。書き込みはサーバーのみ。強い被弾のモーションを始めるのに全クライアントで使う
+    private readonly NetworkVariable<int> _blowAwayHitCount = new NetworkVariable<int>();
 
     // 吹き飛びが動き始めた回数。書き込みはサーバーのみ。見た目を浮かせるのに全クライアントで使う
     private readonly NetworkVariable<int> _blowAwayStartCount = new NetworkVariable<int>();
@@ -118,6 +123,7 @@ public class CS_VillainKnockback : NetworkBehaviour, IKnockbackable
 
     public bool isKnockedBack => _isKnockedBack;   // ノックバック中か(この間は他の行動を止める)
     public int knockbackCount => _knockbackCount.Value;   // ノックバックした回数(全クライアントで参照可)
+    public int blowAwayHitCount => IsSpawned ? _blowAwayHitCount.Value : _localBlowAwayHitCount;   // 奇襲が当たった回数(ヒットストップの開始。見た目の再生に使う)
 
     // ノックバックを始めた時に呼ばれる(サーバーのみ)。攻撃の中断やくらいモーションの再生に使う
     public event Action onKnockbackStarted;
@@ -168,6 +174,10 @@ public class CS_VillainKnockback : NetworkBehaviour, IKnockbackable
         StartMove(direction * _blowAwayDistance, _blowAwayMoveTime, _blowAwayMoveTime, hitStopTime);
         _currentCurve = _blowAwayCurve != null && _blowAwayCurve.length > 0 ? _blowAwayCurve : null;
         _isBlowAway = true;
+
+        // 止まる時間(ヒットストップ)が始まったことを全員に伝える
+        if (IsSpawned) _blowAwayHitCount.Value++;
+        else _localBlowAwayHitCount++;
     }
 
     // 攻撃してきた位置から離れる方向(水平)。真上・真下から攻撃された時は後ろへ下がる

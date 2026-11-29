@@ -37,7 +37,22 @@ public class CS_SoundManager : MonoBehaviour
     [Min(0f)]
     [SerializeField] private float _defaultBgmFadeTime = 1f;
 
+    [Header("BGMをこもらせる(ハイドポイントに隠れている間など)")]
+    [Range(100f, 5000f)]
+    [SerializeField] private float _muffledBgmCutoff = 800f;       // こもらせた時に残す高さの上限(Hz。低いほどこもる)
+    [Range(0.5f, 5f)]
+    [SerializeField] private float _muffledBgmResonance = 1.2f;    // 上限のあたりを持ち上げる強さ(Q。大きいほど壁越し・水中のような音色になる)
+    [Range(0f, 1f)]
+    [SerializeField] private float _muffledBgmVolumeRate = 0.6f;   // こもらせた時の音量の倍率
+    [Range(0f, 1f)]
+    [SerializeField] private float _muffledBgmBlur = 0.6f;         // こもらせた時に音をぼかす強さ(響きを足して輪郭をにじませる。0でぼかさない)
+    [Min(0f)]
+    [SerializeField] private float _muffledBgmFadeTime = 0.4f;     // こもらせる・戻すのにかける時間(秒)
+
     private readonly List<SeSourceEntry> _seSourcePool = new();
+    private CS_BgmMuffleFilter _bgmMuffleA;
+    private CS_BgmMuffleFilter _bgmMuffleB;
+    private bool _isBgmMuffled;
 
     private AudioSource _bgmSourceA;
     private AudioSource _bgmSourceB;
@@ -112,6 +127,10 @@ public class CS_SoundManager : MonoBehaviour
         _bgmSourceB = CreateMusicSource("BgmAudioSource_B", _bgmMixerGroup);
         _currentBgmSource = _bgmSourceA;
         _nextBgmSource = _bgmSourceB;
+
+        // BGMをこもらせるフィルター(クロスフェード中も同じ状態になるよう、両方のAudioSourceに付ける)
+        _bgmMuffleA = _bgmSourceA.gameObject.AddComponent<CS_BgmMuffleFilter>();
+        _bgmMuffleB = _bgmSourceB.gameObject.AddComponent<CS_BgmMuffleFilter>();
     }
 
     private void CreateJingleSource()
@@ -188,6 +207,30 @@ public class CS_SoundManager : MonoBehaviour
             : SePlayMode.TwoDimensional;
 
         PlaySeInternal(id, data, clip, mode, followTransform.position, followTransform);
+    }
+
+    /// <summary>
+    /// 呼び出し側が持つAudioSourceに、SEをループ再生する設定を入れる(再生はしない)
+    /// 足音など、動いている間だけ鳴らし続けるSE用。プールのAudioSourceは使わない
+    /// 設定するもの: 音(複数あればランダムに1つ)・音量・ピッチ・3D設定・出力先(SEのAudioMixerGroup)・ループ
+    /// </summary>
+    public bool TrySetupLoopSe(CSE_SeId id, AudioSource source)
+    {
+        if (source == null)
+            return false;
+
+        if (!TryGetPlayableSeData(id, out CS_SeData data, out AudioClip clip))
+            return false;
+
+        SePlayMode mode = data.is3D
+            ? SePlayMode.ThreeDimensionalFollow
+            : SePlayMode.TwoDimensional;
+
+        ConfigureSeAudioSource(source, data, clip, mode);
+        source.loop = true;
+        source.playOnAwake = false;
+        source.outputAudioMixerGroup = _seMixerGroup;
+        return true;
     }
 
     private bool TryGetPlayableSeData(
@@ -588,6 +631,19 @@ public class CS_SoundManager : MonoBehaviour
         _currentJingleId = CSE_JingleId.None;
         _jingleCoroutine = null;
         StartBgmDuck(1f, restoreFadeTime);
+    }
+
+    /// <summary>
+    /// BGMをこもらせて小さくする/元に戻す(ハイドポイントに隠れている間など。ジングル・SEには掛からない)
+    /// こもり具合・音量・かける時間はInspectorの「BGMをこもらせる」で調整する
+    /// </summary>
+    public void SetBgmMuffled(bool muffled)
+    {
+        if (_isBgmMuffled == muffled) return;
+
+        _isBgmMuffled = muffled;
+        _bgmMuffleA?.SetMuffled(muffled, _muffledBgmCutoff, _muffledBgmResonance, _muffledBgmVolumeRate, _muffledBgmBlur, _muffledBgmFadeTime);
+        _bgmMuffleB?.SetMuffled(muffled, _muffledBgmCutoff, _muffledBgmResonance, _muffledBgmVolumeRate, _muffledBgmBlur, _muffledBgmFadeTime);
     }
 
     private void StartBgmDuck(float volumeRate, float fadeTime)

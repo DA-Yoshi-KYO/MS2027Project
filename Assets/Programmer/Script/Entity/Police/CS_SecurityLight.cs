@@ -110,6 +110,11 @@ public class CS_SecurityLight : MonoBehaviour
     [Tooltip("ライトの見た目のRenderer(消灯中は消す)")]
     private Renderer _discRenderer = null;
 
+    [Header("＝＝＝ SE ＝＝＝")]
+    [SerializeField]
+    [Tooltip("照らした時のSE(StreetLightDetected)を鳴らすか。警戒状態のSEと同時に鳴るため、保留で既定オフ")]
+    private bool _playDetectedSe = false;
+
     private void Awake()
     {
         _originPosition = transform.position;
@@ -323,7 +328,7 @@ public class CS_SecurityLight : MonoBehaviour
     private void OnLit(CS_PlayerHealth player)
     {
         if (_blink != null) _blink.StartFlash(_data.flashDuration);
-        CS_SoundManager.instance?.PlaySe(CSE_SeId.StreetLightDetected, transform.position);
+        if (_playDetectedSe) CS_SoundManager.instance?.PlaySe(CSE_SeId.StreetLightDetected, transform.position);
 
         if (CS_PoliceSquad.IsNetworkClientOnly()) return;
 

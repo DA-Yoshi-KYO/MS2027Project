@@ -84,6 +84,8 @@ public class CS_TimerController : NetworkBehaviour
     [Tooltip("オンライン時、サーバーが遷移を始めるまでの待ち時間(秒)。覆うTimelineの長さより少し長くする")]
     [Min(0f)]
     [SerializeField] private float _onlineCoverWaitSeconds = 1f;
+    [Header("SE")]
+    [SerializeField] private bool _playGameEndSe = false;   // ゲーム終了時に終了のSE(SystemGameEnd)を鳴らすか(音を作り直すまで保留のため既定オフ)
 
     // =========================================================
     // NetworkVariable
@@ -197,7 +199,7 @@ public class CS_TimerController : NetworkBehaviour
         {
             _isFinished = true;
             _notificationController?.HideCountdown();
-            CS_SoundManager.instance?.PlaySe(CSE_SeId.SystemGameEnd);
+            if (_playGameEndSe) CS_SoundManager.instance?.PlaySe(CSE_SeId.SystemGameEnd);
             onTimeUp?.Invoke();   // 結果の保存・遷移より前に知らせる(ソロの判定がリザルトの内容を決めるため)
 
             if (IsOnline())
@@ -267,7 +269,7 @@ public class CS_TimerController : NetworkBehaviour
             return;
 
         _isFinished = true;
-        CS_SoundManager.instance?.PlaySe(CSE_SeId.SystemGameEnd);
+        if (_playGameEndSe) CS_SoundManager.instance?.PlaySe(CSE_SeId.SystemGameEnd);
         _notificationController?.HideCountdown();
         SaveResultsLocal();
 

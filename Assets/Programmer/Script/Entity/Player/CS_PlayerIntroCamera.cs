@@ -1,4 +1,5 @@
-﻿using Unity.Netcode;
+﻿using Unity.Cinemachine;
+using Unity.Netcode;
 using UnityEngine;
 
 /*
@@ -31,6 +32,9 @@ using UnityEngine;
  *     (切断・読み込みの遅れで止まり続けないように)
  *   止めている間も自分のプレイヤーのモーションは動くよう、自分のプレイヤーのAnimatorはTime.timeScaleの影響を受けない設定にし、戻す時に元に戻す
  *   プレイヤーがいなくなったら(ゲームシーンを出たら)、止めていた時間を戻し、次の試合のために状態を消す
+ * ・オープニングムービー(_openingMovie。CS_OpeningMovie)があれば、螺旋の代わりにそれを流す(飛ばせない)
+ *   ムービーを作って自分のプレイヤーのカメラで流し、終わったら消して演出を終える。ゲームを始めるまでの扱い(時間を止める・全員を待つ)は螺旋と同じ
+ *   ムービーは約19秒あるので、マルチで全員を待つ最長の時間(_maxHoldTime)はそれより長くしておく
  * ・攻撃ボタンで早送りする(_skipSpeed倍の速さで残りを回る。カットで切ると見た目が飛ぶため)
  *   押してすぐ攻撃が出ないよう、早送りは演出の終わりまで続け、終わった後に押し直すと攻撃になる
  * ・時間はTime.timeScaleの影響を受けない時間で数える
@@ -47,9 +51,12 @@ public class CS_PlayerIntroCamera : NetworkBehaviour
     [SerializeField][Min(1f)] private float _skipSpeed = 4f;             // 攻撃ボタンで早送りした時の速さ(倍)
     [SerializeField][Min(0.001f)] private float _maxFrameStep = 1f / 30f;   // 1フレームで進める時間の上限(秒。読み込み直後の重いフレームで飛ばないように)
 
+    [Header("オープニングムービー")]
+    [SerializeField] private GameObject _openingMovie;                   // 流すオープニング(PF_OpeningMovie)。空なら螺旋の演出
+
     [Header("ゲームのスタート")]
     [SerializeField] private bool _pauseGame = true;                     // 演出が終わるまでゲームを始めないか
-    [SerializeField][Min(0f)] private float _maxHoldTime = 15f;          // マルチで全員の演出が終わるのを待つ最長の時間(秒。実時間)
+    [SerializeField][Min(0f)] private float _maxHoldTime = 30f;          // マルチで全員の演出が終わるのを待つ最長の時間(秒。実時間)
 
     [Header("螺旋の始め")]
     [SerializeField] private float _turns = 1.25f;                       // 回る回数(いつもの向きの何回転手前から回り始めるか。マイナスで逆回り)
@@ -75,6 +82,7 @@ public class CS_PlayerIntroCamera : NetworkBehaviour
     private bool _isPlaying;
     private bool _isSkipping;
     private float _elapsed;     // 演出を始めてからの時間(早送り分も含む。秒)
+    private CS_OpeningMovie _opening;   // 流しているオープニング(流していなければnull)
 
     public bool isPlaying => _isPlaying;    // 演出中か(この間はCS_Player.canActがfalse)
     // マルチで、人のプレイヤー全員の演出が終わるのを待っている間か(全マシン共通。この間は誰も動けず、タイマーも減らない)
@@ -113,6 +121,7 @@ public class CS_PlayerIntroCamera : NetworkBehaviour
 
     private void OnDisable()
     {
+        StopOpening();
         if (_isPlaying) Finish();
     }
 
@@ -124,13 +133,40 @@ public class CS_PlayerIntroCamera : NetworkBehaviour
         _isPlaying = true;
         _isSkipping = false;
         _elapsed = 0f;
+
+        if (_openingMovie != null) StartOpening();
+    }
+
+    // オープニングを作って、自分のプレイヤーのカメラで流す
+    private void StartOpening()
+    {
+        _opening = Instantiate(_openingMovie).GetComponent<CS_OpeningMovie>();
+        if (_opening == null) return;
+
+        Camera viewCamera = _player.playerCamera;
+        CinemachineBrain brain = viewCamera != null ? viewCamera.GetComponent<CinemachineBrain>() : null;
+        _opening.Play(brain, HandleOpeningFinished);
+    }
+
+    private void HandleOpeningFinished()
+    {
+        StopOpening();
+        Finish();
+    }
+
+    private void StopOpening()
+    {
+        if (_opening == null) return;
+
+        Destroy(_opening.gameObject);
+        _opening = null;
     }
 
     private void Update()
     {
         UpdateMatchStart(_pauseGame, _maxHoldTime);
 
-        if (!_isPlaying) return;
+        if (!_isPlaying || _opening != null) return;   // オープニングは飛ばせない
 
         if (!_isSkipping && _player.attackAction != null && _player.attackAction.WasPressedThisFrame()) _isSkipping = true;
 
@@ -145,7 +181,7 @@ public class CS_PlayerIntroCamera : NetworkBehaviour
     {
         position = Vector3.zero;
         rotation = Quaternion.identity;
-        if (!_isPlaying) return false;
+        if (!_isPlaying || _opening != null) return false;   // オープニング中はTimelineのカメラが映す
 
         if (_elapsed >= _duration)
         {

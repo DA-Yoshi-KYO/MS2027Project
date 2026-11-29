@@ -318,7 +318,7 @@ public static partial class CSED_PlacementBuilder
     /// <param name="root">ハイドポイントの位置(SAObjectの根元)</param>
     /// <param name="stand">飛んで着く足元の位置</param>
     /// <param name="feetLowY">飛び立つ足元の一番低い高さ</param>
-    private static GameObject CreateHidePoint(Transform parent, Vector3 root, Vector3 stand, float feetLowY, bool keepLight)
+    internal static GameObject CreateHidePoint(Transform parent, Vector3 root, Vector3 stand, float feetLowY, bool keepLight)
     {
         GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(hidePointPrefabPath);
         if (prefab == null)
@@ -372,7 +372,7 @@ public static partial class CSED_PlacementBuilder
         return best;
     }
 
-    private static void CreateCube(Transform parent, string cubeName, Vector3 center, Vector3 size, Material material, int layer)
+    internal static void CreateCube(Transform parent, string cubeName, Vector3 center, Vector3 size, Material material, int layer)
     {
         GameObject cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
         cube.name = cubeName;
@@ -386,7 +386,7 @@ public static partial class CSED_PlacementBuilder
     /// <summary>
     /// 今あるSAObjectの柱のレイヤーを調べるメソッド(同じレイヤーにそろえる。無ければデフォルト)
     /// </summary>
-    private static int FindSaLayer(Transform saGroup)
+    internal static int FindSaLayer(Transform saGroup)
     {
         foreach (Transform sa in saGroup)
         {

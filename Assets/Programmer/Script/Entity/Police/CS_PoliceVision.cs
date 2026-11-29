@@ -6,6 +6,7 @@
  * 2026-09-24 | 初回作成
  * 2026-11-13 | 復活後の無敵中のプレイヤーは、狙わない・追いかけない・攻撃を当てないようにした(仕様書「リスポーン」: この間は警察に視認されない。Issue #453)
  * 2026-11-28 | 悪人は、見つけても標的にしないようにした(Issue #570)
+ * 2026-11-29 | 見回し(CS_PoliceLookAround)に合わせて、視界の向きを体の正面から左右にずらせるようにした
  * ================================================ */
 
 using UnityEngine;
@@ -45,6 +46,9 @@ public class CS_PoliceVision : MonoBehaviour
     // 初期化処理を行わずに判定するのを防ぐためのフラグ
     private bool _isInitialized = false;
 
+    // 視界の向きの、体の正面からのずれ(度。右が正。見回しをしない物は0のまま)
+    private float _lookYaw = 0.0f;
+
     [Header("＝＝＝ 視界 ＝＝＝")]
     [SerializeField, Min(0f)]
     [Tooltip("transformの位置から目までの高さ")]
@@ -72,6 +76,21 @@ public class CS_PoliceVision : MonoBehaviour
 
     // 視野角に関係なく気付く距離
     public float noticeDistance => _noticeDistance;
+
+    // 視界の向きの、体の正面からのずれ(度。右が正)
+    public float lookYaw => _lookYaw;
+
+    // 視界の中心の向き(水平方向。判定と表示で共通して使う)
+    public Vector3 lookForward => Quaternion.AngleAxis(_lookYaw, Vector3.up) * new Vector3(transform.forward.x, 0.0f, transform.forward.z);
+
+    /// <summary>
+    /// 視界の向きを、体の正面から左右にずらすメソッド(見回しに合わせて呼ぶ)
+    /// </summary>
+    /// <param name="yaw">ずれの角度(度。右が正)</param>
+    public void SetLookYaw(float yaw)
+    {
+        _lookYaw = yaw;
+    }
 
     /// <summary>
     /// 警察の視界に関する初期化メソッド
@@ -278,7 +297,7 @@ public class CS_PoliceVision : MonoBehaviour
 
         // 距離と角度は水平方向だけで判定する(高さの差で見えなくならないように)
         Vector3 flatToTarget = new Vector3(toTarget.x, 0.0f, toTarget.z);
-        Vector3 flatForward = new Vector3(transform.forward.x, 0.0f, transform.forward.z);
+        Vector3 flatForward = lookForward;
 
         float sqrDistance = flatToTarget.sqrMagnitude;
         if (sqrDistance > viewDistance * viewDistance) return false;

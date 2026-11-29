@@ -28,6 +28,7 @@ GameObject:
   - component: {fileID: 9032410406781742018}
   - component: {fileID: 3822094809656491141}
   - component: {fileID: 1100363659840314482}
+  - component: {fileID: 4717163145099634318}
   m_Layer: 31
   m_Name: Police
   m_TagString: Untagged
@@ -465,6 +466,85 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CS_PoliceAnimation
   ShowTopMostFoldoutHeaderGroup: 1
   _animator: {fileID: 1773966539295428454}
+--- !u!114 &4717163145099634318
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 681291065592780614}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0a2b632cbbd830845bfe7f4cf47958cd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_PoliceLookAround
+  ShowTopMostFoldoutHeaderGroup: 1
+  _head: {fileID: 3175669868085832436}
+  _angle: 45
+  _cycleDuration: 2.8
+  _cycle:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.2
+      value: -1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.42
+      value: -1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.62
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.84
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  _startDelay: 0.2
+  _standingSpeed: 0.4
+  _returnSpeed: 180
 --- !u!1001 &1398018234155978036
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -648,6 +728,11 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!4 &3175669868085832436 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -4650814587174115392, guid: a903e3f669b696347a50308e808555a8, type: 3}
+  m_PrefabInstance: {fileID: 1398018234155978036}
+  m_PrefabAsset: {fileID: 0}
 --- !u!23 &3188129885093520572 stripped
 MeshRenderer:
   m_CorrespondingSourceObject: {fileID: -4658902275414251128, guid: a903e3f669b696347a50308e808555a8, type: 3}

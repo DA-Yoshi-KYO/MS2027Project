@@ -39,6 +39,9 @@ public class CS_PoliceVisionLight : NetworkBehaviour
     // 光の形(壁に当たる距離)を調べ直す間隔(秒)。位置と向きは毎フレーム合わせる
     private const float _rebuildInterval = 0.1f;
 
+    // 見回しで向きがこの角度(度)変わったら、間隔を待たずに光の形を作り直す(壁で止まる位置が、遅れないようにする)
+    private const float _rebuildLookAngle = 3.0f;
+
     // 光を調べる向きの間隔(度)と、本数の範囲
     private const float _degreesPerRay = 4.0f;
     private const int _minSegments = 8;
@@ -98,6 +101,7 @@ public class CS_PoliceVisionLight : NetworkBehaviour
     private float _rebuildTimer = 0.0f;
     private LightMode _builtMode = LightMode.Off;
     private float _builtFade = -1.0f;
+    private float _builtLookYaw = 0.0f;
 
     [Header("＝＝＝ 表示 ＝＝＝")]
     [SerializeField]
@@ -210,18 +214,20 @@ public class CS_PoliceVisionLight : NetworkBehaviour
         EnsureLightObject();
         SetVisible(true);
 
-        // 光の位置と向きは、毎フレーム、目の位置と水平の向きに合わせる
-        Vector3 forward = new Vector3(transform.forward.x, 0.0f, transform.forward.z);
+        // 光の位置と向きは、毎フレーム、目の位置と、視界の水平の向き(見回している時は、体の正面からずれる)に合わせる
+        Vector3 forward = _vision.lookForward;
         Quaternion yaw = forward.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(forward) : Quaternion.identity;
         _lightObject.transform.SetPositionAndRotation(transform.position + Vector3.up * _vision.eyeHeight, yaw);
 
-        // 形は間隔をあけて作り直す(状態が変わった時と、薄さが大きく変わった時は、すぐ作り直す)
+        // 形は間隔をあけて作り直す(状態が変わった時・薄さが大きく変わった時・見回しで向きが変わった時は、すぐ作り直す)
         _rebuildTimer -= Time.deltaTime;
-        if (_rebuildTimer > 0.0f && mode == _builtMode && Mathf.Abs(fade - _builtFade) < 0.1f) return;
+        bool isLookTurned = Mathf.Abs(_vision.lookYaw - _builtLookYaw) >= _rebuildLookAngle;
+        if (_rebuildTimer > 0.0f && !isLookTurned && mode == _builtMode && Mathf.Abs(fade - _builtFade) < 0.1f) return;
 
         _rebuildTimer = _rebuildInterval;
         _builtMode = mode;
         _builtFade = fade;
+        _builtLookYaw = _vision.lookYaw;
         Rebuild(ranges, GetColor(mode), fade);
     }
 

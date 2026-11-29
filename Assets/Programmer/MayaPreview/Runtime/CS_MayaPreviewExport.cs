@@ -24,6 +24,8 @@ using UnityEngine.Rendering;
           - Material names always start with "MT_" ("Skin" -> "MT_Skin").
           - Maya meshes are already frozen (world space vertices); the Unity side offset
             moved in the preview is kept as the object's transform.
+          - Maya meshes, outlines and joints are written in Maya's own axes (MayaTurn), like Maya's
+            FBX export: in Unity the model faces +Z, and animations exported from Maya fit it.
           - Scene objects keep their Unity transforms; skinned meshes are baked (static).
           - Load() reads an export back: Maya material settings and offsets are restored,
             so shader work can continue from that export.
@@ -35,6 +37,9 @@ using UnityEngine.Rendering;
                      file name by accident, and Load uses the copy when the original file is not there
           2026/11/22 Maya meshes (centimetres) are written in metres: they came out 100 times too big.
                      Manifest version 4: node positions of Maya meshes in metres
+          2026/11/29 Maya data turned to Maya's FBX axes: the model faced backwards in Unity (-Z) until
+                     an animation played. The outline of a skinned mesh is skinned too (it did not move).
+                     Manifest version 5: Maya node transforms in those axes
 =====================================+
 */
 
@@ -169,6 +174,16 @@ public static class CS_MayaPreviewExport
     private const string LivePrefix = "MayaLive_";
     public const float MayaUnitsToMetres = 0.01f;   // Maya sends centimetres, whatever the scene's unit is
     private const int MetresVersion = 4;            // manifests from this version: Maya node positions in metres
+    private const int TurnedVersion = 5;            // manifests from this version: Maya node transforms turned (MayaTurn)
+    // The preview shows Maya data as Maya (x, y, z) -> Unity (x, y, -z), but Maya's own FBX export comes into
+    // Unity as (-x, y, z): the same model turned 180 degrees about Y. Maya data is turned by this on export, so
+    // the FBX holds Maya's own coordinates and the model faces +Z in Unity like any FBX from Maya.
+    // A half turn is its own inverse (Load turns it back the same way).
+    private static readonly Quaternion MayaTurn = new Quaternion(0f, 1f, 0f, 0f);
+    // Live Maya mesh space (preview, centimetres) -> node space (Maya axes, metres).
+    private static readonly Matrix4x4 MayaToNode = Matrix4x4.Rotate(MayaTurn) * Matrix4x4.Scale(Vector3.one * MayaUnitsToMetres);
+    private static Vector3 Turned(Vector3 v) => MayaTurn * v;
+    private static Quaternion Turned(Quaternion q) => MayaTurn * q * Quaternion.Inverse(MayaTurn);
     private const string ModelRootName = "Maya_Model_Root";
 
     // One row of the export list.
@@ -620,7 +635,7 @@ public static class CS_MayaPreviewExport
 
             var manifest = new CS_MayaPreviewExportManifest
             {
-                version = MetresVersion,
+                version = TurnedVersion,
                 rig = w.joints.Count > 0,
                 name = name,
                 type = type.id,
@@ -710,8 +725,9 @@ public static class CS_MayaPreviewExport
     private static void AddMesh(Writer w, GameObject o, int parent, string name, bool live)
     {
         Transform t = o.transform;
-        Vector3 position = live ? t.localPosition * MayaUnitsToMetres : t.localPosition;
-        int index = AddNode(w, name, parent, position, t.localRotation, t.localScale);
+        Vector3 position = live ? Turned(t.localPosition * MayaUnitsToMetres) : t.localPosition;
+        Quaternion rotation = live ? Turned(t.localRotation) : t.localRotation;
+        int index = AddNode(w, name, parent, position, rotation, t.localScale);
         w.nodes[index].mayaPath = live ? ShapePath(o) : "";
         WriteRenderer(w, index, o);
         WriteOutline(w, index, o);
@@ -752,8 +768,59 @@ public static class CS_MayaPreviewExport
         if (outline == null || outline.OutlineRenderer == null || !outline.OutlineRenderer.enabled) return;
         if (string.IsNullOrEmpty(w.nodes[index].mesh)) return;   // the object itself was not written
         Transform t = outline.transform;
-        int child = AddNode(w, w.nodes[index].name + CS_MayaPreviewOutline.Suffix, index, t.localPosition, t.localRotation, t.localScale);
+        bool live = IsLive(o);
+        int child = AddNode(w, w.nodes[index].name + CS_MayaPreviewOutline.Suffix, index,
+                            live ? Turned(t.localPosition * MayaUnitsToMetres) : t.localPosition,
+                            live ? Turned(t.localRotation) : t.localRotation, t.localScale);
+        if (live && WriteSkinnedOutline(w, child, o, outline)) return;
         WriteMesh(w, child, outline.OutlineRenderer, false);
+    }
+
+    // The outline of a skinned Maya mesh: made again from the bind pose and skinned to the mesh's joints,
+    // each outline vertex with the weights of the vertex it was copied from, so it follows the animation
+    // (as a static mesh it stayed in the pose of the export). false = the mesh is not skinned / cannot.
+    private static bool WriteSkinnedOutline(Writer w, int index, GameObject o, CS_MayaPreviewOutline outline)
+    {
+        int meshIndex = w.nodes[index].parent;
+        CS_MayaPreviewFbxSkin meshSkin = meshIndex >= 0 ? w.fbx[meshIndex].skin : null;
+        CS_MayaPreviewSkin mayaSkin = o.GetComponent<CS_MayaPreviewSkin>();
+        if (meshSkin == null || mayaSkin == null || mayaSkin.VertexCount == 0) return false;
+        Mesh bind = mayaSkin.BindMesh();
+        if (bind == null) return false;
+        Mesh hull = null;
+        try
+        {
+            hull = outline.HullOf(bind, out int[] from);
+            if (hull == null || from == null || from.Length != hull.vertexCount) return false;
+            mayaSkin.Influences(out int[] bones, out float[] weights);
+            var hullBones = new int[from.Length * 4];
+            var hullWeights = new float[from.Length * 4];
+            for (int v = 0; v < from.Length; v++)
+                for (int k = 0; k < 4; k++)
+                {
+                    hullBones[v * 4 + k] = bones[from[v] * 4 + k];
+                    hullWeights[v * 4 + k] = weights[from[v] * 4 + k];
+                }
+
+            CS_MayaPreviewExportNode node = w.nodes[index];
+            CS_MayaPreviewFbxMesh data = CS_MayaPreviewFbxMesh.From(hull, MayaToNode, node.name);
+            Material[] shared = outline.OutlineRenderer.sharedMaterials;
+            var indices = new int[Mathf.Max(1, hull.subMeshCount)];
+            for (int i = 0; i < indices.Length; i++)
+                indices[i] = AddMaterial(w, shared.Length > 0 ? shared[Mathf.Min(i, shared.Length - 1)] : null);
+            data.materials = indices;
+            w.fbx[index].mesh = data;
+            w.fbx[index].skin = new CS_MayaPreviewFbxSkin { boneNodes = meshSkin.boneNodes, bones = hullBones, weights = hullWeights };
+            node.mesh = node.name;
+            node.materials = indices;
+            w.meshCount++;
+            return true;
+        }
+        finally
+        {
+            UnityEngine.Object.Destroy(bind);
+            if (hull != null) UnityEngine.Object.Destroy(hull);
+        }
     }
 
     private static void WriteMesh(Writer w, int index, Renderer renderer, bool warnSkinned)
@@ -765,7 +832,7 @@ public static class CS_MayaPreviewExport
         // A Maya mesh, or the outline under it: centimetres -> metres.
         bool mayaUnits = IsLive(o) || (o.transform.parent != null && IsLive(o.transform.parent.gameObject)
                                        && o.GetComponent<CS_MayaPreviewOutline>() != null);
-        Matrix4x4 toNode = mayaUnits ? Matrix4x4.Scale(Vector3.one * MayaUnitsToMetres) : Matrix4x4.identity;
+        Matrix4x4 toNode = mayaUnits ? MayaToNode : Matrix4x4.identity;
         CS_MayaPreviewSkin mayaSkin = warnSkinned && IsLive(o) ? o.GetComponent<CS_MayaPreviewSkin>() : null;
         if (mayaSkin != null && mayaSkin.VertexCount == 0) mayaSkin = null;
         if (renderer is SkinnedMeshRenderer skinned)
@@ -1097,8 +1164,11 @@ public static class CS_MayaPreviewExport
                 if (node == null || string.IsNullOrEmpty(node.mayaPath)) continue;
                 Transform live = root.Find(LivePrefix + node.mayaPath);
                 if (live == null) continue;
-                live.localPosition = manifest.version >= MetresVersion ? node.position / MayaUnitsToMetres : node.position;
-                live.localRotation = node.rotation;
+                Vector3 position = manifest.version >= MetresVersion ? node.position / MayaUnitsToMetres : node.position;
+                Quaternion rotation = node.rotation;
+                if (manifest.version >= TurnedVersion) { position = Turned(position); rotation = Turned(rotation); }
+                live.localPosition = position;
+                live.localRotation = rotation;
                 live.localScale = node.scale;
                 movedObjects++;
             }

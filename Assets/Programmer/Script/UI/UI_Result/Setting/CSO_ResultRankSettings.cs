@@ -4,6 +4,7 @@
  * 制作者：元浪梨緒
  * ------------------------------------------------
  * 2026-11-28 | 初回作成
+ * 2026-11-29 | 総合ランクの点数の境目を追加
  * ================================================ */
 
 using System;
@@ -11,8 +12,9 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// エリアごとのランクのしきい値(クリアタイム)を入れておく ScriptableObject
+/// ランクのしきい値(エリアごとのクリアタイムと、総合の点数)を入れておく ScriptableObject
 /// ・エリアごとに「何秒以内ならS / A / B」を決められる。それより遅ければC
+/// ・総合は「エリアの点数の合計が何点以上ならS / A / B」を決められる。それより低ければC
 /// ・エリアは「並んでいる順番(0から)」で指定する。エリアの順番と、下のリストの順番を合わせる
 /// ・リストにないエリア番号は、_defaultThreshold を使う
 /// ・Project 右クリック > Create > Result > Result Rank Settings
@@ -77,9 +79,34 @@ public sealed class CSO_ResultRankSettings : ScriptableObject
     [SerializeField]
     private AreaThreshold _defaultThreshold = new AreaThreshold();
 
+    [Header("総合ランクの点数の境目(エリアの点数 S=3、A=2、B=1、C=0 の合計)")]
+    [Tooltip("合計点がこれ以上なら総合S")]
+    [Delayed]
+    [SerializeField]
+    private int _overallSPoints = 7;
+
+    [Tooltip("合計点がこれ以上なら総合A")]
+    [Delayed]
+    [SerializeField]
+    private int _overallAPoints = 5;
+
+    [Tooltip("合計点がこれ以上なら総合B。これより低ければC")]
+    [Delayed]
+    [SerializeField]
+    private int _overallBPoints = 3;
+
     // =========================================================
     // 取得
     // =========================================================
+
+    /// <summary>総合Sに必要な合計点</summary>
+    public int overallSPoints => _overallSPoints;
+
+    /// <summary>総合Aに必要な合計点</summary>
+    public int overallAPoints => _overallAPoints;
+
+    /// <summary>総合Bに必要な合計点</summary>
+    public int overallBPoints => _overallBPoints;
 
     /// <summary>
     /// 指定したエリア番号のしきい値を返す。
@@ -109,5 +136,10 @@ public sealed class CSO_ResultRankSettings : ScriptableObject
         {
             _areaThresholds[i]?.Sanitize();
         }
+
+        // 総合の点数は S ≧ A ≧ B ≧ 0 の順になるように直す
+        _overallSPoints = Mathf.Max(0, _overallSPoints);
+        _overallAPoints = Mathf.Clamp(_overallAPoints, 0, _overallSPoints);
+        _overallBPoints = Mathf.Clamp(_overallBPoints, 0, _overallAPoints);
     }
 }

@@ -100,7 +100,7 @@ public class CS_UIResultModel : CS_BaseModel
     /// <summary>
     /// エリアごとのクリアタイムから、ランクとタイムのまとめを作る
     /// ・エリアごとのランク : しきい値と比べて決める(未クリアは C)
-    /// ・総合ランク         : エリアごとのランクの平均(未クリアのエリアも C として含める)
+    /// ・総合ランク         : エリアごとのランクの点数の合計(未クリアのエリアも C = 0点として含める)
     /// ・総合タイム         : エリアごとの秒数の合計(未クリアのエリアも含める)
     /// エリアごとのタイムが無ければ null
     /// </summary>
@@ -132,7 +132,7 @@ public class CS_UIResultModel : CS_BaseModel
         }
 
         return new CS_SoloRankSummary(
-            CS_ResultRankCalculator.EvaluateOverall(ranks),
+            CS_ResultRankCalculator.EvaluateOverall(_rankSettings, ranks),
             totalSeconds,
             rows
         );

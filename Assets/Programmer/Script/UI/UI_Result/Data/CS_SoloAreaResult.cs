@@ -14,13 +14,14 @@ using UnityEngine;
 /// </summary>
 public enum CSE_SoloEndReason
 {
-    AllCleared,     // 全エリアの悪人を倒しきった
-    TimeUp,         // 時間切れ
+    AllCleared,     // 全エリアを守れた
+    TimeUp,         // 時間切れで守れなかったエリアがある(1つ以上は守れた)
     CrimeCompleted, // 1つもエリアを守れなかった(失敗)
 }
 
 /// <summary>
 /// ソロのリザルトに出す、エリアの結果
+/// ・CS_SoloGameJudge が終了時に作り、CS_ResultDataStore でリザルトのシーンへ運ぶ
 /// </summary>
 public readonly struct CS_SoloAreaResult
 {
@@ -48,29 +49,4 @@ public readonly struct CS_SoloAreaResult
     }
 
     public bool isCleared => reason == CSE_SoloEndReason.AllCleared;
-}
-
-/// <summary>
-/// ソロのエリアの結果を、MainScene → ResultScene へ運ぶ static クラス
-/// ・CS_SoloGameJudge が終了時に Save する
-/// ・CS_ResultController が読み取ったら Clear する(マルチの時は保存されないので、hasDataがfalse)
-/// </summary>
-public static class CS_SoloResultStore
-{
-    private static CS_SoloAreaResult _result;
-    private static bool _hasData;
-
-    public static bool hasData => _hasData;
-    public static CS_SoloAreaResult result => _result;
-
-    public static void Save(CS_SoloAreaResult result)
-    {
-        _result = result;
-        _hasData = true;
-    }
-
-    public static void Clear() => _hasData = false;
-
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() => _hasData = false;
 }

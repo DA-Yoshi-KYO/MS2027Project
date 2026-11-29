@@ -41,6 +41,9 @@ public static class CS_VillainAnimatorParams
     // 単発の動作(トリガー)
     public const string hit = "Hit";               // ノックバックした瞬間
 
+    // コードから直接再生するState名
+    public const string blowState = "Blow";        // 奇襲が当たった瞬間に、先頭から再生する(強い被弾のモーション)
+
     public static readonly int speedHash = Animator.StringToHash(speed);
     public static readonly int moveXHash = Animator.StringToHash(moveX);
     public static readonly int moveZHash = Animator.StringToHash(moveZ);
@@ -51,4 +54,5 @@ public static class CS_VillainAnimatorParams
     public static readonly int deadHash = Animator.StringToHash(dead);
     public static readonly int blowingHash = Animator.StringToHash(blowing);
     public static readonly int crimeActionHash = Animator.StringToHash(crimeAction);
+    public static readonly int blowStateHash = Animator.StringToHash(blowState);
 }

@@ -18,8 +18,9 @@ using UnityEngine;
  *   ・溜め・攻撃 : 同期済みの攻撃の段階(CS_VillainCombat.attackPhase)から判定する
  *                  経過時間は同期していないので、各クライアントが段階が変わったのを見た時刻から数える
  *   ・くらい     : 同期済みのノックバック回数(CS_VillainKnockback.knockbackCount)が増えたら再生する
- *   ・奇襲       : 同期済みの吹き飛びが動き始めた回数(CS_VillainKnockback.blowAwayStartCount)が増えたら、blowDurationの間Blowingをtrueにする
- *                  (強い被弾のモーションを再生。その間は他の状態に移らず、死亡モーションはその後に再生する)
+ *   ・奇襲       : 同期済みの奇襲が当たった回数(CS_VillainKnockback.blowAwayHitCount)が増えたら(ヒットストップの開始)、
+ *                  強い被弾のモーション(Blow)を先頭から再生し、blowDurationの間Blowingをtrueにする
+ *                  (その間は他の状態に移らず、死亡モーションはその後に再生する)
  *   ・死亡       : 同期済みの倒れた状態(CS_VillainHealth.isDead)の間、死亡モーションを再生する
  *                  消える(Destroy)タイミングはCS_VillainHealthのdespawnDelayで決まる
  *   ・犯罪       : 同期済みの犯罪の動作(CS_VillainCrime.crimeAction)をCrimeAction(int)へ渡す
@@ -74,7 +75,7 @@ public class CS_VillainVisual : MonoBehaviour
 
     [Header("奇襲の被弾モーション")]
     [SerializeField, Min(0f)]
-    [Tooltip("奇襲で吹き飛び始めてから、強い被弾のモーション(Blow)を再生する時間(秒)。過ぎると次の状態(死亡など)へ移る")]
+    [Tooltip("奇襲が当たってから(ヒットストップの開始)、強い被弾のモーション(Blow)を再生する時間(秒)。過ぎると次の状態(死亡など)へ移る")]
     private float _blowDuration = 1.2f;
 
     private CS_VillainCombat _combat;
@@ -117,7 +118,7 @@ public class CS_VillainVisual : MonoBehaviour
         if (_knockback != null)
         {
             _lastKnockbackCount = _knockback.knockbackCount;
-            _lastBlowAwayCount = _knockback.blowAwayStartCount;
+            _lastBlowAwayCount = _knockback.blowAwayHitCount;
         }
     }
 
@@ -202,16 +203,18 @@ public class CS_VillainVisual : MonoBehaviour
         if (Has(CS_VillainAnimatorParams.hitHash)) _animator.SetTrigger(CS_VillainAnimatorParams.hitHash);
     }
 
-    // 奇襲の吹き飛びが動き始めたら、blowDurationの間だけ強い被弾のモーションにする
+    // 奇襲が当たった瞬間(ヒットストップの開始)から、blowDurationの間だけ強い被弾のモーションにする
     private void UpdateBlow()
     {
         if (_knockback == null) return;
 
-        int count = _knockback.blowAwayStartCount;
+        int count = _knockback.blowAwayHitCount;
         if (count != _lastBlowAwayCount)
         {
             _lastBlowAwayCount = count;
             _blowEndTime = Time.time + _blowDuration;
+            // 遷移を待たずに先頭から再生する(ヒットストップでAnimatorが止められても、Blowに切り替わる)
+            if (Has(CS_VillainAnimatorParams.blowingHash)) _animator.Play(CS_VillainAnimatorParams.blowStateHash, 0, 0f);
         }
 
         SetBool(CS_VillainAnimatorParams.blowingHash, Time.time < _blowEndTime);

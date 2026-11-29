@@ -133,9 +133,9 @@ public class CS_UIResultView : CS_BaseView<CS_UIResultPresenter>
         );
 
         // 各回数。カウントアップの準備(部品が付いていなければ、すぐ表示する)
-        CS_ResultNumberUtility.SetCount(_soloFoundByPoliceText, s.foundByPoliceCount, "回");
-        CS_ResultNumberUtility.SetCount(_soloSurpriseAttackText, s.surpriseAttackCount, "回");
-        CS_ResultNumberUtility.SetCount(_soloSaUseText, s.saUseCount, "回");
+        CS_ResultNumberUtility.SetCount(_soloFoundByPoliceText, s.foundByPoliceCount, "");
+        CS_ResultNumberUtility.SetCount(_soloSurpriseAttackText, s.surpriseAttackCount, "");
+        CS_ResultNumberUtility.SetCount(_soloSaUseText, s.saUseCount, "");
     }
 
     /// <summary>

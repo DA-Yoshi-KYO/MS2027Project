@@ -15,6 +15,7 @@ using UnityEngine;
  * ・目印の見た目と、足元からの高さはUICanvas側(ScanMarker)のView・Presenterで決める
  * ・悪人はグループごとに1つ(位置は生きているメンバーの中心、完遂度はグループの犯罪の進行度)
  * ・距離は自分のプレイヤーから相手(悪人グループはメンバーの中心)まで
+ * ・範囲の外から見つけた悪人グループ(foundOutOfRange)は、遠くても目印をすぐ出すように指定する
  * ・スキャンの目印は自分の画面にだけ出すため、自分(isLocalPlayer)のプレイヤーだけがModelを作ってBindする
  *   isLocalPlayerはスポーン後に決まるため、毎フレーム確かめて、自分のプレイヤーになった時にBindする
  * ・波の輪(ワールドに出すエフェクト)はUIではないので、CS_PlayerScanEffectが出す
@@ -65,7 +66,7 @@ public class CS_PlayerScanMarkerUI : MonoBehaviour
             if (group.members.Count == 0) continue;
 
             Vector3 center = group.center;
-            _targets.Add(new CS_UIScanMarkerData(CSE_UIScanTargetType.VillainGroup, center, Vector3.Distance(origin, center), group.crimeProgress));
+            _targets.Add(new CS_UIScanMarkerData(CSE_UIScanTargetType.VillainGroup, center, Vector3.Distance(origin, center), group.crimeProgress, group.foundOutOfRange));
         }
 
         foreach (CS_PoliceBrain police in _scan.revealedPolice)

@@ -11,6 +11,7 @@
  * 2026-11-01 | 巡回時の視界に入ったプレイヤーも、警戒UIの黄色い目の対象にするように変更
  * 2026-11-06 | 見つけた瞬間にスコアへ知らせる(減点する)のをやめ、追跡している間、毎フレームCS_PoliceAlertManagerへ知らせるようにした(時間で減点する)
  * 2026-11-09 | 追跡している・探している・怪しんでいるプレイヤーを、警戒状態の判定用に公開した
+ * 2026-11-29 | 追跡中の標的が警察の行けない場所にいる時は、距離を保って遠距離攻撃をするようにした
  * ================================================ */
 
 using System.Collections.Generic;
@@ -152,6 +153,10 @@ public class CS_PoliceBrain : MonoBehaviour, IStunnable
     [Tooltip("標的を追う時に囲む半径を決める、攻撃の射程に対する割合(射程の内側に収まるようにする)")]
     private float _chaseRadiusRatio = 0.9f;
 
+    [Header("＝＝＝ 遠距離攻撃の立ち回り ＝＝＝")]
+    [SerializeField]
+    private CS_PoliceRangedStance _rangedStance = new CS_PoliceRangedStance();
+
     [Header("＝＝＝ 待機中の歩き回り ＝＝＝")]
     [SerializeField, Min(0.5f)]
     [Tooltip("待機中(標的を見失って探し終えたあと)に、探していた場所を中心として歩き回る範囲の半径(m)")]
@@ -186,6 +191,9 @@ public class CS_PoliceBrain : MonoBehaviour, IStunnable
 
     // 今、実際に見つけて追跡しているプレイヤー(追跡していない・標的がプレイヤーでなければnull。警戒状態の「発見中」の判定に使う)
     public CS_PlayerHealth chasedPlayer => _state == CSE_PoliceMoveState.Chase ? _chasedPlayer : null;
+
+    // 遠距離攻撃で向かっている撃つ位置(無ければnull。他の警察が同じ位置を選ばないようにするのに使う)
+    public Vector3? rangedSpot => _state == CSE_PoliceMoveState.Chase ? _rangedStance.spot : null;
 
     // 今、探している・怪しんで近づいている・駆け付けているプレイヤー(いなければnull。警戒状態の「捜索中」の判定に使う)
     public CS_PlayerHealth searchedPlayer => IsSearching(_state) ? (_signalPlayer != null ? _signalPlayer : GetCalledPlayer()) : null;
@@ -224,7 +232,7 @@ public class CS_PoliceBrain : MonoBehaviour, IStunnable
         _group = group;
         _move.Setting(speedTable);
         _vision.Setting(status.viewAngle, status.viewDistance, status.viewHeight, status.suspicionViewAngle, status.suspicionViewDistance);
-        _attack.Setting(status.attackPower);
+        _attack.Setting(status.attackPower, status.rangedAttackPower);
         _chaser = new CS_PoliceChaseAim(status);
 
         _state = CSE_PoliceMoveState.Patrol;
@@ -301,7 +309,8 @@ public class CS_PoliceBrain : MonoBehaviour, IStunnable
 
         // 標的が直接目指す距離以内にいる間は、判断の間隔を待たずに毎フレーム目的地を更新する
         // (切り返された時に、古い目的地へ向かい続けて、標的の方を向いたまま後ろ向きに走らないようにする)
-        if (isFacingTarget && IsWithinDirectChase(_currentTarget)) _move.SetDestination(_currentTarget.position, CSE_PoliceMoveState.Chase);
+        // (遠距離攻撃で距離を保っている間は、近づかない)
+        if (isFacingTarget && !_rangedStance.isActive && IsWithinDirectChase(_currentTarget)) _move.SetDestination(_currentTarget.position, CSE_PoliceMoveState.Chase);
 
         // 毎フレームではなく一定間隔で判断する(視界判定や経路計算の負荷を抑えるため)
         _thinkTimer -= Time.deltaTime;
@@ -476,7 +485,11 @@ public class CS_PoliceBrain : MonoBehaviour, IStunnable
         if (target != _currentTarget) _chasedPlayer = target.GetComponentInParent<CS_PlayerHealth>();
 
         // 追跡に入った瞬間(発見した時)のSE。追跡の間は毎フレーム呼ばれるので、前の状態が追跡でない時だけ鳴らす
-        if (_state != CSE_PoliceMoveState.Chase) CS_NetworkSoundPlayer.instance?.PlaySeForEveryone(CSE_SeId.PoliceSpotted, transform.position);
+        if (_state != CSE_PoliceMoveState.Chase)
+        {
+            CS_NetworkSoundPlayer.instance?.PlaySeForEveryone(CSE_SeId.PoliceSpotted, transform.position);
+            _rangedStance.Reset();
+        }
 
         _state = CSE_PoliceMoveState.Chase;
         _currentTarget = target;
@@ -486,6 +499,13 @@ public class CS_PoliceBrain : MonoBehaviour, IStunnable
         _hasRushRequest = false;
         _isWandering = false;
 
+        // 標的のプレイヤーが、SAポイントの上など警察の行けない場所にいる間は、距離を保って遠距離攻撃をする
+        if (_chasedPlayer != null && _rangedStance.UpdateStance(transform.position, target, _attack.attackRange))
+        {
+            ChaseAtRange(target);
+            return;
+        }
+
         // 全員が標的の一点に押し合わないよう、標的を囲む位置(攻撃の射程の内側)を目指す
         // 囲む中心は追いかけ方で決まる(追尾: 標的の位置 / 先回り: 標的の動く先)
         // ただし、標的に一定距離以内まで近づいたら、割り当て位置ではなく標的を直接目指す(標的が動いても、まっすぐ追う)
@@ -494,6 +514,22 @@ public class CS_PoliceBrain : MonoBehaviour, IStunnable
         Vector3 destination = IsWithinDirectChase(target) ? target.position : GetSlotDestination(target, _chaseRingKind, aim, chaseRadius);
         _move.SetDestination(destination, CSE_PoliceMoveState.Chase);
         _attack.TryStartCharge(target);
+    }
+
+    /// <summary>
+    /// 行けない場所にいる標的から距離を保ち、撃てる位置にいれば遠距離攻撃のチャージを始めるメソッド
+    /// </summary>
+    /// <param name="target">追跡する標的</param>
+    private void ChaseAtRange(Transform target)
+    {
+        // 標的の周りを囲む位置の割り当てからは外れる(行ける仲間が、その位置を使えるようにする)
+        LeaveRing();
+
+        // 距離を取ると普段の視界から外れることがあるので、目で追い続ける
+        _vision.KeepTracking(target);
+
+        _move.SetDestination(_rangedStance.GetDestination(this, _attack, out bool canShoot), CSE_PoliceMoveState.Chase);
+        if (canShoot) _attack.TryStartRangedCharge(target);
     }
 
     /// <summary>

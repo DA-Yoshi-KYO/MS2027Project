@@ -7,6 +7,8 @@
  * 2026-11-13 | 復活後の無敵中のプレイヤーは、狙わない・追いかけない・攻撃を当てないようにした(仕様書「リスポーン」: この間は警察に視認されない。Issue #453)
  * 2026-11-28 | 悪人は、見つけても標的にしないようにした(Issue #570)
  * 2026-11-29 | 見回し(CS_PoliceLookAround)に合わせて、視界の向きを体の正面から左右にずらせるようにした
+ * 2026-11-29 | 追跡している標的がSAを使っている間は、目で追い続けて、すぐには見失わないようにした(CS_PoliceSAChase。警察だけ)
+ * 2026-11-29 | 遠距離攻撃の間も同じように目で追えるようにした。目で追う間は、頭が見えていれば見えていることにする
  * ================================================ */
 
 using UnityEngine;
@@ -49,6 +51,10 @@ public class CS_PoliceVision : MonoBehaviour
     // 視界の向きの、体の正面からのずれ(度。右が正。見回しをしない物は0のまま)
     private float _lookYaw = 0.0f;
 
+    // 追跡している標的(追跡していなければnull)と、SA中の追跡をするか(警察だけ。同じ視界を使う巡回ドローンはしない)
+    private Transform _chasedTarget = null;
+    private bool _canTrackSA = false;
+
     [Header("＝＝＝ 視界 ＝＝＝")]
     [SerializeField, Min(0f)]
     [Tooltip("transformの位置から目までの高さ")]
@@ -57,6 +63,10 @@ public class CS_PoliceVision : MonoBehaviour
     [SerializeField, Min(0f)]
     [Tooltip("この距離以内なら、視野角に関係なく(背後でも)気付く")]
     private float _noticeDistance = 1.5f;
+
+    [Header("＝＝＝ 追跡中のSA ＝＝＝")]
+    [SerializeField]
+    private CS_PoliceSAChase _saChase = new CS_PoliceSAChase();
 
     // transformの位置から目までの高さ(視界の表示にも使う)
     public float eyeHeight => _eyeHeight;
@@ -93,6 +103,15 @@ public class CS_PoliceVision : MonoBehaviour
     }
 
     /// <summary>
+    /// 追跡している標的を、SA中と同じように目で追い続けるメソッド(遠距離攻撃で距離を取っている間、判断のたびに呼ぶ)
+    /// </summary>
+    /// <param name="target">追跡している標的</param>
+    public void KeepTracking(Transform target)
+    {
+        _saChase.Extend(target);
+    }
+
+    /// <summary>
     /// 警察の視界に関する初期化メソッド
     /// </summary>
     /// <param name="viewAngle">視野角度(視野全体の幅)</param>
@@ -120,6 +139,17 @@ public class CS_PoliceVision : MonoBehaviour
         _suspicionAngle = suspicionAngle;
         _suspicionDistance = suspicionDistance;
         _isInitialized = true;
+    }
+
+    private void Awake()
+    {
+        _canTrackSA = TryGetComponent(out CS_PoliceBrain _);
+    }
+
+    // 追跡している標的がSAを使っているかは、短い時間の動きで分かるので、毎フレーム調べる
+    private void Update()
+    {
+        if (_canTrackSA) _saChase.Watch(_chasedTarget);
     }
 
     /// <summary>
@@ -165,6 +195,9 @@ public class CS_PoliceVision : MonoBehaviour
 
         if (!_isInitialized) return null;
 
+        _chasedTarget = currentTarget;
+        bool isCurrentSeen = false;
+
         // プレイヤーは、Entityレイヤーのコライダーから探す
         // (警察自身もEntityだが、HPを持たないので標的にはならない)
         int count = Physics.OverlapSphereNonAlloc(transform.position, _viewDistance, _overlapBuffer, CS_PoliceLayers.entityLayers, QueryTriggerInteraction.Ignore);
@@ -173,6 +206,12 @@ public class CS_PoliceVision : MonoBehaviour
             Collider targetCollider = _overlapBuffer[i];
             Transform candidate = GetTargetRoot(targetCollider, out int candidatePriority);
             if (candidate == null || !IsVisible(targetCollider.bounds.center, candidate, candidate == currentTarget, _viewDistance, _viewAngle)) continue;
+
+            if (candidate == currentTarget)
+            {
+                isCurrentSeen = true;
+                _saChase.KeepSight(true);
+            }
 
             SelectBetterTarget(candidate, candidatePriority, currentTarget, ref bestTarget, ref bestSqrDistance, ref priority);
         }
@@ -186,7 +225,34 @@ public class CS_PoliceVision : MonoBehaviour
             SelectBetterTarget(candidate, hologramPriority, currentTarget, ref bestTarget, ref bestSqrDistance, ref priority);
         }
 
+        // 追跡している標的がSA中なら、普段の視界から外れても、目で追い続ける
+        if (!isCurrentSeen && _saChase.IsTracking(currentTarget) && IsTrackedThroughSA(currentTarget))
+        {
+            SelectBetterTarget(currentTarget, playerPriority, currentTarget, ref bestTarget, ref bestSqrDistance, ref priority);
+        }
+
         return bestTarget;
+    }
+
+    /// <summary>
+    /// 追跡していてSA中の標的を、まだ追えているかを判定するメソッド
+    /// 視野の角度・高さと、ハイドポイントの隠れる効果は見ない(目で追っているので)。追える距離は、普段の視野より長い
+    /// 物の陰に入っても、少しの間は追える。煙幕・光学迷彩などの、見えなくする効果は、普段と同じように効く
+    /// </summary>
+    /// <param name="target">追跡している標的</param>
+    /// <returns>追えていればtrue</returns>
+    private bool IsTrackedThroughSA(Transform target)
+    {
+        if (!target.TryGetComponent(out CS_PlayerHealth player) || !IsPlayerTargetable(player)) return false;
+
+        Vector3 eyePosition = transform.position + Vector3.up * _eyeHeight;
+        Vector3 targetPosition = target.TryGetComponent(out Collider targetCollider) ? targetCollider.bounds.center : target.position;
+        if ((targetPosition - eyePosition).sqrMagnitude > _saChase.trackDistance * _saChase.trackDistance) return false;
+        if (IsConcealedByEffect(eyePosition, targetPosition, target)) return false;
+
+        bool isClear = CS_PoliceLineOfSight.IsClear(eyePosition, targetPosition, target)
+            || CS_PoliceLineOfSight.IsClear(eyePosition, CS_PoliceLineOfSight.GetHeadPoint(target), target);
+        return _saChase.KeepSight(isClear);
     }
 
     /// <summary>
@@ -306,19 +372,27 @@ public class CS_PoliceVision : MonoBehaviour
         bool isNear = sqrDistance <= _noticeDistance * _noticeDistance;
         if (!isNear && Vector3.Angle(flatForward, flatToTarget) > viewAngle * 0.5f) return false;
 
-        // 煙幕の中にいる標的・煙幕越しの標的は見えない(近くにいても気付かない)
-        if (CS_SmokeScreen.IsLineBlocked(eyePosition, targetPosition)) return false;
-
         // ハイドポイントに張り付いているプレイヤーは見えない(ハイドを抜けるか、近づくと見える)
         if (CS_PlayerHide.IsConcealedFrom(targetRoot, transform.position)) return false;
 
-        // 光学迷彩で透明になっているプレイヤーは見えない(近くにいても気付かない)
-        if (CS_OpticalCamo.IsConcealed(targetRoot)) return false;
-
-        // ランダムイベントの範囲の中にいる標的は見えない(警察に探知されないイベントの開催中のみ。近くにいても気付かない)
-        if (CS_RandomEventManager.IsPoliceDetectionBlocked(targetPosition)) return false;
+        if (IsConcealedByEffect(eyePosition, targetPosition, targetRoot)) return false;
 
         // 目から標的までの間に遮るものが無ければ見えている
         return CS_PoliceLineOfSight.IsClear(eyePosition, targetPosition, targetRoot);
+    }
+
+    /// <summary>
+    /// 煙幕・光学迷彩・ランダムイベントの効果で、標的が見えないかを判定するメソッド
+    /// </summary>
+    private static bool IsConcealedByEffect(Vector3 eyePosition, Vector3 targetPosition, Transform targetRoot)
+    {
+        // 煙幕の中にいる標的・煙幕越しの標的は見えない(近くにいても気付かない)
+        if (CS_SmokeScreen.IsLineBlocked(eyePosition, targetPosition)) return true;
+
+        // 光学迷彩で透明になっているプレイヤーは見えない(近くにいても気付かない)
+        if (CS_OpticalCamo.IsConcealed(targetRoot)) return true;
+
+        // ランダムイベントの範囲の中にいる標的は見えない(警察に探知されないイベントの開催中のみ。近くにいても気付かない)
+        return CS_RandomEventManager.IsPoliceDetectionBlocked(targetPosition);
     }
 }

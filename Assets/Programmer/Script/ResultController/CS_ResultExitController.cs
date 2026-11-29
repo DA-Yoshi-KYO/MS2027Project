@@ -19,7 +19,7 @@ using UnityEngine.SceneManagement;
 ///   1. リザルトの演出が全部終わる(CS_ResultController が BeginWaiting で時間を渡す)
 ///   2. _inputDelayAfterIntro 秒後から、ボタンを受け付ける(促す表示 _promptObject があれば出す)
 ///   3. ボタンが押されたら
-///        ・リザルトのデータを消す(CS_ResultDataStore / CS_SoloResultStore)
+///        ・リザルトのデータを消す(CS_ResultDataStore)
 ///        ・カットシーンで画面を閉じる(開く動きの逆再生。G2は左から右へ、G3は右から左へ)
 ///   4. 閉じ終わったら、タイトルのシーンへ遷移する
 ///        ・オンライン接続中なら、先に切断してから遷移する
@@ -178,7 +178,6 @@ public class CS_ResultExitController : MonoBehaviour
 
         // リザルトのデータを消す(次に遊ぶ時に、古い結果が残らないように)
         CS_ResultDataStore.Clear();
-        CS_SoloResultStore.Clear();
 
         if (_cutscene == null)
         {

@@ -98,6 +98,7 @@ public class CSED_PlayerTuningWindow : EditorWindow
         {
             new FieldDef("_baseRadius", "範囲(m)", "スキャンが届く横方向の距離"),
             new FieldDef("_height", "範囲の高さ(m)", "使った位置から上下それぞれ、この高さまで届く"),
+            new FieldDef("_revealNearestWhenNoVillain", "範囲内にいなければ最寄りを感知", "範囲内に悪人がいない時は、一番近い悪人を範囲の外でも見えるようにする"),
             new FieldDef("_expandTime", "波が広がる時間(秒)", "波が範囲いっぱいまで広がる時間"),
             new FieldDef("_fadeTime", "波が消える時間(秒)", "広がりきった後、波が消えるまでの時間。この間は使えない"),
             new FieldDef("_revealDuration", "見え続ける時間(秒)", "波が届いた相手が見え続ける時間"),

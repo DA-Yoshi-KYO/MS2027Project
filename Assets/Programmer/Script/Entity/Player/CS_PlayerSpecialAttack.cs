@@ -42,6 +42,9 @@ public class CS_PlayerSpecialAttack : NetworkBehaviour
     [Header("攻撃判定")]
     [SerializeField] private LayerMask _targetLayers;           // ダメージを与える対象のレイヤー
 
+    [Header("SE")]
+    [SerializeField] private bool _playAttackSpecialSe = false;   // 攻撃のある必殺技を出した時にSE(PlayerSpecialAttack)を鳴らすか(PlayerSpecialAttackは「効果だけ」の必殺技のカットインの音にしたため。攻撃用の音を作るまで保留で既定オフ)
+
     private const int _specialStepIndex = -1;   // AttackContext上で「必殺技」を表す値
     private const int _hitBufferSize = 16;
     private const float _effectOnlyLockTime = 0.5f;   // 「効果だけ」の必殺技を使った後、もう一度使えるようになるまでの秒数(ゲージの同期待ち)
@@ -133,7 +136,7 @@ public class CS_PlayerSpecialAttack : NetworkBehaviour
         _elapsed = 0f;
         _hasHit = false;
         onSpecialStarted?.Invoke();
-        CS_NetworkSoundPlayer.instance?.PlaySeForEveryone(CSE_SeId.PlayerSpecialAttack, transform.position);
+        if (_playAttackSpecialSe) CS_NetworkSoundPlayer.instance?.PlaySeForEveryone(CSE_SeId.PlayerSpecialAttack, transform.position);
     }
 
     // 「効果だけ」の必殺技: 攻撃のモーションを出さず、その場でゲージの消費をサーバーへ頼む(効果はonSpecialActivatedで始まる)
@@ -143,6 +146,7 @@ public class CS_PlayerSpecialAttack : NetworkBehaviour
         _effectOnlyLockUntil = Time.time + _effectOnlyLockTime;
 
         onEffectOnlyUsed?.Invoke();
+        CS_NetworkSoundPlayer.instance?.PlaySeForEveryone(CSE_SeId.PlayerSpecialAttack, transform.position);   // カットインの音。使った瞬間に鳴らす(本人の手元でだけ起きるので全員へ)
 
         if (!IsSpawned) Activate();   // オフライン(テストシーン)
         else ActivateRpc();

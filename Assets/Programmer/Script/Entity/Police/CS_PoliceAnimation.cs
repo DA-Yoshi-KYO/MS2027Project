@@ -124,7 +124,7 @@ public class CS_PoliceAnimation : NetworkBehaviour
             // 同じ値を入れても同期されないので、毎回入れてよい
             _syncedSearching.Value = isSearching;
             _syncedStunned.Value = isStunned;
-            _syncedChargeDuration.Value = _attack.isCharging ? _attack.chargeTime : 0.0f;
+            _syncedChargeDuration.Value = _attack.isCharging ? _attack.chargingDuration : 0.0f;
         }
 
         Apply(isSearching, isStunned, _attack.isCharging, _attack.chargeProgress, _offlineAttackCount);

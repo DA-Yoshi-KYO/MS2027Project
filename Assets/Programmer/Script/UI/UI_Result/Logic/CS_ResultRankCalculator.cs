@@ -4,6 +4,7 @@
  * 制作者：元浪梨緒
  * ------------------------------------------------
  * 2026-11-28 | 初回作成
+ * 2026-11-29 | 総合ランクを、エリアの点数の合計で決めるように変更
  * ================================================ */
 
 using System.Collections.Generic;
@@ -12,8 +13,8 @@ using UnityEngine;
 /// <summary>
 /// リザルトのランクを決める(状態を持たない計算だけのクラス)
 /// ・エリアごとのランク : クリアタイムを、エリアごとのしきい値と比べて決める
-/// ・総合のランク       : エリアごとのランクを数値(S=3、A=2、B=1、C=0)にして平均し、四捨五入する
-///                        例: SSA → S、SAB → A
+/// ・総合のランク       : エリアごとのランクを点数(S=3、A=2、B=1、C=0)にして合計し、点数の境目と比べて決める
+///                        例(境目が 7 / 5 / 3 の時): SSA(8点) → S、SAB(6点) → A
 /// ・クリアできなかったエリアは C として扱う
 /// ・ランクの決め方を変える時は、ここだけ直す
 /// </summary>
@@ -76,38 +77,46 @@ public static class CS_ResultRankCalculator
     // =========================================================
 
     /// <summary>
-    /// エリアごとのランクの平均から、総合のランクを決める。
-    /// ・S=3、A=2、B=1、C=0 の平均を、四捨五入する(ちょうど半分は切り上げ)
-    ///   例: SSA → 平均2.67 → S。 SAB → 平均2.00 → A
-    /// ・エリアが1つもなければ C
+    /// エリアごとのランクの点数の合計から、総合のランクを決める。
+    /// ・点数は S=3、A=2、B=1、C=0(CSE_ResultRank の値)
+    /// ・合計点が境目「以上」なら、そのランク(S → A → B の順に調べる)。どれにも届かなければ C
+    /// ・境目の点数は CSO_ResultRankSettings で決める
+    /// ・エリアが1つもない、または設定がなければ C
     /// ・どのエリアを含めるか(クリアできなかったエリアも含めるか)は、呼ぶ側が決める
     /// </summary>
     public static CSE_ResultRank EvaluateOverall(
+        CSO_ResultRankSettings settings,
         IReadOnlyList<CSE_ResultRank> areaRanks)
     {
-        if (areaRanks == null ||
+        if (settings == null ||
+            areaRanks == null ||
             areaRanks.Count == 0)
         {
             return CSE_ResultRank.C;
         }
 
-        int sum = 0;
+        int totalPoints = 0;
 
         for (int i = 0; i < areaRanks.Count; i++)
         {
-            sum += (int)areaRanks[i];
+            totalPoints += (int)areaRanks[i];
         }
 
-        int count = areaRanks.Count;
+        if (totalPoints >= settings.overallSPoints)
+        {
+            return CSE_ResultRank.S;
+        }
 
-        // 小数を使わずに「平均を四捨五入(半分は切り上げ)」を求める
-        // = floor(sum / count + 0.5) = (2 * sum + count) / (2 * count)
-        int average = (2 * sum + count) / (2 * count);
+        if (totalPoints >= settings.overallAPoints)
+        {
+            return CSE_ResultRank.A;
+        }
 
-        return (CSE_ResultRank)Mathf.Clamp(
-            average,
-            (int)CSE_ResultRank.C,
-            (int)CSE_ResultRank.S
-        );
+        if (totalPoints >= settings.overallBPoints)
+        {
+            return CSE_ResultRank.B;
+        }
+
+        return CSE_ResultRank.C;
     }
 }

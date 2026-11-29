@@ -39,7 +39,7 @@ public readonly struct CS_SoloAreaRow
 /// <summary>
 /// ソロのリザルトに出す、ランクとタイムのまとめ
 /// ・Model が、エリアごとのクリアタイムから計算して作る
-/// ・総合ランク : エリアごとのランクの平均(未クリアのエリアも C として含める)
+/// ・総合ランク : エリアごとのランクの点数の合計(未クリアのエリアも C = 0点として含める)
 /// ・総合タイム : エリアごとの秒数の合計(未クリアのエリアも含める)
 /// </summary>
 public readonly struct CS_SoloRankSummary

@@ -29,6 +29,7 @@ GameObject:
   - component: {fileID: 3822094809656491141}
   - component: {fileID: 1100363659840314482}
   - component: {fileID: 4717163145099634318}
+  - component: {fileID: 2579055008801389298}
   m_Layer: 31
   m_Name: Police
   m_TagString: Untagged
@@ -128,6 +129,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CS_PoliceVision
   _eyeHeight: 0.6
   _noticeDistance: 1.5
+  _saChase:
+    _isEnabled: 1
+    _trackDistance: 20
+    _holdTime: 1.5
+    _sightGraceTime: 1.5
+    _flySpeedMin: 18
+    _flySpeedMax: 50
+    _standRadius: 1.5
 --- !u!114 &7209839225254977017
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -144,6 +153,11 @@ MonoBehaviour:
   _attackInterval: 1
   _recoveryTime: 1
   _attackChargeTime: 1
+  _meleeHeight: 2
+  _rangedChargeTime: 1
+  _rangedInterval: 2
+  _rangedRecoveryTime: 0.5
+  _rangedRange: 20
   _hitboxForwardOffset: 1
   _hitboxRadius: 1
   _hitboxLifetime: 1
@@ -166,6 +180,12 @@ MonoBehaviour:
   _gatherRadius: 3.5
   _gatherViewRatio: 0.7
   _chaseRadiusRatio: 0.9
+  _rangedStance:
+    _isEnabled: 1
+    _switchDelay: 0.5
+    _reachHeight: 1.2
+    _keepDistance: 7
+    _keepTolerance: 1.5
   _wanderRadius: 4
   _wanderPauseMin: 1
   _wanderPauseMax: 3
@@ -545,6 +565,28 @@ MonoBehaviour:
   _startDelay: 0.2
   _standingSpeed: 0.4
   _returnSpeed: 180
+  _gazeSpeed: 720
+  _maxLookUp: 30
+  _maxLookDown: 10
+--- !u!114 &2579055008801389298
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 681291065592780614}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c3919a2930690514c81e337044b79590, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_PoliceShooter
+  ShowTopMostFoldoutHeaderGroup: 1
+  _muzzleHeight: 0.5
+  _muzzleForward: 0.7
+  _shotSpeed: 25
+  _shotRadius: 0.25
+  _shotMaxDistance: 25
+  _shotPrefab: {fileID: 238128101281853757, guid: 911bf21f35c2dbe48b45d010f3e44b1b, type: 3}
 --- !u!1001 &1398018234155978036
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -14,10 +14,11 @@ using UnityEngine;
  *   全エリアが決着(CS_SoloAreaProgression。悪人を全員倒す か 制限時間が切れる)したら終了
  *   ゲーム全体の時間切れ(CS_TimerControllerから受ける) → 終了
  * ・終わり方(CSE_SoloEndReason)
- *   全エリアを守れた / 一部だけ守れた → AllCleared(リザルトの見出しは守れた数で変える)
+ *   全エリアを守れた → AllCleared
+ *   一部だけ守れた(残りは時間切れ) → TimeUp
  *   1つも守れなかった → CrimeCompleted(失敗)
  *   ゲーム全体の時間切れ → TimeUp
- * ・終了する時に、守れたエリア数と食い止めた率をCS_SoloResultStoreへ保存する(リザルトが表示する)
+ * ・終了する時に、エリアごとの結果(守れたか・かかった秒数)、終わり方、守れたエリア数、食い止めた率をCS_ResultDataStoreへ保存する(リザルトが使う)
  *   時間切れはタイマーが結果の保存とリザルトへの遷移をするので、ここでは保存だけ行う
  *   それ以外はCS_TimerController.FinishNowで、今すぐ結果を保存してリザルトへ遷移する
  * ・食い止めた率 = 倒した悪人の合計 ÷ 出した悪人の合計(CS_SoloAreaProgression.totalDefeatedRate)
@@ -51,10 +52,18 @@ public class CS_SoloGameJudge : MonoBehaviour
         if (_timer != null) _timer.onTimeUp -= HandleTimeUp;
     }
 
-    // 全エリアが決着した時。1つも守れなかったなら失敗、1つでも守れたなら終了
+    // 全エリアが決着した時
     private void HandleAllAreasResolved()
     {
-        End(_progression.clearedCount == 0 ? CSE_SoloEndReason.CrimeCompleted : CSE_SoloEndReason.AllCleared, true);
+        End(GetResolvedReason(), true);
+    }
+
+    // 全エリアが決着した時の終わり方(守れたエリアの数で決める)
+    private CSE_SoloEndReason GetResolvedReason()
+    {
+        if (_progression.clearedCount == 0) return CSE_SoloEndReason.CrimeCompleted;
+        if (_progression.clearedCount < _progression.areaCount) return CSE_SoloEndReason.TimeUp;
+        return CSE_SoloEndReason.AllCleared;
     }
 
     private void HandleTimeUp()
@@ -68,7 +77,23 @@ public class CS_SoloGameJudge : MonoBehaviour
         if (_isEnded) return;
         _isEnded = true;
 
-        CS_SoloResultStore.Save(new CS_SoloAreaResult(reason, _progression.clearedCount, _progression.areaCount, _progression.totalDefeatedRate));
+        CS_ResultDataStore.SaveSoloResult(new CS_SoloAreaResult(
+            reason,
+            _progression.clearedCount,
+            _progression.areaCount,
+            _progression.totalDefeatedRate,
+            CollectAreaTimes()));
         if (finishNow && _timer != null) _timer.FinishNow();
+    }
+
+    // エリアごとの結果(守れたか・かかった秒数)を、攻略順に集める
+    private CS_SoloAreaTime[] CollectAreaTimes()
+    {
+        CS_SoloAreaTime[] times = new CS_SoloAreaTime[_progression.areaCount];
+        for (int i = 0; i < times.Length; i++)
+        {
+            times[i] = new CS_SoloAreaTime(_progression.IsAreaProtected(i), _progression.GetAreaSeconds(i));
+        }
+        return times;
     }
 }

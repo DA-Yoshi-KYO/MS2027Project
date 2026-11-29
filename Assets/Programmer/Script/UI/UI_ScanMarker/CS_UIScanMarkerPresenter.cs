@@ -6,6 +6,7 @@
  * 2026-10-28 | 初回作成
  * 2026-11-02 | 種類・距離・犯罪完遂度もViewに渡すようにした
  * 2026-11-02 | カメラの位置が確定した後に目印の位置を計算するようにした(目印が震える対策)
+ * 2026-11-29 | すぐ出す指定の目印は、距離による遅れを付けないようにした
  * ================================================ */
 
 using System.Collections.Generic;
@@ -225,10 +226,13 @@ public class CS_UIScanMarkerPresenter :
             // 追加：距離に応じた表示時刻
             // =================================================
 
+            // すぐ出す指定(範囲外から見つけた相手)は遅らせない
             float revealTime =
-                CalculateRevealTime(
-                    target.distance
-                );
+                target.showImmediately
+                    ? 0f
+                    : CalculateRevealTime(
+                        target.distance
+                    );
 
             // まだスキャン波が到達していない、
             // または到達後の待機中なら表示しない。

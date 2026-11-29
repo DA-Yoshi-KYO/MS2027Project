@@ -457,7 +457,7 @@ public partial class @CustomInputAction: IInputActionCollection2, IDisposable
                     ""name"": ""Navigate"",
                     ""type"": ""Value"",
                     ""id"": ""3ed3d716-1c09-4229-920b-42d34082240a"",
-                    ""expectedControlType"": ""Axis"",
+                    ""expectedControlType"": ""Vector2"",
                     ""processors"": """",
                     ""interactions"": """",
                     ""initialStateCheck"": true,
@@ -551,9 +551,9 @@ public partial class @CustomInputAction: IInputActionCollection2, IDisposable
                     ""isPartOfComposite"": true
                 },
                 {
-                    ""name"": ""1D Axis"",
-                    ""id"": ""49b79417-00d9-49ab-a4e2-9845f2ba3adb"",
-                    ""path"": ""1DAxis"",
+                    ""name"": ""Arrows"",
+                    ""id"": ""9726ddd3-9813-44e1-95a9-4269b64fed65"",
+                    ""path"": ""2DVector"",
                     ""interactions"": """",
                     ""processors"": """",
                     ""groups"": """",
@@ -562,9 +562,9 @@ public partial class @CustomInputAction: IInputActionCollection2, IDisposable
                     ""isPartOfComposite"": false
                 },
                 {
-                    ""name"": ""negative"",
-                    ""id"": ""aa5c2269-4a54-453c-88ca-10d780b95deb"",
-                    ""path"": ""<Gamepad>/leftStick/down"",
+                    ""name"": ""up"",
+                    ""id"": ""68bf4591-665d-4fe9-b857-4840c55cf1a9"",
+                    ""path"": ""<Keyboard>/upArrow"",
                     ""interactions"": """",
                     ""processors"": """",
                     ""groups"": """",
@@ -573,15 +573,37 @@ public partial class @CustomInputAction: IInputActionCollection2, IDisposable
                     ""isPartOfComposite"": true
                 },
                 {
-                    ""name"": ""positive"",
-                    ""id"": ""6ab1fd28-33c4-408d-9a3e-0e87cdcac2c7"",
-                    ""path"": ""<Gamepad>/leftStick/up"",
+                    ""name"": ""down"",
+                    ""id"": ""a2e32e55-9c6b-40e9-a8e6-0482c643746f"",
+                    ""path"": ""<Keyboard>/downArrow"",
                     ""interactions"": """",
                     ""processors"": """",
                     ""groups"": """",
                     ""action"": ""Navigate"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": true
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""a035b0bc-248a-4206-8b30-114751d81482"",
+                    ""path"": ""<Gamepad>/leftStick"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""Navigate"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""67bf8cd1-0174-488f-8da2-df0fdb9d6276"",
+                    ""path"": ""<Gamepad>/dpad"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""Navigate"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
                 },
                 {
                     ""name"": """",
@@ -609,6 +631,28 @@ public partial class @CustomInputAction: IInputActionCollection2, IDisposable
                     ""name"": """",
                     ""id"": ""85d9a87d-ba7f-4e73-8623-74408b917b0a"",
                     ""path"": ""<Keyboard>/f"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""Submit"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""060951b3-dcf2-4d6c-aea5-a78385e6f00a"",
+                    ""path"": ""<Keyboard>/space"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""Submit"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""0954f6c6-814d-43ac-80fe-71169f56eec8"",
+                    ""path"": ""<Keyboard>/numpadEnter"",
                     ""interactions"": """",
                     ""processors"": """",
                     ""groups"": """",
@@ -800,6 +844,28 @@ public partial class @CustomInputAction: IInputActionCollection2, IDisposable
                     ""name"": """",
                     ""id"": ""07968383-6eb5-4f8d-bb49-248d0e88855a"",
                     ""path"": ""<Keyboard>/f"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""Submit"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""86a30e9f-96b9-4288-bdf2-4a0a4f5c6454"",
+                    ""path"": ""<Keyboard>/space"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""Submit"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""946f8a19-4ca8-47f5-bd77-019cd29068f7"",
+                    ""path"": ""<Keyboard>/numpadEnter"",
                     ""interactions"": """",
                     ""processors"": """",
                     ""groups"": """",

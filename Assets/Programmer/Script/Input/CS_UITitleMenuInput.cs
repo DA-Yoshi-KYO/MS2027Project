@@ -12,11 +12,11 @@ using UnityEngine.InputSystem;
 
 /// <summary>
 /// タイトルメニューの入力を受け取る
-/// ・入力は CS_CustomInputActionManager の「UI」マップ(PlayerControls.inputactions)から受け取る
-///     UI/Navigate : 上下左右の移動(WASD・矢印キー・左スティック・十字キー)
-///     UI/Submit   : 決定(F・Enter・Space・パッドの下ボタン)
-///     UI/Point    : ポインタの位置(マウス)
-///     UI/Click    : クリック(マウス左ボタン)
+/// ・入力は CS_CustomInputActionManager の「TitleUI」マップ(PlayerControls.inputactions)から受け取る
+///     TitleUI/Navigate : 移動(WASD・↑/↓・左スティック・十字キー。使うのは上下だけ)
+///     TitleUI/Submit   : 決定(F・Enter・テンキーのEnter・Space・パッドの下ボタン)
+///     TitleUI/Point    : ポインタの位置(マウス)
+///     TitleUI/Click    : クリック(マウス左ボタン)
 /// ・入力を「上下移動」「決定」「ポインタ移動」「クリック」の通知に変換するだけで、
 ///   メニューのことは知らない(通知を受けて動くのは Presenter)
 /// ・InputAction の有効化 / 無効化は CS_CustomInputActionManager が行うので、ここでは行わない
@@ -83,7 +83,7 @@ public class CS_UITitleMenuInput : MonoBehaviour
         CS_CustomInputActionManager manager =
             CS_CustomInputActionManager.instance;
 
-        // 「UI」マップ。保存後に CustomInputAction が再生成されていないとここでエラーになる
+        // 「TitleUI」マップ。保存後に CustomInputAction が再生成されていないとここでエラーになる
         var uiActions = manager.customInputAction.TitleUI;
 
         _navigateAction = uiActions.Navigate;
@@ -132,7 +132,7 @@ public class CS_UITitleMenuInput : MonoBehaviour
 
     /// <summary>
     /// 移動入力。縦(Y)の入力だけを見る(W/S・↑/↓・スティックと十字キーの上下)
-    /// 左右の入力(A/D・←/→・スティックと十字キーの左右)は無視する
+    /// 左右の入力(A/D・スティックと十字キーの左右)は無視する
     /// スティックは倒している間ずっと値が来るので、
     /// 「しきい値を超えた瞬間の1回だけ」移動として扱う
     /// </summary>

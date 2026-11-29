@@ -79,6 +79,15 @@ public class CS_PoliceSAChase
     }
 
     /// <summary>
+    /// 見ている標的を、SA中の条件に当てはまらなくても、少しの間SA中とするメソッド(遠距離攻撃で距離を取っている間に使う)
+    /// </summary>
+    /// <param name="target">目で追い続ける標的</param>
+    public void Extend(Transform target)
+    {
+        if (_isEnabled && target != null && target == _target) _activeUntil = Time.time + _holdTime;
+    }
+
+    /// <summary>
     /// 標的が追跡中で、SA中かを判定するメソッド
     /// </summary>
     /// <param name="target">調べる標的</param>

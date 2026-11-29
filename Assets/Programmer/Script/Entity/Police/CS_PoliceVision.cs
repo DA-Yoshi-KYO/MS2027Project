@@ -8,6 +8,7 @@
  * 2026-11-28 | 悪人は、見つけても標的にしないようにした(Issue #570)
  * 2026-11-29 | 見回し(CS_PoliceLookAround)に合わせて、視界の向きを体の正面から左右にずらせるようにした
  * 2026-11-29 | 追跡している標的がSAを使っている間は、目で追い続けて、すぐには見失わないようにした(CS_PoliceSAChase。警察だけ)
+ * 2026-11-29 | 遠距離攻撃の間も同じように目で追えるようにした。目で追う間は、頭が見えていれば見えていることにする
  * ================================================ */
 
 using UnityEngine;
@@ -99,6 +100,15 @@ public class CS_PoliceVision : MonoBehaviour
     public void SetLookYaw(float yaw)
     {
         _lookYaw = yaw;
+    }
+
+    /// <summary>
+    /// 追跡している標的を、SA中と同じように目で追い続けるメソッド(遠距離攻撃で距離を取っている間、判断のたびに呼ぶ)
+    /// </summary>
+    /// <param name="target">追跡している標的</param>
+    public void KeepTracking(Transform target)
+    {
+        _saChase.Extend(target);
     }
 
     /// <summary>
@@ -240,7 +250,9 @@ public class CS_PoliceVision : MonoBehaviour
         if ((targetPosition - eyePosition).sqrMagnitude > _saChase.trackDistance * _saChase.trackDistance) return false;
         if (IsConcealedByEffect(eyePosition, targetPosition, target)) return false;
 
-        return _saChase.KeepSight(CS_PoliceLineOfSight.IsClear(eyePosition, targetPosition, target));
+        bool isClear = CS_PoliceLineOfSight.IsClear(eyePosition, targetPosition, target)
+            || CS_PoliceLineOfSight.IsClear(eyePosition, CS_PoliceLineOfSight.GetHeadPoint(target), target);
+        return _saChase.KeepSight(isClear);
     }
 
     /// <summary>

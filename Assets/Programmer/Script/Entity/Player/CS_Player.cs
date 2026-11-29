@@ -84,6 +84,8 @@ using UnityEngine.InputSystem;
  *     「自分の画面のプレイヤーか」(HUD・ミニマップの中心など)は、IsOwnerではなくisLocalPlayerで判定すること
  * ・ボタン(攻撃・必殺技など)はCS_PlayerButtonで公開する。人かNPCかに関わらず、各部品は
  *   WasPressedThisFrame() / IsPressed() で読むだけでよい
+ * ・落下: 落ちている間は重力を_fallGravityMultiplier倍にし、空気の抵抗のように速いほど加速を弱めて終端速度(_maxFallSpeed、55m/秒)へ近づける(ApplyFallGravity)
+ *   _continuousFallSpeedより速く落ちている間は、当たり判定を連続で調べる(薄い床をすり抜けないように)
  * ・落下の保険(Issue #290): 操作しているプレイヤーがy = _fallResetHeightより下に落ちたら、スポーンした位置へ戻す
  *   (床の読み込みより先に落ち始めた時などに、落ち続けないようにする。位置はNetworkTransformのTeleportで全員へ反映する)
  * ・ハイド(CS_PlayerHide。付いていなければ使わない)
@@ -125,7 +127,8 @@ public class CS_Player : NetworkBehaviour
 
     [Header("落下(ふわっとしないよう、落ちている間だけ重力を強くする)")]
     [SerializeField][Min(1f)] private float _fallGravityMultiplier = 2f;   // 落下中の重力の倍率(1で通常の重力のまま)。上昇中・ジャンプの高さには影響しない
-    [SerializeField][Min(0f)] private float _maxFallSpeed = 30f;           // 落下速度の上限(m/秒)。0なら上限なし
+    [SerializeField][Min(0f)] private float _maxFallSpeed = 55f;           // 終端速度(m/秒)。落ちるほど空気の抵抗で加速が弱まり、この速さに近づく(現実の人は約55m/秒)。0なら上限なし
+    [SerializeField][Min(0f)] private float _continuousFallSpeed = 20f;    // これより速く落ちている間は、当たり判定を連続で調べる(速すぎて薄い床をすり抜けないように)
 
     [Header("ダッシュ")]
     [SerializeField] private float _dashDuration = 0.2f;    // ダッシュが続く時間(秒)
@@ -469,19 +472,36 @@ public class CS_Player : NetworkBehaviour
     }
 
     // 空中で落ちている間だけ、重力を_fallGravityMultiplier倍にする(落下がふわっとしないように)
-    // 通常の重力(Physics.gravity)に足りない分を足す。落下速度は_maxFallSpeedまで
+    // 現実のように、落ちるほど空気の抵抗(速さの2乗に比例)で加速が弱まり、終端速度(_maxFallSpeed)へなめらかに近づく
+    //   加速度 = 重力 × 倍率 × (1 - (落下速度 ÷ 終端速度)²)。以前は30m/秒で急に打ち切っていたので、そこから等速に見えていた
+    // 通常の重力(Physics.gravity)はこの後Unityが足すので、ここでは残りの分だけを足す
     private void ApplyFallGravity()
     {
-        if (_isGroundedNow || !_rigidbody.useGravity) return;
-
         Vector3 velocity = _rigidbody.linearVelocity;
+        UpdateFallCollisionMode(velocity.y);
+        if (_isGroundedNow || !_rigidbody.useGravity) return;
         if (velocity.y >= 0f) return;
 
-        float extraGravity = Mathf.Abs(Physics.gravity.y) * (_fallGravityMultiplier - 1f);
-        float newY = velocity.y - extraGravity * Time.fixedDeltaTime;
-        if (_maxFallSpeed > 0f) newY = Mathf.Max(newY, -_maxFallSpeed);
+        float gravity = Mathf.Abs(Physics.gravity.y);
+        float acceleration = gravity * _fallGravityMultiplier;
+        if (_maxFallSpeed > 0f)
+        {
+            float ratio = -velocity.y / _maxFallSpeed;
+            acceleration *= Mathf.Max(0f, 1f - ratio * ratio);
+        }
+
+        float newY = velocity.y - (acceleration - gravity) * Time.fixedDeltaTime;
+        if (_maxFallSpeed > 0f) newY = Mathf.Max(newY, -_maxFallSpeed + gravity * Time.fixedDeltaTime);   // Unityが足す重力の分を見込んで、終端速度を超えないように
 
         _rigidbody.linearVelocity = new Vector3(velocity.x, newY, velocity.z);
+    }
+
+    // 速く落ちている間だけ、当たり判定を連続で調べる(1物理フレームに1m以上進むと、薄い床をすり抜けることがあるため)
+    // 普段は今まで通り(段差・角での当たり方を変えないように)
+    private void UpdateFallCollisionMode(float verticalVelocity)
+    {
+        CollisionDetectionMode mode = -verticalVelocity > _continuousFallSpeed ? CollisionDetectionMode.ContinuousSpeculative : CollisionDetectionMode.Discrete;
+        if (_rigidbody.collisionDetectionMode != mode) _rigidbody.collisionDetectionMode = mode;
     }
 
     // ========================================

@@ -19,10 +19,15 @@ using UnityEngine;
 /// ・始める前は、出発の位置(画面の外)で待つ(見えない)
 /// ・始めるのは CS_UIResultView(Play に待ち時間を渡して、順番に始める)
 /// ・使う場所の例
-///     BackHeadImage / 総合ランク : FromTop(画面の上の外から、下へ)
-///     称号                        : FromLeft(画面の左の外から、右へ)
+///     BackHeadImage / 総合ランク / キャラ : FromTop(画面の上の外から、下へ)
+///     称号                                  : FromLeft(画面の左の外から、右へ)
 /// ・Layout Group の子には置かない(位置を毎回上書きされて、動かなくなる)
 /// ・時間は Time.timeScale の影響を受けない
+///
+/// 緩急(_ease)
+///   Curve        : Inspector の Curve で決める(初期値。これまでと同じ)
+///   Linear       : 一定の速さ(イージングなし)
+///   EaseOutQuad / EaseOutCubic / EaseOutQuart : 最初が速く、最後がゆっくり(Quart がいちばん強い)
 /// </summary>
 [RequireComponent(typeof(RectTransform))]
 public sealed class CS_UISlideIn : MonoBehaviour
@@ -53,7 +58,11 @@ public sealed class CS_UISlideIn : MonoBehaviour
 
     [Header("緩急")]
 
-    [Tooltip("進み具合のカーブ。横軸が時間(0〜1)、縦軸が進み具合(0〜1)。初期値は、最初が速くて最後がゆっくり")]
+    [Tooltip("動きの緩急の種類。Curve なら、下の Curve の形で決まる。Linear はイージングなし。EaseOutQuart はいちばん頭の動きが強い")]
+    [SerializeField]
+    private CSE_SlideEase _ease = CSE_SlideEase.Curve;
+
+    [Tooltip("_ease が Curve の時だけ使う。横軸が時間(0〜1)、縦軸が進み具合(0〜1)。初期値は、最初が速くて最後がゆっくり")]
     [SerializeField]
     private AnimationCurve _curve =
         new AnimationCurve(
@@ -245,10 +254,29 @@ public sealed class CS_UISlideIn : MonoBehaviour
     }
 
     /// <summary>
-    /// カーブで、進み具合を変換する。カーブが未設定なら、そのまま(直線)。
+    /// 進み具合(0〜1)を、緩急の種類(_ease)で変換する。
+    /// Curve で、カーブが未設定なら、そのまま(直線)。
     /// </summary>
     private float Evaluate(float rate)
     {
+        float inverse = 1f - rate;
+
+        switch (_ease)
+        {
+            case CSE_SlideEase.Linear:
+                return rate;
+
+            case CSE_SlideEase.EaseOutQuad:
+                return 1f - inverse * inverse;
+
+            case CSE_SlideEase.EaseOutCubic:
+                return 1f - inverse * inverse * inverse;
+
+            case CSE_SlideEase.EaseOutQuart:
+                return 1f - inverse * inverse * inverse * inverse;
+        }
+
+        // Curve(これまでと同じ)
         if (_curve == null ||
             _curve.length == 0)
         {

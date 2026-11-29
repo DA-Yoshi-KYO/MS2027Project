@@ -59,6 +59,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: e5d29948b60af6f43ba805ee5ebe65b2, type: 3}
       insertIndex: -1
       addedObject: {fileID: 5113124587604492604}
+    - targetCorrespondingSourceObject: {fileID: -1315929889031303929, guid: e5d29948b60af6f43ba805ee5ebe65b2, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7213871554295011684}
   m_SourcePrefab: {fileID: 100100000, guid: e5d29948b60af6f43ba805ee5ebe65b2, type: 3}
 --- !u!1 &3272116934496431783 stripped
 GameObject:
@@ -77,3 +80,20 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ffe1b55d0d204aaba8261288de3c81d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_ToonShade
+--- !u!1 &5482407345168735985 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -1315929889031303929, guid: e5d29948b60af6f43ba805ee5ebe65b2, type: 3}
+  m_PrefabInstance: {fileID: 2425624708360573942}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &7213871554295011684
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5482407345168735985}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0c0191189c3342858b877206d31a9ad7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_ToonEyeReflection

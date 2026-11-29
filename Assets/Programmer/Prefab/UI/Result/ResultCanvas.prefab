@@ -163,7 +163,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 768db817c7c97c44cbb8debd011b63d9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_UICountUpText
-  _duration: 0.8
+  _duration: 0.45
   _startDelay: 0
   _startScale: 1.5
   _fadeRate: 0.6
@@ -292,7 +292,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1a7c30d8dc1f48046b613c043b7196d1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_UIRankStamp
-  _duration: 0.4
+  _duration: 0.2
   _startScale: 1.5
   _fadeRate: 0.6
 --- !u!1 &871269819561471644
@@ -626,7 +626,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 768db817c7c97c44cbb8debd011b63d9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_UICountUpText
-  _duration: 0.8
+  _duration: 0.45
   _startDelay: 0
   _startScale: 1.5
   _fadeRate: 0.6
@@ -720,7 +720,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b67ae4fae7febaa43aefdba2fa5d947b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_UIRevealMask
-  _duration: 0.5
+  _duration: 0.25
   _curve:
     serializedVersion: 2
     m_Curve:
@@ -873,8 +873,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_UISlideIn
   _direction: 1
-  _duration: 0.5
+  _duration: 0.2
   _margin: 20
+  _ease: 2
   _curve:
     serializedVersion: 2
     m_Curve:
@@ -1062,7 +1063,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 768db817c7c97c44cbb8debd011b63d9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_UICountUpText
-  _duration: 0.8
+  _duration: 0.45
   _startDelay: 0
   _startScale: 1.5
   _fadeRate: 0.6
@@ -1253,7 +1254,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 768db817c7c97c44cbb8debd011b63d9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_UICountUpText
-  _duration: 0.8
+  _duration: 0.45
   _startDelay: 0
   _startScale: 1.5
   _fadeRate: 0.6
@@ -1639,9 +1640,9 @@ MonoBehaviour:
   _multiPanel: {fileID: 7913069403517218265}
   _playerResultsRoot: {fileID: 7774004469377055885}
   _playerResultPrefab: {fileID: 7923876300142789889, guid: 0276855b1d1f9bd44a93fa76ced4035b, type: 3}
-  _titleInterval: 0.15
-  _gapAfterTitles: 0.3
-  _stepInterval: 0.4
+  _titleInterval: 0.05
+  _gapAfterTitles: 0.1
+  _stepInterval: 0.2
 --- !u!1 &5739892544269004682
 GameObject:
   m_ObjectHideFlags: 0
@@ -1731,8 +1732,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_UISlideIn
   _direction: 1
-  _duration: 0.5
+  _duration: 0.2
   _margin: 20
+  _ease: 2
   _curve:
     serializedVersion: 2
     m_Curve:
@@ -1923,8 +1925,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_UISlideIn
   _direction: 0
-  _duration: 0.5
+  _duration: 0.2
   _margin: 20
+  _ease: 0
   _curve:
     serializedVersion: 2
     m_Curve:
@@ -2201,7 +2204,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 768db817c7c97c44cbb8debd011b63d9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_UICountUpText
-  _duration: 0.8
+  _duration: 0.45
   _startDelay: 0
   _startScale: 1.5
   _fadeRate: 0.6
@@ -2330,7 +2333,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1a7c30d8dc1f48046b613c043b7196d1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_UIRankStamp
-  _duration: 0.4
+  _duration: 0.2
   _startScale: 1.5
   _fadeRate: 0.6
 --- !u!1 &7243961436616224227
@@ -2422,8 +2425,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_UISlideIn
   _direction: 0
-  _duration: 0.5
+  _duration: 0.2
   _margin: 20
+  _ease: 0
   _curve:
     serializedVersion: 2
     m_Curve:
@@ -2537,8 +2541,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_UISlideIn
   _direction: 1
-  _duration: 0.5
+  _duration: 0.2
   _margin: 20
+  _ease: 2
   _curve:
     serializedVersion: 2
     m_Curve:
@@ -2801,7 +2806,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 768db817c7c97c44cbb8debd011b63d9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_UICountUpText
-  _duration: 0.8
+  _duration: 0.45
   _startDelay: 0
   _startScale: 1.5
   _fadeRate: 0.6
@@ -2930,7 +2935,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1a7c30d8dc1f48046b613c043b7196d1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_UIRankStamp
-  _duration: 0.4
+  _duration: 0.2
   _startScale: 1.5
   _fadeRate: 0.6
 --- !u!1 &7913069403517218265
@@ -3132,7 +3137,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 768db817c7c97c44cbb8debd011b63d9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_UICountUpText
-  _duration: 0.8
+  _duration: 0.45
   _startDelay: 0
   _startScale: 1.5
   _fadeRate: 0.6
@@ -3285,8 +3290,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_UISlideIn
   _direction: 1
-  _duration: 0.5
+  _duration: 0.2
   _margin: 20
+  _ease: 2
   _curve:
     serializedVersion: 2
     m_Curve:
@@ -3400,8 +3406,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_UISlideIn
   _direction: 0
-  _duration: 0.5
+  _duration: 0.2
   _margin: 20
+  _ease: 0
   _curve:
     serializedVersion: 2
     m_Curve:

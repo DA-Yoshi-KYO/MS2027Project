@@ -118,6 +118,7 @@ public class CS_VillainKnockback : NetworkBehaviour, IKnockbackable
 
     public bool isKnockedBack => _isKnockedBack;   // ノックバック中か(この間は他の行動を止める)
     public int knockbackCount => _knockbackCount.Value;   // ノックバックした回数(全クライアントで参照可)
+    public int blowAwayStartCount => IsSpawned ? _blowAwayStartCount.Value : _localBlowAwayStartCount;   // 奇襲の吹き飛びが動き始めた回数(見た目の再生に使う)
 
     // ノックバックを始めた時に呼ばれる(サーバーのみ)。攻撃の中断やくらいモーションの再生に使う
     public event Action onKnockbackStarted;

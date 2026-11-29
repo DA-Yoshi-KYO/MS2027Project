@@ -171,6 +171,10 @@ public class CS_ResultController : MonoBehaviour
     {
         var results = new List<CS_ResultData>(CS_ResultDataStore.results);
 
+        // ソロのエリアの結果(エリアごとのクリアタイムなど)。マルチでは無い
+        bool hasSoloResult = CS_ResultDataStore.hasSoloResult;
+        CS_SoloAreaResult soloResult = CS_ResultDataStore.soloResult;
+
         // 読み取ったらクリア
         CS_ResultDataStore.Clear();
 
@@ -179,11 +183,9 @@ public class CS_ResultController : MonoBehaviour
             _view.ShowSoloPanel();
             _model.SetSoloResult(results[0]);
 
-            // ソロのエリアの結果(エリアごとのクリアタイムなど)。読み取ったらクリア
-            if (CS_SoloResultStore.hasData)
+            if (hasSoloResult)
             {
-                _model.SetSoloAreaResult(CS_SoloResultStore.result);
-                CS_SoloResultStore.Clear();
+                _model.SetSoloAreaResult(soloResult);
             }
         }
         else

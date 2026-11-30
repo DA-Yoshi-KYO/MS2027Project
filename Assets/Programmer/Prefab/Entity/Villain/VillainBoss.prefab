@@ -27,6 +27,7 @@ GameObject:
   - component: {fileID: 8862728337231061362}
   - component: {fileID: 7441871344739796157}
   - component: {fileID: 5276953712970780542}
+  - component: {fileID: 7000000000000000003}
   m_Layer: 31
   m_Name: VillainBoss
   m_TagString: Untagged
@@ -74,6 +75,24 @@ CapsuleCollider:
   m_Height: 2
   m_Direction: 1
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &7000000000000000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 942901870687269662}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bd53f4c54f664d2a84760cc001ed5492, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_VillainVisionLight
+  _material: {fileID: 2100000, guid: e64cab2cff45bdd40a2deca2174618f0, type: 2}
+  _showDistance: 40
+  _color: {r: 0.75, g: 0.3, b: 1, a: 1}
+  _alpha: 0.45
+  _edgeSoftness: 0.18
+  _tipSoftness: 0.12
 --- !u!114 &7937220719263797659
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -156,8 +175,7 @@ MonoBehaviour:
     m_Bits: 4294967295
   _counterSearchRange: 15
   _leashRange: 15
-  _alleyAreaName: Alley
-  _leaveAlleyGiveUpTime: 2
+  _leaveAreaGiveUpTime: 2
 --- !u!114 &8445318759942867935
 MonoBehaviour:
   m_ObjectHideFlags: 0

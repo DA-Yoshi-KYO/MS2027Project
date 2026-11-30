@@ -28,6 +28,7 @@ GameObject:
   - component: {fileID: 3630360828681066918}
   - component: {fileID: 8014300332150766134}
   - component: {fileID: 7000000000000000002}
+  - component: {fileID: 7000000000000000003}
   m_Layer: 31
   m_Name: Villain
   m_TagString: Untagged
@@ -157,10 +158,10 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 4294967295
   _noticeAngle: 60
+  _loseSightDistance: 10
   _counterSearchRange: 15
   _leashRange: 15
-  _alleyAreaName: Alley
-  _leaveAlleyGiveUpTime: 2
+  _leaveAreaGiveUpTime: 2
 --- !u!114 &8445318759942867935
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -221,6 +222,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CS_VillainCrime
   ShowTopMostFoldoutHeaderGroup: 1
   _fadeDuration: 1
+  _loopCrimeSe: 1
+  _crimeSeFadeTime: 0.3
 --- !u!195 &5250238292555835564
 NavMeshAgent:
   m_ObjectHideFlags: 0
@@ -275,6 +278,7 @@ MonoBehaviour:
   _warningEffectPrefab: {fileID: 1670149408417146658, guid: 8d1fbbdb91edce54385c9d2ace9c6a7f, type: 3}
   _warningEffectBone: hand.r
   _warningEffectOffset: {x: 0, y: 0, z: 0.1}
+  _playWarningSe: 1
   _showHitArea: 1
   _hitAreaMaterial: {fileID: 2100000, guid: 3d9867fd319368a40a143a64644529cb, type: 2}
 --- !u!114 &5853495017623006576
@@ -309,6 +313,34 @@ MonoBehaviour:
   _superArmorWhileAttacking: 0
   _blowAwayDistance: 10
   _blowAwayMoveTime: 0.3
+  _blowAwayCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 3
+      outSlope: 3
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  _blowAwayArcHeight: 1.2
+  _landBounceHeight: 0.3
+  _landBounceTime: 0.2
+  _visualRoot: {fileID: 0}
 --- !u!114 &487590664383712497
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -354,10 +386,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5df700a2e024420effa86ce5bb0dccdf, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_VillainPatrol
-  _lookAroundTime: 3
   _lookAroundAngle: 60
   _lookAroundPeriod: 2
-  _takeOverNoticeDistance: 5
+  _catchUpDistance: 1.5
+  _pickUpTime: 1.5
+  _putDownTime: 1.5
 --- !u!114 &1948230663525777174
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -414,9 +447,32 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CS_MoveFootstepSe
   _walkSeId: 501
   _runSeId: 502
-  _stepDistance: 4.4
+  _useLoop: 0
   _runSpeed: 4
   _teleportDistance: 3
+  _moveSpeed: 0.5
+  _fadeInTime: 0.05
+  _fadeOutTime: 0.15
+  _randomStartTime: 1
+  _stepDistance: 4.4
+--- !u!114 &7000000000000000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 942901870687269662}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bd53f4c54f664d2a84760cc001ed5492, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_VillainVisionLight
+  _material: {fileID: 2100000, guid: e64cab2cff45bdd40a2deca2174618f0, type: 2}
+  _showDistance: 40
+  _color: {r: 0.75, g: 0.3, b: 1, a: 1}
+  _alpha: 0.45
+  _edgeSoftness: 0.18
+  _tipSoftness: 0.12
 --- !u!1001 &6001146616934783539
 PrefabInstance:
   m_ObjectHideFlags: 0

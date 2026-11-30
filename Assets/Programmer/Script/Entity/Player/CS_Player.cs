@@ -140,6 +140,12 @@ public class CS_Player : NetworkBehaviour
     [SerializeField][Min(1f)] private float _runFootstepSpeedRate = 1.1f;    // 歩く速さのこの倍率より速く動いていたら、走っているとみなす
     [SerializeField][Min(0f)] private float _landingMinAirTime = 0.25f;   // これ以上空中にいてから着地した時だけ、着地音を鳴らす(秒)
     [SerializeField] private bool _playSprintSe = false;   // スプリントに入った瞬間にダッシュのSE(PlayerDash)を鳴らすか(ブリンクの音と二重になるため既定オフ)
+    [SerializeField] private bool _playFallWindSe = true;                  // 落下して重力で加速している間、風切り音(PlayerFallWind)をループで鳴らすか
+    [SerializeField][Min(0f)] private float _fallWindStartSpeed = 6f;      // この速さ(m/秒。下向き)を超えて落ちると、風切り音が鳴り始める
+    [SerializeField][Min(0.1f)] private float _fallWindFullSpeed = 20f;    // この速さで落ちている時に、風切り音が最大の大きさ・高さになる
+    [SerializeField][Min(0f)] private float _fallWindFadeOutTime = 0.15f;  // 着地した・落ちるのが遅くなった時に、風切り音が消えるまでの時間(秒)
+    [SerializeField] private Vector2 _fallWindPitchRange = new Vector2(0.85f, 1.3f);       // 風切り音の高さ(遅い時, 速い時)。速く落ちるほど高くなる
+    [SerializeField] private Vector2 _fallWindCutoffRange = new Vector2(1200f, 8000f);     // 風切り音の明るさ(遅い時, 速い時。Hz)。遅い時はこもった風、速い時は鋭く風を切る音になる
 
     [Header("落下の保険")]
     [SerializeField] private float _fallResetHeight = -30f; // これより下に落ちたら、スポーンした位置へ戻す(y座標)
@@ -225,6 +231,11 @@ public class CS_Player : NetworkBehaviour
     private float _airTime;                 // 空中にいる時間(着地音用)
     private float _footstepDistanceRemaining;   // 次の足音までの距離
     private float _footstepSpeed;               // 足音用の、なめらかにした動く速さ(m/秒。走っているかの判定)
+    private float _fallSpeed;                   // 風切り音用の、なめらかにした落ちる速さ(m/秒。下向きが正)
+    private AudioSource _fallWindSource;        // 風切り音をループで鳴らすAudioSource(使う時に作る)
+    private float _fallWindBaseVolume = 1f;     // データベースの音量
+    private float _fallWindLevel;               // 今の大きさの割合(0〜1)
+    private AudioLowPassFilter _fallWindFilter; // 風切り音の明るさを変えるフィルター
     private bool _isSprinting;      // ダッシュ後、ダッシュボタンを押し続けている間か
 
     private Transform _viewDirectionAnchor;     // 位置はプレイヤー、向きはカメラの左右の向き。警戒UIの方向の基準(自分のプレイヤーのみ)
@@ -678,6 +689,7 @@ public class CS_Player : NetworkBehaviour
 
         // 位置が大きく飛んだ時(スポーン・SAの移動・リスポーンなど)は距離に数えない
         Vector3 delta = position - _lastSePosition;
+        float verticalDelta = delta.y;   // 落下の風切り音用(下へ動いたら負)
         delta.y = 0f;
         _lastSePosition = position;
         bool isTeleported = delta.magnitude > 3f;
@@ -711,7 +723,76 @@ public class CS_Player : NetworkBehaviour
             _airTime += Time.deltaTime;
         }
 
+        UpdateFallWindSe(grounded, verticalDelta, isTeleported || Mathf.Abs(verticalDelta) > 3f, position);
         _wasGroundedForSe = grounded;
+    }
+
+    // 落下して重力で加速している間だけ、風切り音をループで鳴らす(速く落ちるほど大きく・少し高くする)
+    // 見えている位置の動きから求めるので、他の人のプレイヤーでも各自のPCで鳴る(通信しない)
+    private void UpdateFallWindSe(bool grounded, float verticalDelta, bool isTeleported, Vector3 position)
+    {
+        if (!_playFallWindSe) return;
+
+        float deltaTime = Time.deltaTime;
+        if (deltaTime > 0f && !isTeleported)
+        {
+            float fallSpeed = grounded ? 0f : Mathf.Max(0f, -verticalDelta / deltaTime);
+            _fallSpeed = Mathf.Lerp(_fallSpeed, fallSpeed, 0.25f);
+        }
+        if (grounded) _fallSpeed = 0f;
+
+        // 落ちる速さから、目標の大きさ(0〜1)を決める
+        float range = Mathf.Max(0.1f, _fallWindFullSpeed - _fallWindStartSpeed);
+        float target = grounded ? 0f : Mathf.Clamp01((_fallSpeed - _fallWindStartSpeed) / range);
+
+        if (_fallWindSource == null)
+        {
+            if (target <= 0f) return;   // 鳴らす時になってから作る
+
+            CS_SoundManager manager = CS_SoundManager.instance;
+            if (manager == null) return;
+
+            GameObject sourceObject = new GameObject("FallWindSe");
+            sourceObject.transform.SetParent(transform, false);
+            AudioSource source = sourceObject.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            if (!manager.TrySetupLoopSe(CSE_SeId.PlayerFallWind, source))
+            {
+                Destroy(sourceObject);
+                _playFallWindSe = false;   // データベースに無い・音が無い時は、試し続けない
+                return;
+            }
+
+            _fallWindSource = source;
+            _fallWindBaseVolume = source.volume;
+            _fallWindLevel = 0f;
+            source.volume = 0f;
+            _fallWindFilter = sourceObject.AddComponent<AudioLowPassFilter>();   // 速さに合わせて明るさを変える
+        }
+
+        // 大きくなる時は速さにそのまま付いていき、小さくなる時(着地など)は_fallWindFadeOutTime秒で消す
+        float fallStep = _fallWindFadeOutTime > 0f ? deltaTime / _fallWindFadeOutTime : 1f;
+        _fallWindLevel = target >= _fallWindLevel ? Mathf.MoveTowards(_fallWindLevel, target, deltaTime * 4f) : Mathf.MoveTowards(_fallWindLevel, target, fallStep);
+        _fallWindSource.volume = _fallWindBaseVolume * _fallWindLevel;
+        // 速く落ちるほど、高く・明るく(こもった風 → 鋭く風を切る音)。明るさは耳の感じ方に合わせて対数で変える
+        _fallWindSource.pitch = Mathf.Lerp(_fallWindPitchRange.x, _fallWindPitchRange.y, _fallWindLevel);
+        if (_fallWindFilter != null)
+        {
+            float lowCutoff = Mathf.Max(100f, _fallWindCutoffRange.x);
+            float highCutoff = Mathf.Max(lowCutoff, _fallWindCutoffRange.y);
+            _fallWindFilter.cutoffFrequency = Mathf.Exp(Mathf.Lerp(Mathf.Log(lowCutoff), Mathf.Log(highCutoff), _fallWindLevel));
+        }
+
+        if (_fallWindLevel > 0f && !_fallWindSource.isPlaying)
+        {
+            // 鳴らし始めるたびに、ループの中の始める位置を変える(毎回同じ所から始まって聞こえないように)
+            if (_fallWindSource.clip != null && _fallWindSource.clip.length > 0f) _fallWindSource.time = UnityEngine.Random.Range(0f, _fallWindSource.clip.length * 0.99f);
+            _fallWindSource.Play();
+        }
+        else if (_fallWindLevel <= 0f && _fallWindSource.isPlaying)
+        {
+            _fallWindSource.Stop();
+        }
     }
 
     // 警戒UIの方向の基準を、プレイヤーの位置とカメラの左右の向きに合わせる

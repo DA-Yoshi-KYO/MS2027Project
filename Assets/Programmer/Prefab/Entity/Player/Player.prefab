@@ -210,12 +210,14 @@ MonoBehaviour:
   _groundCheckDistance: 0.15
   _fallGravityMultiplier: 2
   _maxFallSpeed: 55
+  _continuousFallSpeed: 20
   _dashDuration: 0.2
   _dashCooldown: 0.8
   _footstepDistance: 4.4
   _runFootstepDistance: 3.6
   _runFootstepSpeedRate: 1.1
   _landingMinAirTime: 0.25
+  _playSprintSe: 0
   _fallResetHeight: -30
   _cameraTransform: {fileID: 7583572087850885837}
   _virtualCameraTransform: {fileID: 3590718967009566022}
@@ -291,6 +293,8 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   _gaugePerSecond: 1
   _villainDefeatGaugeGain: 10
+  _testAlwaysFull: 0
+  _testRefillDelay: 1
 --- !u!114 &5266182951715314146
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -308,6 +312,7 @@ MonoBehaviour:
   _targetLayers:
     serializedVersion: 2
     m_Bits: 4294967295
+  _playAttackSpecialSe: 0
 --- !u!114 &227248534871208912
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -817,6 +822,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerScan
   _baseRadius: 60
   _height: 30
+  _revealNearestWhenNoVillain: 1
   _expandTime: 1
   _fadeTime: 0.3
   _revealDuration: 10
@@ -989,6 +995,9 @@ MonoBehaviour:
   _releaseGhostTime: 0.1
   _arrivedHintLeaveDistance: 1
   _revealDistance: 2
+  _playHideAttachSe: 0
+  _playStealthSe: 0
+  _muffleBgmWhileHidden: 1
 --- !u!114 &5684253229926721997
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1466,8 +1475,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerAIGuideBody
   _bodyPrefab: {fileID: 1195723513705492013, guid: de91be218f2cbd04fa2aa09451705ecc, type: 3}
   _scale: 0.35
-  _offset: {x: 0.45, y: 1.5, z: 0}
-  _followTime: 0.25
+  _offset: {x: 1, y: 0, z: -0.3}
+  _followTime: 0.12
   _teleportDistance: 15
   _bobHeight: 0.08
   _bobSpeed: 0.8
@@ -1501,8 +1510,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3298430547158640491}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0.16042568, y: -0.3769005, z: -0.066456825, w: -0.9098314}
+  m_LocalPosition: {x: -1.46193, y: 232.04755, z: -1.4617331}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2003,7 +2012,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8211388652041010643, guid: da07e20c2bfc65e4ca8fe6762518ce3a, type: 3}
       propertyPath: GlobalObjectIdHash
-      value: 4256807303
+      value: 2593234121
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

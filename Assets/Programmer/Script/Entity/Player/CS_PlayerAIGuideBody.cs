@@ -14,13 +14,15 @@
  *   (会話もCS_PlayerAIGuideが自分の画面だけに出しているので、それに合わせる)
  * ・体のプレハブは_bodyPrefab(OwlAssistAI.prefab。モデルと、羽ばたき(Fly_Loop)を流すAnimator)。大きさは_scale倍にする
  *   モデル(FBX)の正面はUnityの-Z向きだったので、プレハブの中でモデルをY軸で180度回して、+Z(プレハブの正面)を向かせている
- * ・付く位置: カメラの左右の向き(CS_Player.viewYaw)から見て、プレイヤーの右上の少し後ろ(_offset)
- *   カメラが回ってもいつも画面の同じあたり(プレイヤーの右上)に見え、プレイヤーと重ならない
+ * ・付く位置: ニーア オートマタのポッドのように、プレイヤーの右肩の少し上・少し後ろ(_offset)
+ *   プレイヤーの体の向きから見た位置なので、体と一緒に回る(カメラを回しても、肩の上にいるまま)
  *   位置は_followTime秒遅れてなめらかに付いてくる。さらに_bobHeight(m)・_bobSpeed(回/秒)でふわふわ上下する
  *   プレイヤーから_teleportDistance(m)以上離れた時(復活・ワープなど)は、すぐそばへ移す
  * ・向き: プレイヤーの体が向いている向き(カメラの向きではない)へ、なめらかに回る。位置は上の通りカメラ基準(画面の右上)
  * ・タワーへ運ぶ間(CS_PlayerTowerCarry.isCarrying)は、プレイヤーの頭の上(_carryOffset)へ来て、運んでいるように見せる
  * ・倒れている間も付いてくる
+ * ・時間はTime.timeScaleの影響を受けない時間で数える(スタート時の演出でゲームの時間を止めている間も、肩の上へ付いてくるように。
+ *   止まったままだと、ゲームが始まった時に足元にいて、すぐ出るスキャンの波が足元から出てしまう)
  */
 // ========================================
 
@@ -32,8 +34,8 @@ public class CS_PlayerAIGuideBody : MonoBehaviour
     [SerializeField][Min(0.01f)] private float _scale = 0.35f;              // 大きさ(倍。モデルは高さ約1m)
 
     [Header("付く位置")]
-    [SerializeField] private Vector3 _offset = new Vector3(0.45f, 1.5f, 0f);    // カメラの向きから見た、プレイヤーの足元からの位置(右・上・前、m)
-    [SerializeField][Min(0f)] private float _followTime = 0.25f;            // 付いてくる遅れ(秒。0でぴったり)
+    [SerializeField] private Vector3 _offset = new Vector3(0.5f, 1.6f, -0.35f);   // プレイヤーの体の向きから見た、足元からの位置(右・上・前、m)。右肩の少し上・少し後ろ
+    [SerializeField][Min(0f)] private float _followTime = 0.12f;            // 付いてくる遅れ(秒。0でぴったり。肩から離れすぎないよう短め)
     [SerializeField][Min(1f)] private float _teleportDistance = 15f;        // これ以上離れたら、すぐそばへ移す(m)
     [SerializeField][Min(0f)] private float _bobHeight = 0.08f;             // ふわふわ上下する高さ(m)
     [SerializeField][Min(0f)] private float _bobSpeed = 0.8f;               // ふわふわ上下する速さ(回/秒)
@@ -47,6 +49,15 @@ public class CS_PlayerAIGuideBody : MonoBehaviour
     private Transform _body;
     private Vector3 _velocity;
     private float _bobTime;
+
+    // AIガイドの体が今いる位置(ふわふわ上下も含む)。体を出していない時(自分のプレイヤーでない・体のプレハブが無い)はfalse
+    // スキャンの波(CS_PlayerScanEffect)を、AIガイドから出すのに使う
+    public bool TryGetBodyPosition(out Vector3 position)
+    {
+        bool hasBody = _body != null && _body.gameObject.activeInHierarchy;
+        position = hasBody ? _body.GetChild(0).position : Vector3.zero;
+        return hasBody;
+    }
 
     private void Awake()
     {
@@ -72,7 +83,7 @@ public class CS_PlayerAIGuideBody : MonoBehaviour
         if (_body == null) CreateBody();
         else if (!_body.gameObject.activeSelf) _body.gameObject.SetActive(true);
 
-        Follow(Time.deltaTime);
+        Follow(Time.unscaledDeltaTime);
     }
 
     private void CreateBody()
@@ -97,7 +108,7 @@ public class CS_PlayerAIGuideBody : MonoBehaviour
         else if (_followTime > 0f)
         {
             bool isCarrying = _towerCarry != null && _towerCarry.isCarrying;   // 運ぶ間はプレイヤーが速く動くので、遅れを小さくする
-            current = Vector3.SmoothDamp(current, target, ref _velocity, isCarrying ? _followTime * 0.2f : _followTime);
+            current = Vector3.SmoothDamp(current, target, ref _velocity, isCarrying ? _followTime * 0.2f : _followTime, Mathf.Infinity, deltaTime);
         }
         else
         {
@@ -117,7 +128,7 @@ public class CS_PlayerAIGuideBody : MonoBehaviour
         Vector3 feet = transform.position;
         if (_towerCarry != null && _towerCarry.isCarrying) return feet + _carryOffset;
 
-        return feet + Quaternion.Euler(0f, _player.viewYaw, 0f) * _offset;
+        return feet + GetTargetRotation() * _offset;
     }
 
     // プレイヤーの体が向いている向き(カメラの向きではない)

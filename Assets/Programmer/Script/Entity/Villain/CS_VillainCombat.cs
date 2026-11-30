@@ -21,8 +21,9 @@ using UnityEngine.AI;
  *     ・ターゲットのプレイヤーが隠れた(SAなどでハイドポイントの隠れられる箱に入った。CS_PlayerHide.isHidden)
  *       → 近づかれていても見失う(新しく見つける時の「revealDistance以内なら隠れていても見つかる」は、追跡中の相手には使わない)
  *       → 同じプレイヤーを追っている仲間も、それぞれ同じ判定で戻る。仲間から知らされた時も、隠れているプレイヤーは追わない
- *     ・ターゲットが路地裏の外に出てから leaveAlleyGiveUpTime 秒たった
- *     ・戻り先(巡回するグループはルートの今の位置、それ以外はスポーン位置)から leashRange 以上離れた(路地裏判定の取りこぼし対策)
+ *     ・ターゲットを見失った(警察の見失い方と同じ。下の「見失う」を参照)
+ *     ・ランダムイベントの悪人は、ターゲットがイベントの範囲の外に出てから leaveAreaGiveUpTime 秒たった
+ *     ・戻り先(巡回するグループはルートの今の位置、それ以外はスポーン位置)から leashRange 以上離れた(犯罪の場所から離れすぎないように)
  *   帰還は、巡回するグループなら自分のルートの今の進み具合の位置へ合流する(CS_VillainPatrol.TickReturn)。それ以外はスポーン位置へ戻る
  *   帰還中は、プレイヤーが臨戦態勢範囲に入っても追跡しない(戻って犯罪中になってから反応する)
  *   ただし帰還中に攻撃された場合は、反撃のため再び追跡する
@@ -37,19 +38,21 @@ using UnityEngine.AI;
  *   → ターゲットから watchDistance の距離を保ったまま、円に沿って回り込む(1回に surroundStepAngle 度ずつ目的地を進める)
  *     距離を変えないので、攻撃枠が空いて攻撃しに行くまでの時間は変わらない
  *   → 回り込む間もターゲットの方を向いたまま、surroundSpeedMultiplier 倍の速さで横歩きする
- *   → 並ぶ位置が壁の向こうなどNavMeshの外の時は、ターゲットとの間で壁に当たる手前に立つ(路地裏が狭い時)
+ *   → 並ぶ位置が壁の向こうなどNavMeshの外の時は、ターゲットとの間で壁に当たる手前に立つ(通路が狭い時)
  *   → 決まった位置から surroundTolerance 以上ずれたら位置を直す(少しのずれでは動かない)
  *   スポナーを通さずシーンに直接置いた悪人はグループに属さないため、常に攻撃する
- * ・路地裏かどうかは、ターゲットの足元のNavMeshのAreaが alleyAreaName(既定: Alley)かで判定する
- *   ・プレイヤー側には何も必要ない。NavMeshのベイクと、Navigationの Areas に同名のAreaを追加しておくこと
- *   ・Areaが無い場合は警告を出し、路地裏判定を行わない(距離の判定だけになる)
- *   ・ジャンプ中などで足元にNavMeshが見つからない時は、直前の判定結果を使う
- *   ・出入口で行ったり来たりされても追跡と帰還が切り替わり続けないよう、外に出てから一定時間待つ
- *   ・ランダムイベントで生成された悪人は、イベントの範囲(SetEventArea)の中も路地裏として扱う
- *   ・レイドのボス(SetEventAreaのconfineがtrue)は範囲の中に留まる
- *     範囲の中の標的に反応し、範囲の外の標的は見つけない。追いかける時も範囲の外へは出ない
- * ・犯罪中・巡回中にプレイヤーに気付くのは、正面の視野(左右 noticeAngle 度)にいる時だけ
+ * ・見失う(警察(CS_PoliceVision / CS_PoliceBrain)と同じ)
+ *   追跡中は scanInterval 秒ごとに標的が見えているかを調べ、見えていなければすぐ見失う
+ *   見えている: 水平距離が loseSightDistance 以内で、目から標的までが壁などに遮られておらず、煙幕越しでなく、ハイドポイントに張り付いていない
+ *   追跡中は標的の方を向くので、視野角は見ない(取り囲み・攻撃の溜めで向きが固定されている間に見失わないように)
+ *   見失った後は、探さずに帰還する
+ * ・ランダムイベントの範囲(SetEventArea)
+ *   ・ターゲットが範囲の外に出てから leaveAreaGiveUpTime 秒たったらあきらめる(出入口で切り替わり続けないよう、一定時間待つ)
+ *   ・レイドのボス(confineがtrue)は範囲の中に留まる
+ *     範囲の中の標的に反応し、範囲の外の標的は見つけない。追いかける時も範囲の外へは出ない。視界では見失わない
+ * ・犯罪中・巡回中にプレイヤーに気付くのは、正面の扇形の視界(半径: 臨戦態勢範囲、左右 noticeAngle 度)にいて、壁などに遮られていない時だけ
  *   背後から臨戦態勢範囲に入ったプレイヤーには気付かない(奇襲(CS_PlayerAmbush)で背後を取れるようにするため)
+ *   視界の広さはNetworkVariableで全員へ同期し、CS_VillainVisionLightが地面の光で表示する(見ていない間は0)
  *   → 攻撃された時の反撃・追跡中の標的探し・陽動ホログラム・警察は、今まで通り向きに関係なく気付く
  * ・奇襲(CS_PlayerAmbush)で狙われた悪人は、Freeze(秒)でその場に止められる
  *   止まっている間は移動・向き変え・プレイヤーへの気付き・攻撃をすべて止める(ノックバック中と同じ扱い。攻撃中なら中断する)
@@ -59,6 +62,8 @@ using UnityEngine.AI;
  *   どこを歩くかはグループで共有する進み具合で決まる(CS_VillainGroup)。巡回中も犯罪中の扱い(グループの犯罪は進む)
  *   臨戦態勢範囲の確認は、巡回中も行う
  *   スポーン位置の無いグループ(ランダムイベント)・グループに属さない悪人は巡回せず、その場で犯罪を行う
+ * ・プレイヤーを新しく見つけて臨戦態勢になった時(攻撃されて反撃する時も)、警察が発見した時と同じSE(PoliceSpotted)を全員に鳴らす
+ *   仲間から知らされて臨戦態勢になった悪人は鳴らさない(グループ全員分の音が重ならないように)
  * ・仲間への通知
  *   犯罪中・帰還中から新しく臨戦態勢になった時(標的を見つけた・攻撃されて反撃する)、同じグループの仲間へ知らせる
  *   知らされた仲間は、犯罪中なら同じ標的を追跡し始める(臨戦態勢範囲の外にいても、煙幕越しでも気付く)
@@ -87,7 +92,7 @@ using UnityEngine.AI;
  *   → 警察を追跡中に、臨戦態勢範囲にホログラム・プレイヤーが入ったら、そちらに切り替える
  *   警察は倒せない(IDamageableではない)ので、攻撃は当たってもダメージにならない。最後は警察に倒される
  *   警察が消える演出に入った(CS_PoliceBrainが無効になった)ら、近くに別の標的がいればそちらを狙い、いなければ帰還する
- *   路地裏の判定などは、プレイヤーを標的にしている時と同じ(警察が表通りに出たら追跡をやめる)
+ *   見失う判定などは、プレイヤーを標的にしている時と同じ(警察が見えなくなったら追跡をやめる)
  * ・陽動ホログラム(CS_Hologram)
  *   臨戦態勢範囲にホログラムがあると気付き、プレイヤーより優先して標的にする(追いかけて攻撃するが、ホログラムは消えない)
  *   気付くのは犯罪中と、プレイヤーを追跡中(攻撃中は攻撃が終わってから)。帰還中は気付かない
@@ -117,13 +122,10 @@ public class CS_VillainCombat : NetworkBehaviour
     private const float _scanInterval = 0.2f;     // 臨戦態勢範囲を確認する間隔(秒)
     private const float _arriveDistance = 0.3f;   // スポーン位置に着いたとみなす距離
     private const int _hitBufferSize = 16;        // 一度に判定できるコライダーの上限
-    private const float _areaSampleRadius = 1f;   // ターゲットの足元のNavMeshを探す半径(m)
     private const float _surroundTolerance = 1f;  // 取り囲み中、決まった位置からこれ以上ずれたら位置を直す(m)
     private const float _navMeshSampleRadius = 1f; // ターゲットの足元のNavMeshを探す半径(m)。取り囲む位置の計算に使う
     private const float _eyeHeight = 0.6f;        // 体の中心(transform.position)から目までの高さ(m)。煙幕の視線判定に使う
     private const ulong _noTargetPlayer = ulong.MaxValue;   // プレイヤーを狙っていない時の_targetPlayerIdの値
-
-    private static bool _hasWarnedNoAlleyArea;    // 路地裏Areaが無い警告を出したか(全悪人で共有)
 
     [Header("参照")]
     [SerializeField]
@@ -178,6 +180,10 @@ public class CS_VillainCombat : NetworkBehaviour
     private float _noticeAngle = 60f;   // 左右60度(全体で120度)。広くすると、円に並んだグループの隣の仲間から横で見つかる
 
     [SerializeField, Min(0f)]
+    [Tooltip("追跡中、この水平距離(m)より離れた標的は見失う(警察の発見視界の距離と同じ考え方)")]
+    private float _loseSightDistance = 10f;
+
+    [SerializeField, Min(0f)]
     [Tooltip("攻撃された時に、反撃相手のプレイヤーを探す範囲(m)")]
     private float _counterSearchRange = 15f;
 
@@ -185,14 +191,10 @@ public class CS_VillainCombat : NetworkBehaviour
     [Tooltip("スポーン位置からこれ以上離れたら追跡をやめて戻る距離(m)")]
     private float _leashRange = 15f;
 
-    [Header("路地裏")]
-    [SerializeField]
-    [Tooltip("路地裏として扱うNavMeshのArea名")]
-    private string _alleyAreaName = "Alley";
-
+    [Header("ランダムイベント")]
     [SerializeField, Min(0f)]
-    [Tooltip("ターゲットが路地裏の外に出てから、追跡をやめるまでの時間(秒)")]
-    private float _leaveAlleyGiveUpTime = 2f;
+    [Tooltip("ターゲットがイベントの範囲の外に出てから、追跡をやめるまでの時間(秒)")]
+    private float _leaveAreaGiveUpTime = 2f;
 
     private CS_VillainMove _move;
     private CS_VillainStats _stats;
@@ -210,6 +212,10 @@ public class CS_VillainCombat : NetworkBehaviour
     // 臨戦態勢中に狙っているプレイヤーのNetworkObjectId(狙っていない時は_noTargetPlayer)。書き込みはサーバーのみ
     private readonly NetworkVariable<ulong> _targetPlayerId = new NetworkVariable<ulong>(_noTargetPlayer);
 
+    // 正面の視界で見張っている時の視界の半径(m。見張っていない時は0)。書き込みはサーバーのみ。視界の表示に全クライアントで使う
+    private readonly NetworkVariable<float> _sightRange = new NetworkVariable<float>();
+    private float _offlineSightRange;   // オフライン時の_sightRange
+
     private State _state = State.Idle;
     private bool _isSurrounding;             // 攻撃枠が無く、取り囲んで様子を見ているか
     private Transform _target;               // 標的(プレイヤー、警察、または陽動ホログラム)
@@ -222,10 +228,9 @@ public class CS_VillainCombat : NetworkBehaviour
     private float _attackElapsed;         // 攻撃開始からの経過時間
     private float _attackCooldown;        // 次の攻撃までの残り時間
     private Vector3 _attackAimDirection;  // 攻撃を始めた時にターゲットがいた方向(水平。溜め中はこの方向を向く)
-    private int _alleyAreaMask;           // 路地裏AreaのNavMeshエリアマスク。0なら路地裏判定を行わない
-    private bool _isTargetInAlley;        // 直前のターゲットの路地裏判定(足元のNavMeshが見つからない時に使う)
-    private float _outsideAlleyTime;      // ターゲットが路地裏の外に出てからの時間
-    private bool _hasEventArea;           // ランダムイベントの範囲を路地裏として扱うか
+    private float _sightCheckTimer;       // 追跡中に標的が見えているかを次に調べるまでの時間
+    private float _outsideAreaTime;       // ターゲットがランダムイベントの範囲の外に出てからの時間
+    private bool _hasEventArea;           // ランダムイベントの範囲があるか
     private Vector3 _eventAreaCenter;     // ランダムイベントの範囲の中心
     private float _eventAreaRadius;       // ランダムイベントの範囲の半径(水平方向)
     private bool _isConfinedToEventArea;  // ランダムイベントの範囲の中に留まるか(レイドのボス)
@@ -245,6 +250,9 @@ public class CS_VillainCombat : NetworkBehaviour
     public float counterSearchRange => _counterSearchRange;
     public float leashRange => _leashRange;
     public Vector3 homePosition => _homePosition;
+    public float eyeHeight => _eyeHeight;
+    public float sightAngle => _noticeAngle * 2f;                                         // 正面の視界の角度(視野全体の幅)
+    public float sightRange => IsSpawned ? _sightRange.Value : _offlineSightRange;        // 見張っている時の視界の半径(見張っていない時は0。全クライアントで参照可)
 
     // このマシンが悪人を動かす権威を持つか(オフライン、またはサーバー)
     private bool hasAuthority => !IsSpawned || IsServer;
@@ -280,8 +288,6 @@ public class CS_VillainCombat : NetworkBehaviour
             return;
         }
 
-        SetUpAlleyAreaMask();
-
         if (_playerBaseStats != null && _attackData != null) return;
 
         Debug.LogError("CS_VillainCombat: Player Base Stats または Attack Data が未設定です", this);
@@ -300,6 +306,10 @@ public class CS_VillainCombat : NetworkBehaviour
         if (_knockback != null) _knockback.onKnockbackStarted -= HandleKnockbackStarted;
         ReleaseAttackSlot();
 
+        // 倒れた・逃走した時は見張りをやめる(視界を表示しない)
+        _offlineSightRange = 0f;
+        if (IsSpawned && IsServer) _sightRange.Value = 0f;
+
         // 逃走などで無効になった時、最後の目的地へ歩き続けないようにする(破棄中は既に消えていることがある)
         if (_move != null) _move.Stop();
     }
@@ -310,8 +320,8 @@ public class CS_VillainCombat : NetworkBehaviour
         _group = group;
     }
 
-    // ランダムイベントの範囲(中心から水平に半径radius)を路地裏として扱う(イベントで生成した悪人に、生成直後に呼ぶ)
-    // 範囲の中にいる標的は、路地裏(Alley)のNavMeshの上でなくても路地裏にいるとみなす
+    // ランダムイベントの範囲(中心から水平に半径radius)を設定する(イベントで生成した悪人に、生成直後に呼ぶ)
+    // ターゲットが範囲の外に出てから一定時間たつと、追跡をあきらめる
     // confine: 範囲の中に留まる(レイドのボス用)
     //   臨戦態勢範囲の代わりに、範囲の中にいる標的に反応し、範囲の外の標的は見つけない(攻撃されても追わない)
     //   追いかける時も範囲の外へは出ない
@@ -328,6 +338,7 @@ public class CS_VillainCombat : NetworkBehaviour
         if (!hasAuthority) return;
 
         SyncTargetPlayer();
+        SyncSightRange();
 
         _attackCooldown = Mathf.Max(0f, _attackCooldown - Time.fixedDeltaTime);
 
@@ -368,7 +379,7 @@ public class CS_VillainCombat : NetworkBehaviour
         // 標的が倒れた・ホログラムが消えた時は、近くに別の標的がいればそちらを狙う
         if (!IsTargetValid() && TryEngageInRange(engageRange, true)) return;
 
-        if (!IsTargetValid() || IsTargetHidden() || HasTargetLeftAlley() || IsTooFarFromHome())
+        if (!IsTargetValid() || IsTargetHidden() || HasLostTarget() || HasTargetLeftEventArea() || IsTooFarFromHome())
         {
             ClearTarget();
             _state = State.Return;
@@ -686,12 +697,18 @@ public class CS_VillainCombat : NetworkBehaviour
         _state = State.Chase;
         if (_patrol != null) _patrol.StopCrimeAction();   // 犯罪実行役は、犯罪の動作をやめて戦う
 
-        // 追跡を始めた時点では路地裏にいるものとして数え直す
-        _isTargetInAlley = true;
-        _outsideAlleyTime = 0f;
+        // 追跡を始めた時点では見えている・範囲の中にいるものとして数え直す
+        _sightCheckTimer = _scanInterval;
+        _outsideAreaTime = 0f;
 
-        // 新しく臨戦態勢になった時だけ知らせる(追跡中に標的を切り替えた時は知らせない)
-        if (!wasEngaged && notifyGroup) _group?.NotifyEngaged(this, target, player);
+        if (!wasEngaged && notifyGroup)
+        {
+            // プレイヤーを新しく見つけた時は、警察が発見した時と同じSEを鳴らす(仲間から知らされた悪人は鳴らさない。重ならないように)
+            if (player != null) CS_NetworkSoundPlayer.instance?.PlaySeForEveryone(CSE_SeId.PoliceSpotted, transform.position);
+
+            // 新しく臨戦態勢になった時だけ知らせる(追跡中に標的を切り替えた時は知らせない)
+            _group?.NotifyEngaged(this, target, player);
+        }
     }
 
     // 同じグループの仲間が標的を見つけた時に呼ばれる(CS_VillainGroup.NotifyEngagedから。サーバーのみ)
@@ -713,6 +730,16 @@ public class CS_VillainCombat : NetworkBehaviour
 
         ulong id = isEngaged && _targetPlayer != null ? _targetPlayer.NetworkObjectId : _noTargetPlayer;
         if (_targetPlayerId.Value != id) _targetPlayerId.Value = id;
+    }
+
+    // 正面の視界で見張っている間(犯罪中・巡回中で、止められていない時)の視界の半径を全クライアントへ知らせる
+    // 範囲の中に留まる悪人(レイドのボス)は、視界ではなくイベントの範囲で見つけるので表示しない
+    private void SyncSightRange()
+    {
+        bool isWatching = enabled && _state == State.Idle && !isFrozen && !_isConfinedToEventArea
+            && (_knockback == null || !_knockback.isKnockedBack);
+        _offlineSightRange = isWatching ? engageRange : 0f;
+        if (IsSpawned && _sightRange.Value != _offlineSightRange) _sightRange.Value = _offlineSightRange;
     }
 
     // playerRootのプレイヤーに気づいて狙っているか(全クライアントで参照可)
@@ -774,7 +801,7 @@ public class CS_VillainCombat : NetworkBehaviour
     }
 
     // 指定範囲で、見えている(煙幕に遮られていない)一番近いプレイヤーを探す
-    // useSight: 正面の視野(noticeAngle)の外にいるプレイヤーは見つけない
+    // useSight: 正面の視野(noticeAngle)の外にいるプレイヤー・壁などの向こうにいるプレイヤーは見つけない
     private CS_PlayerHealth FindNearestPlayer(float range, bool useSight = false)
     {
         int count = Physics.OverlapSphereNonAlloc(
@@ -795,6 +822,9 @@ public class CS_VillainCombat : NetworkBehaviour
 
             // ハイドポイントに張り付いているプレイヤーには気付かない(ハイドを抜けるか、近づくと気付く)
             if (CS_PlayerHide.IsConcealedFrom(player.transform, transform.position)) continue;
+
+            // 視界で探す時は、壁などの向こうにいるプレイヤーには気付かない(警察の視界と同じ判定)
+            if (useSight && !CS_PoliceLineOfSight.IsClear(eyePosition, _hitBuffer[i].bounds.center, player.transform)) continue;
 
             float sqr = (player.transform.position - transform.position).sqrMagnitude;
             if (sqr >= nearestSqr) continue;
@@ -853,63 +883,48 @@ public class CS_VillainCombat : NetworkBehaviour
         return police != null && police.isActiveAndEnabled;
     }
 
-    // 路地裏のArea名からエリアマスクを求める(起動時に1回だけ)
-    private void SetUpAlleyAreaMask()
+    // 追跡中の標的を見失ったか(警察と同じく、scanInterval秒ごとに見えているかを調べ、見えていなければすぐ見失う)
+    // 範囲の中に留まる悪人(レイドのボス)は、視界では見失わない(範囲の外に出た時だけあきらめる)
+    private bool HasLostTarget()
     {
-        int areaIndex = NavMesh.GetAreaFromName(_alleyAreaName);
-        if (areaIndex < 0)
-        {
-            // 悪人は大量に生成されるので、警告は1回だけ出す
-            if (!_hasWarnedNoAlleyArea)
-            {
-                Debug.LogWarning($"CS_VillainCombat: NavMeshのArea「{_alleyAreaName}」が無いため、路地裏の判定を行いません", this);
-                _hasWarnedNoAlleyArea = true;
-            }
-            _alleyAreaMask = 0;
-            return;
-        }
+        if (_isConfinedToEventArea) return false;
 
-        _alleyAreaMask = 1 << areaIndex;
+        _sightCheckTimer -= Time.fixedDeltaTime;
+        if (_sightCheckTimer > 0f) return false;
+
+        _sightCheckTimer = _scanInterval;
+        return !IsTargetVisible();
     }
 
-    // ターゲットが路地裏の外に出てから、あきらめる時間がたったか
-    private bool HasTargetLeftAlley()
+    // 追跡中の標的が見えているか(視野角は見ない。CS_PoliceVision.IsVisibleの、追跡中の標的の判定と同じ条件)
+    private bool IsTargetVisible()
     {
-        if (_alleyAreaMask == 0 && !_hasEventArea) return false;
+        Vector3 eyePosition = transform.position + Vector3.up * _eyeHeight;
+        Vector3 targetPosition = _target.TryGetComponent(out Collider targetCollider) ? targetCollider.bounds.center : _target.position;
 
-        if (IsTargetInAlley())
+        Vector3 flatToTarget = targetPosition - eyePosition;
+        flatToTarget.y = 0f;
+        if (flatToTarget.sqrMagnitude > _loseSightDistance * _loseSightDistance) return false;
+
+        if (CS_SmokeScreen.IsLineBlocked(eyePosition, targetPosition)) return false;
+        if (_targetPlayer != null && CS_PlayerHide.IsConcealedFrom(_target, transform.position)) return false;
+
+        return CS_PoliceLineOfSight.IsClear(eyePosition, targetPosition, _target);
+    }
+
+    // ターゲットがランダムイベントの範囲の外に出てから、あきらめる時間がたったか
+    private bool HasTargetLeftEventArea()
+    {
+        if (!_hasEventArea) return false;
+
+        if (IsInEventArea(_target.position))
         {
-            _outsideAlleyTime = 0f;
+            _outsideAreaTime = 0f;
             return false;
         }
 
-        _outsideAlleyTime += Time.fixedDeltaTime;
-        return _outsideAlleyTime >= _leaveAlleyGiveUpTime;
-    }
-
-    // ターゲットが路地裏にいるか(ランダムイベントの範囲の中、または足元のNavMeshが路地裏Area)
-    private bool IsTargetInAlley()
-    {
-        if (IsTargetInEventArea())
-        {
-            _isTargetInAlley = true;
-            return true;
-        }
-        if (_alleyAreaMask == 0) return false;
-
-        // ジャンプ中などで足元にNavMeshが見つからない時は、直前の判定結果を使う
-        if (!NavMesh.SamplePosition(_target.position, out NavMeshHit hit, _areaSampleRadius, NavMesh.AllAreas))
-        {
-            return _isTargetInAlley;
-        }
-
-        _isTargetInAlley = (hit.mask & _alleyAreaMask) != 0;
-        return _isTargetInAlley;
-    }
-
-    private bool IsTargetInEventArea()
-    {
-        return _hasEventArea && IsInEventArea(_target.position);
+        _outsideAreaTime += Time.fixedDeltaTime;
+        return _outsideAreaTime >= _leaveAreaGiveUpTime;
     }
 
     // 位置がランダムイベントの範囲の中か(水平方向)

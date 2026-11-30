@@ -326,6 +326,23 @@ public class CS_PlayerVisual : NetworkBehaviour
         return Mathf.Clamp(_ambushImpactTime / timeToHit, _minAmbushSpeed, _maxAmbushSpeed);
     }
 
+    // 見た目のAnimator(キャラクターのモデル)
+    public Animator animator => _animator;
+
+    // キャラクターのモデルを差し替えた時に呼ぶ(CS_PlayerCharacterVisual)。Animatorと、点滅させるRendererを取り直す
+    public void SetModel(Animator animator)
+    {
+        if (_isHidden)
+        {
+            foreach (Renderer target in _renderers) if (target != null) target.forceRenderingOff = false;
+            _isHidden = false;
+        }
+
+        _animator = animator;
+        _renderers = GetComponentsInChildren<Renderer>(true);
+        CacheAnimatorParams();
+    }
+
     private bool Has(int hash) => _animator != null && _availableParams.Contains(hash);
 
     private void SetTrigger(int hash)

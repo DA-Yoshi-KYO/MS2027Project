@@ -15,7 +15,8 @@ using UnityEngine;
 /*
  * メモ
  * ・タブは3つ
- *   キャラクター: プレイアブルキャラクター(CSO_PlayableCharacter)ごとの基礎数値・必殺技・必殺技の効果。テストで使うキャラクターもここで選ぶ
+ *   キャラクター: プレイアブルキャラクター(CSO_PlayableCharacter)ごとの見た目(モデル・モーション・マテリアル)・基礎数値・必殺技・必殺技の効果。
+ *                 テストで使うキャラクターもここで選ぶ。見た目はゲーム中にCS_PlayerCharacterVisualが差し替える
  *   共通の数値  : Player.prefabに付いているコンポーネントの数値(必殺ゲージ・スキャン・ブリンク・奇襲・SAなど)。全キャラクター共通
  *   通常攻撃    : 5段コンボの各段の攻撃(CSO_AttackData)
  * ・値の変更はUndo(Ctrl+Z)で戻せる。保存はCtrl+S、またはウィンドウ上部の「保存」ボタン
@@ -367,6 +368,10 @@ public class CSED_PlayerTuningWindow : EditorWindow
         DrawProperty(characterObject, new FieldDef("_themeColor", "キャラクターの色", "UIで使う色"));
         DrawProperty(characterObject, new FieldDef("_memo", "内容", "プランナー用のメモ(ゲームには使わない)"));
 
+        // 見た目
+        EditorGUILayout.Space(8f);
+        DrawAppearance(character, characterObject);
+
         // 基礎数値
         EditorGUILayout.Space(8f);
         SerializedProperty statsProperty = characterObject.FindProperty("_stats");
@@ -431,6 +436,78 @@ public class CSED_PlayerTuningWindow : EditorWindow
         }
 
         characterObject.ApplyModifiedProperties();
+    }
+
+    // 見た目(モデル・モーション・マテリアルの差し替え)。空の項目はPlayer.prefabに入っているモデルのものを使う
+    private void DrawAppearance(CSO_PlayableCharacter character, SerializedObject characterObject)
+    {
+        EditorGUILayout.LabelField("見た目", EditorStyles.boldLabel);
+        Animator prefabModel = GetPrefabModelAnimator();
+
+        SerializedProperty modelProperty = characterObject.FindProperty("_modelPrefab");
+        EditorGUILayout.PropertyField(modelProperty, new GUIContent("モデル", "人型のAnimatorが付いたプレハブ(FBXでもよい)。未設定なら、Player.prefabに入っているモデルのまま"));
+        GameObject model = modelProperty.objectReferenceValue as GameObject;
+        if (model == null)
+        {
+            EditorGUILayout.HelpBox($"未設定: Player.prefabのモデル({(prefabModel != null ? prefabModel.name : "なし")})を使います", MessageType.None);
+        }
+        else
+        {
+            Animator modelAnimator = model.GetComponentInChildren<Animator>(true);
+            if (modelAnimator == null) EditorGUILayout.HelpBox("このモデルにはAnimatorがありません。ゲームではPlayer.prefabのモデルのままになります", MessageType.Warning);
+            else if (modelAnimator.avatar == null || !modelAnimator.avatar.isHuman) EditorGUILayout.HelpBox("このモデルのAvatarが人型(Humanoid)ではありません。プレイヤーのモーションが正しく動きません", MessageType.Warning);
+        }
+
+        SerializedProperty controllerProperty = characterObject.FindProperty("_animatorController");
+        EditorGUILayout.PropertyField(controllerProperty, new GUIContent("モーション(Animator Controller)", "未設定なら、Player.prefabのモデルに設定されているもの。パラメータ名はCS_PlayerAnimatorParamsにそろえる"));
+        if (controllerProperty.objectReferenceValue == null)
+        {
+            RuntimeAnimatorController common = prefabModel != null ? prefabModel.runtimeAnimatorController : null;
+            EditorGUILayout.HelpBox($"未設定: {(common != null ? common.name : "なし")} を使います", MessageType.None);
+        }
+
+        SerializedProperty swapsProperty = characterObject.FindProperty("_materialSwaps");
+        EditorGUILayout.PropertyField(swapsProperty, new GUIContent("マテリアルの差し替え", "モデルの中の「元」のマテリアルを「差し替え後」にする(色違いなど)"), true);
+        if (GUILayout.Button("モデルのマテリアルを一覧に入れる"))
+        {
+            FillMaterialSwaps(swapsProperty, model != null ? model : prefabModel != null ? prefabModel.gameObject : null);
+        }
+    }
+
+    // Player.prefabに入っているモデルのAnimator(CS_PlayerVisualに設定されているもの。無ければ子から探す)
+    private Animator GetPrefabModelAnimator()
+    {
+        if (_playerPrefab == null) return null;
+
+        CS_PlayerVisual visual = _playerPrefab.GetComponent<CS_PlayerVisual>();
+        Animator animator = visual != null ? new SerializedObject(visual).FindProperty("_animator").objectReferenceValue as Animator : null;
+        return animator != null ? animator : _playerPrefab.GetComponentInChildren<Animator>(true);
+    }
+
+    // モデルが使っているマテリアルを、差し替えの「元」に入れる(まだ入っていないものだけ。差し替え後は空のまま)
+    private static void FillMaterialSwaps(SerializedProperty swapsProperty, GameObject model)
+    {
+        if (model == null) return;
+
+        var existing = new HashSet<Material>();
+        for (int i = 0; i < swapsProperty.arraySize; i++)
+        {
+            if (swapsProperty.GetArrayElementAtIndex(i).FindPropertyRelative("source").objectReferenceValue is Material material) existing.Add(material);
+        }
+
+        foreach (Renderer renderer in model.GetComponentsInChildren<Renderer>(true))
+        {
+            foreach (Material material in renderer.sharedMaterials)
+            {
+                if (material == null || !existing.Add(material)) continue;
+
+                int index = swapsProperty.arraySize;
+                swapsProperty.InsertArrayElementAtIndex(index);
+                SerializedProperty element = swapsProperty.GetArrayElementAtIndex(index);
+                element.FindPropertyRelative("source").objectReferenceValue = material;
+                element.FindPropertyRelative("replacement").objectReferenceValue = null;
+            }
+        }
     }
 
     // 他のキャラクターと同じデータを使っている時に警告し、専用にコピーするボタンを出す

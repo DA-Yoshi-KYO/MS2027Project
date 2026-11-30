@@ -76,6 +76,7 @@ GameObject:
   - component: {fileID: 1004532188241099823}
   - component: {fileID: 7845246467344540114}
   - component: {fileID: 2612349614095301788}
+  - component: {fileID: 3300460165887165310}
   m_Layer: 31
   m_Name: Player
   m_TagString: PlayerNoTransformation
@@ -1482,6 +1483,18 @@ MonoBehaviour:
   _bobSpeed: 0.8
   _turnSpeed: 360
   _carryOffset: {x: 0, y: 2.1, z: 0}
+--- !u!114 &3300460165887165310
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1825699444668748530}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0a2f0065e0adf9b4581bfff9eee761ab, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerCharacterVisual
 --- !u!1 &3298430547158640491
 GameObject:
   m_ObjectHideFlags: 0

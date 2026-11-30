@@ -6,6 +6,7 @@
  * 2026-09-28 | 初回作成
  * 2026-10-16 | マップの回転の基準を、プレイヤー本体とは別に渡せるようにした(カメラの向きで回すため。秋野)
  * 2026-11-15 | Modelの変更通知のたびに描き直さず、LateUpdateで1フレームに最大1回だけ描き直すようにした(負荷の軽減)
+ * 2026-11-30 | 悪人・警察・アイテム・ランダムイベントは、自分が今いるエリアのものだけを出すようにした(#506。吉田)
  * ================================================ */
 
 using System;
@@ -184,6 +185,8 @@ public class CS_MiniMapController : MonoBehaviour
             _randomEventTransforms,
             _model.AddOrUpdateRandomEvent
         );
+
+        SyncOutOfArea();
     }
 
     private static void SyncEntityPositions(
@@ -199,6 +202,68 @@ public class CS_MiniMapController : MonoBehaviour
                 pair.Key,
                 pair.Value.position,
                 pair.Value.eulerAngles.y
+            );
+        }
+    }
+
+    // =========================================================
+    // エリア
+    // =========================================================
+
+    // 自分が今いるエリアと違うエリアにあるものに、エリア外の印を付ける(他プレイヤーは対象外)
+    private void SyncOutOfArea()
+    {
+        // 自分が未登録、またはエリア分けが無い(マルチ)時はnullになり、全て表示する
+        CS_CrimeArea localArea =
+            _localPlayerTransform != null
+                ? CS_CrimeAreaLayout.FindArea(
+                    _localPlayerTransform.position)
+                : null;
+
+        SyncEntityOutOfArea(
+            _enemyTransforms,
+            CSE_MiniMapEntityType.Enemy,
+            localArea
+        );
+
+        SyncEntityOutOfArea(
+            _policeTransforms,
+            CSE_MiniMapEntityType.Police,
+            localArea
+        );
+
+        SyncEntityOutOfArea(
+            _itemTransforms,
+            CSE_MiniMapEntityType.Item,
+            localArea
+        );
+
+        SyncEntityOutOfArea(
+            _randomEventTransforms,
+            CSE_MiniMapEntityType.RandomEvent,
+            localArea
+        );
+    }
+
+    private void SyncEntityOutOfArea(
+        Dictionary<string, Transform> transforms,
+        CSE_MiniMapEntityType type,
+        CS_CrimeArea localArea)
+    {
+        foreach (var pair in transforms)
+        {
+            if (pair.Value == null)
+                continue;
+
+            bool isOutOfArea =
+                localArea != null &&
+                CS_CrimeAreaLayout.FindArea(
+                    pair.Value.position) != localArea;
+
+            _model.SetEntityOutOfArea(
+                type,
+                pair.Key,
+                isOutOfArea
             );
         }
     }
@@ -249,6 +314,8 @@ public class CS_MiniMapController : MonoBehaviour
             _localPlayerTransform.position,
             _localPlayerViewTransform.eulerAngles.y
         );
+
+        SyncOutOfArea();
     }
 
     // =========================================================
@@ -265,6 +332,9 @@ public class CS_MiniMapController : MonoBehaviour
             enemyTransform,
             _model.AddOrUpdateEnemy
         );
+
+        // 次の更新までの間、別のエリアのアイコンが一瞬出ないようにする
+        SyncOutOfArea();
     }
 
     public void UnregisterEnemy(string id)
@@ -346,6 +416,9 @@ public class CS_MiniMapController : MonoBehaviour
             policeTransform,
             _model.AddOrUpdatePolice
         );
+
+        // 次の更新までの間、別のエリアのアイコンが一瞬出ないようにする
+        SyncOutOfArea();
     }
 
     public void UnregisterPolice(string id)
@@ -368,6 +441,9 @@ public class CS_MiniMapController : MonoBehaviour
             itemTransform,
             _model.AddOrUpdateItem
         );
+
+        // 次の更新までの間、別のエリアのアイコンが一瞬出ないようにする
+        SyncOutOfArea();
     }
 
     public void UnregisterItem(string id)
@@ -400,6 +476,9 @@ public class CS_MiniMapController : MonoBehaviour
             eventTransform,
             _model.AddOrUpdateRandomEvent
         );
+
+        // 次の更新までの間、別のエリアのアイコンが一瞬出ないようにする
+        SyncOutOfArea();
     }
 
     public void UnregisterRandomEvent(

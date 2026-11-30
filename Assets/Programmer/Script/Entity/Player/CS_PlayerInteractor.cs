@@ -13,6 +13,7 @@ using UnityEngine;
  * メモ
  * ・ボタンは通常攻撃ボタン(Attack: 左クリック / RT)を使う(仕様書「プレイヤー」: 通常攻撃/インタラクト)
  *   操作できるものの近く・操作中は、通常攻撃を出さない(CS_PlayerAttackがhasInteractTarget / isInteractingを見て攻撃をやめる)
+ *   ただし奇襲できる悪人がいる時は奇襲を優先し、操作は始めない(CS_PlayerAmbush.CanStartAmbush。奇襲のロックオン表示が出ているのに奇襲にならない、を無くす)
  *   ゲームパッドでLTを押しながら(必殺技の合図)の時は、操作を始めない
  * ・流れ(Ownerの手元)
  *   1. 操作できる範囲の中でボタンを押した瞬間に、一番近いものの操作を始める
@@ -31,6 +32,7 @@ public class CS_PlayerInteractor : NetworkBehaviour
     private const float _startTimeout = 1f;   // 開始を依頼してから、相手側で操作が始まるのを待つ時間(秒)
 
     private CS_Player _player;
+    private CS_PlayerAmbush _ambush;   // 奇襲できる悪人がいる時は、操作より奇襲を優先する(付いていなければ見ない)
     private IInteractable _current;   // 今操作しているもの(Ownerの手元)
     private bool _hasStarted;         // 相手側で操作が始まったのを確認したか(依頼がサーバーに届くまで少しかかる)
     private float _waitTime;          // 開始を依頼してからの時間
@@ -43,6 +45,7 @@ public class CS_PlayerInteractor : NetworkBehaviour
     private void Awake()
     {
         _player = GetComponent<CS_Player>();
+        _ambush = GetComponent<CS_PlayerAmbush>();
     }
 
     private void Update()
@@ -57,6 +60,8 @@ public class CS_PlayerInteractor : NetworkBehaviour
 
         if (!_player.canAct || !_player.attackAction.WasPressedThisFrame()) return;
         if (_player.isSpecialModifierHeld) return;   // LT+RTは必殺技の合図なので、操作は始めない
+
+        if (_ambush != null && _ambush.CanStartAmbush()) return;   // 奇襲を優先する
 
         IInteractable target = FindTarget();
         if (target == null) return;

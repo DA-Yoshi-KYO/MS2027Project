@@ -32,6 +32,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: MT_Character_MLamWeapon
+    second: {fileID: 2100000, guid: d79ea6a13ccf4cc47bb30110df5deea7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: MT_Character_OutlineMLamClothes
     second: {fileID: 2100000, guid: e07cd774573c8dc48bd7ca319eb169a3, type: 2}
   - first:
@@ -54,6 +59,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: MT_Character_OutlineMLamSkin
     second: {fileID: 2100000, guid: c991768cbebacb04f9e6f867e7cea9df, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MT_Character_OutlineMLamWeapon
+    second: {fileID: 2100000, guid: ba8e20350aed9544ca1809028b13dffa, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -81,7 +91,7 @@ ModelImporter:
     extraExposedTransformPaths: []
     extraUserProperties: []
     clipAnimations: []
-    isReadable: 0
+    isReadable: 1
   meshes:
     lODScreenPercentages: []
     globalScale: 1
@@ -1117,9 +1127,9 @@ ModelImporter:
     skeletonHasParents: 1
   lastHumanDescriptionAvatarSource: {instanceID: 0}
   autoGenerateAvatarMappingIfUnspecified: 1
-  animationType: 3
+  animationType: 0
   humanoidOversampling: 1
-  avatarSetup: 1
+  avatarSetup: 0
   addHumanoidExtraRootOnlyWhenUsingAvatar: 1
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0

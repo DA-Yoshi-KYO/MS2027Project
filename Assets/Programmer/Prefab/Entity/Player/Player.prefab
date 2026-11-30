@@ -77,6 +77,7 @@ GameObject:
   - component: {fileID: 7845246467344540114}
   - component: {fileID: 2612349614095301788}
   - component: {fileID: 3300460165887165310}
+  - component: {fileID: 7447127933040026257}
   m_Layer: 31
   m_Name: Player
   m_TagString: PlayerNoTransformation
@@ -1495,6 +1496,24 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0a2f0065e0adf9b4581bfff9eee761ab, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerCharacterVisual
+--- !u!114 &7447127933040026257
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1825699444668748530}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0e0d9b28d877d6e4085d45110289037b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerScanGuide
+  _showGuide: 1
+  _updateInterval: 0.5
+  _forwardLength: 30
+  _dotSpacing: 1
+  _heightFromGround: 0.9
+  _preparePerFrame: 4
 --- !u!1 &3298430547158640491
 GameObject:
   m_ObjectHideFlags: 0

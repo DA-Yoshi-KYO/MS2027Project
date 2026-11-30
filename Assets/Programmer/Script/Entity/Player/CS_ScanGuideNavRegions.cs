@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
@@ -17,6 +18,8 @@ using UnityEngine.AI;
  * ・経路の計算(NavMesh.CalculatePath)を何度も呼ばずに「歩いて行き来できるか」を調べるためのもの
  *   実際に出す道は、必ずNavMesh.CalculatePathで計算する
  * ・作るのは最初の1回だけ(再生中にNavMeshは作り直さない前提)
+ *   三角形が多い(MainSceneで約2万)と数秒かかるため、BeginBuildの後、Stepを毎フレーム呼んで少しずつ作る(1フレームで使う時間を限る)
+ *   出来上がる(isReady)までは、Findは-1を返す
  */
 // ========================================
 
@@ -29,15 +32,66 @@ public class CS_ScanGuideNavRegions
     private const float _heightTolerance = 0.5f;    // 同じ高さとみなすずれ(m)
     private const float _minOverlap = 0.05f;        // 辺が重なっているとみなす長さ(m)
 
+    // 升目・頂点の番号を辞書のキーにする時の比べ方(Vector2Int・Vector3Intの元のハッシュは、まわりの升目どうしで重なりやすく、辞書がとても遅くなるため)
+    private sealed class CellComparer : IEqualityComparer<Vector2Int>
+    {
+        public bool Equals(Vector2Int a, Vector2Int b) => a.x == b.x && a.y == b.y;
+        public int GetHashCode(Vector2Int cell) => unchecked(cell.x * 73856093 ^ cell.y * 19349663);
+    }
+
+    private sealed class PointComparer : IEqualityComparer<Vector3Int>
+    {
+        public bool Equals(Vector3Int a, Vector3Int b) => a.x == b.x && a.y == b.y && a.z == b.z;
+        public int GetHashCode(Vector3Int point) => unchecked(point.x * 73856093 ^ point.y * 19349663 ^ point.z * 83492791);
+    }
+
+    private static readonly CellComparer s_cellComparer = new CellComparer();
+    private static readonly PointComparer s_pointComparer = new PointComparer();
+
     private Vector3[] _vertices;
     private int[] _indices;
     private int[] _parents;     // 三角形ごとの、まとめ先(Union-Find)
-    private readonly Dictionary<Vector2Int, List<int>> _triangleCells = new Dictionary<Vector2Int, List<int>>();
+    private readonly Dictionary<Vector2Int, List<int>> _triangleCells = new Dictionary<Vector2Int, List<int>>(s_cellComparer);
+    private IEnumerator _building;  // 作っている途中の処理(作っていなければnull)
+    private bool _isReady;
 
-    public bool isEmpty => _parents == null || _parents.Length == 0;
+    private const int _itemsPerCheck = 256;   // この数を処理するごとに、使った時間を確かめる
 
-    // 今のNavMeshから作る
+    public bool isReady => _isReady;    // 出来上がったか
+    public bool isEmpty => !_isReady || _parents.Length == 0;
+
+    // 今のNavMeshから作り始める(続きはStepで進める)
+    public void BeginBuild()
+    {
+        _isReady = false;
+        _building = BuildRoutine();
+    }
+
+    // 作るのをbudgetSeconds秒ぶんだけ進める。出来上がっていればtrue
+    public bool Step(float budgetSeconds)
+    {
+        if (_isReady || _building == null) return _isReady;
+
+        float endTime = Time.realtimeSinceStartup + budgetSeconds;
+        while (Time.realtimeSinceStartup < endTime)
+        {
+            if (_building.MoveNext()) continue;
+
+            _building = null;
+            _isReady = true;
+            break;
+        }
+        return _isReady;
+    }
+
+    // 1回で全部作る(確認用。ゲーム中はBeginBuildとStepを使う)
     public void Build()
+    {
+        BeginBuild();
+        while (!Step(1f)) { }
+    }
+
+    private IEnumerator BuildRoutine()
     {
         NavMeshTriangulation triangulation = NavMesh.CalculateTriangulation();
         _vertices = triangulation.vertices;
@@ -46,8 +100,13 @@ public class CS_ScanGuideNavRegions
         for (int i = 0; i < _parents.Length; i++) _parents[i] = i;
 
         _triangleCells.Clear();
-        MergeSharedEdges();
-        RegisterTriangleCells();
+        yield return null;
+
+        IEnumerator merge = MergeSharedEdges();
+        while (merge.MoveNext()) yield return null;
+
+        IEnumerator register = RegisterTriangleCells();
+        while (register.MoveNext()) yield return null;
     }
 
     // positionに一番近いNavMesh上の点の、地域の番号(maxDistance以内にNavMeshが無ければ-1)
@@ -84,15 +143,17 @@ public class CS_ScanGuideNavRegions
     }
 
     // 頂点を2つ共有する三角形をまとめ、片側にしかない辺は、重なる辺を探してまとめる
-    private void MergeSharedEdges()
+    private IEnumerator MergeSharedEdges()
     {
-        Dictionary<Vector3Int, int> welded = new Dictionary<Vector3Int, int>();
+        Dictionary<Vector3Int, int> welded = new Dictionary<Vector3Int, int>(s_pointComparer);
         Dictionary<long, int> edgeOwners = new Dictionary<long, int>();     // 辺 → 最初に使った三角形
         Dictionary<long, int> edgeUses = new Dictionary<long, int>();       // 辺 → 使っている三角形の数
         Dictionary<long, Vector2Int> edgeVertices = new Dictionary<long, Vector2Int>();
 
         for (int triangle = 0; triangle < _parents.Length; triangle++)
         {
+            if (triangle % _itemsPerCheck == 0) yield return null;
+
             for (int side = 0; side < 3; side++)
             {
                 int a = _indices[triangle * 3 + side];
@@ -115,28 +176,39 @@ public class CS_ScanGuideNavRegions
             }
         }
 
-        MergeOverlappingEdges(edgeOwners, edgeUses, edgeVertices);
+        IEnumerator overlap = MergeOverlappingEdges(edgeOwners, edgeUses, edgeVertices);
+        while (overlap.MoveNext()) yield return null;
     }
 
-    private void MergeOverlappingEdges(Dictionary<long, int> owners, Dictionary<long, int> uses, Dictionary<long, Vector2Int> edges)
+    private IEnumerator MergeOverlappingEdges(Dictionary<long, int> owners, Dictionary<long, int> uses, Dictionary<long, Vector2Int> edges)
     {
-        Dictionary<Vector2Int, List<long>> cells = new Dictionary<Vector2Int, List<long>>();
+        Dictionary<Vector2Int, List<long>> cells = new Dictionary<Vector2Int, List<long>>(s_cellComparer);
+        HashSet<Vector2Int> edgeCells = new HashSet<Vector2Int>(s_cellComparer);
+        int count = 0;
         foreach (KeyValuePair<long, int> pair in uses)
         {
+            if (++count % _itemsPerCheck == 0) yield return null;
             if (pair.Value != 1) continue;
 
+            // 辺が通る升目だけに登録する(長い斜めの辺を、囲む四角の升目全部に入れると、とても遅くなるため)
             Vector2Int edge = edges[pair.Key];
-            Vector3 a = _vertices[edge.x];
-            Vector3 b = _vertices[edge.y];
-            Vector2Int min = ToCell(Vector3.Min(a, b), _edgeCellSize);
-            Vector2Int max = ToCell(Vector3.Max(a, b), _edgeCellSize);
-            for (int x = min.x; x <= max.x; x++)
+            CollectCellsAlong(_vertices[edge.x], _vertices[edge.y], edgeCells);
+            foreach (Vector2Int cell in edgeCells)
             {
-                for (int z = min.y; z <= max.y; z++)
-                {
-                    MergeWithCell(cells, new Vector2Int(x, z), pair.Key, owners, edges);
-                }
+                MergeWithCell(cells, cell, pair.Key, owners, edges);
             }
+        }
+    }
+
+    // aからbへの線の上に、升目の半分の間隔で点を置き、点が入る升目を集める(重なる辺どうしは同じ線の上なので、同じ升目に入る)
+    private static void CollectCellsAlong(Vector3 a, Vector3 b, HashSet<Vector2Int> result)
+    {
+        result.Clear();
+        float length = new Vector2(b.x - a.x, b.z - a.z).magnitude;
+        int steps = Mathf.Max(1, Mathf.CeilToInt(length / (_edgeCellSize * 0.5f)));
+        for (int i = 0; i <= steps; i++)
+        {
+            result.Add(ToCell(Vector3.Lerp(a, b, i / (float)steps), _edgeCellSize));
         }
     }
 
@@ -192,10 +264,12 @@ public class CS_ScanGuideNavRegions
         return vertex;
     }
 
-    private void RegisterTriangleCells()
+    private IEnumerator RegisterTriangleCells()
     {
         for (int triangle = 0; triangle < _parents.Length; triangle++)
         {
+            if (triangle % _itemsPerCheck == 0) yield return null;
+
             Vector3 a = _vertices[_indices[triangle * 3]];
             Vector3 b = _vertices[_indices[triangle * 3 + 1]];
             Vector3 c = _vertices[_indices[triangle * 3 + 2]];

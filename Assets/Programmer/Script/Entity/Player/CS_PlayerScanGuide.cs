@@ -18,7 +18,9 @@ using UnityEngine;
  * ・出さない時: SAで飛んでいる間と、飛び終わって着地するまで。動けない間(倒れている・スタン・タワーへ運ばれている・開始の演出)
  * ・_updateInterval秒ごとに、今の位置から経路を引き直す
  * ・自分の画面だけのもの。自分(isLocalPlayer)のプレイヤーだけで動き、通信はしない
- * ・SAポイントのつながりは、操作できるようになってから毎フレーム少しずつ調べる(_preparePerFrame個ずつ)
+ * ・SAポイントのつながりは、操作できるようになってから毎フレーム少しずつ調べる
+ *   NavMeshの地域分け(1フレーム_buildMsPerFrameミリ秒まで)が終わってから、SAポイントを_preparePerFrame個ずつ
+ *   調べ終わるまでは、SAポイント経由の道は出ない(歩く道か、歩いて近づける所までの道になる)
  * ・点の大きさ・色はUICanvas側(ScanGuide)のViewで決める
  * ・CS_PlayerScan・CS_PlayerHideはこのクラスを知らない(外してもスキャン・SAは動く)
  */
@@ -39,6 +41,7 @@ public class CS_PlayerScanGuide : MonoBehaviour
 
     [Header("SAポイントの下調べ")]
     [SerializeField][Range(1, 32)] private int _preparePerFrame = 4;       // 1フレームで調べるSAポイントの数
+    [SerializeField][Range(0.5f, 10f)] private float _buildMsPerFrame = 2f; // NavMeshの地域分けに、1フレームで使う時間(ミリ秒)
 
     private const float _landingTimeout = 5f;   // SAの後、この時間着地しなければ、着地を待つのをやめる(秒)
 
@@ -47,6 +50,7 @@ public class CS_PlayerScanGuide : MonoBehaviour
     private CS_PlayerHide _hide;        // SA。付いていなければSAの間の判定をしない
     private Collider _collider;
     private CS_UIScanGuideModel _guideModel;
+    private CS_ScanGuideNavRegions _regions;
     private CS_ScanGuideSAGraph _graph;
     private CS_ScanGuideRoute _route;
     private float _updateRemaining;     // 次に経路を引き直すまでの時間(秒)
@@ -121,11 +125,14 @@ public class CS_PlayerScanGuide : MonoBehaviour
         {
             if (!_player.canAct) return;   // フィールドの用意ができてから作る
 
-            CS_ScanGuideNavRegions regions = new CS_ScanGuideNavRegions();
-            regions.Build();
-            _graph = new CS_ScanGuideSAGraph(regions);
-            _route = new CS_ScanGuideRoute(regions, _graph);
+            _regions = new CS_ScanGuideNavRegions();
+            _regions.BeginBuild();
+            _graph = new CS_ScanGuideSAGraph(_regions);
+            _route = new CS_ScanGuideRoute(_regions, _graph);
         }
+
+        // 地域分けは数秒かかるので、毎フレーム少しずつ進める(出来るまでは、歩く道だけで案内する)
+        if (!_regions.Step(_buildMsPerFrame * 0.001f)) return;
 
         _graph.Prepare(_preparePerFrame);
     }

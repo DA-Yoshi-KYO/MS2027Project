@@ -15,6 +15,7 @@
  * ・運ぶ時: エリアが決着して(守れた・守れなかったのどちらも)、次のエリアがある時(CS_SoloAreaProgression.onAreaChanged)
  *   最後のエリアの後は、そのままリザルトへ進むので運ばない
  *   _carryOnlyWhenCleared がオンなら、守れたエリアの後だけ運ぶ
+ *   その時に倒れていたら、復活してから運ぶ(エリアの入口は今のエリアしか開かないので、運ばないと次のエリアへ行けない)
  * ・運ぶ先(タワーの上)
  *   _towerTopPointが設定されていればその位置。空なら、エリア分け(CS_CrimeAreaLayout)の中心(= AEGISタワー)の真上から
  *   下へ地面を調べ、当たった所(タワーの屋上)を運ぶ先にする。どちらも無ければ運ばない
@@ -89,6 +90,8 @@ public class CS_PlayerTowerCarry : MonoBehaviour
 
         if (_waitRemaining >= 0f)
         {
+            if (_health != null && _health.isDead) return;   // 倒れている間は待ち、復活してから運ぶ
+
             _waitRemaining -= Time.deltaTime;
             if (_waitRemaining < 0f) StartCarry();
         }
@@ -146,7 +149,6 @@ public class CS_PlayerTowerCarry : MonoBehaviour
     private void StartCarry()
     {
         if (!TryGetTowerTop(out Vector3 towerTop)) return;
-        if (_health != null && _health.isDead) return;   // 倒れている間は運ばない(復活はその場で行う)
 
         if (_hide != null) _hide.ExitHide();   // SAで飛んでいる途中ならやめる
 

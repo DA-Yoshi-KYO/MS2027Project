@@ -17,7 +17,8 @@ using UnityEngine;
  *   ① 悪人がこちらに気づいていない: 臨戦態勢(CS_VillainCombat.isEngaged)でない、または自分以外を狙っている
  *   ② 一定距離まで近づいた: 悪人との水平距離が_range(既定3m)以内
  *   ③ 背後か上を取っている
- *      背後: 悪人の正面から見て、自分のいる方向が_backAngle度(既定120度)以上うしろ(真後ろを中心に左右60度ずつ)
+ *      背後: 悪人の正面から見て、自分のいる方向が_backAngle度(既定60度)以上うしろ(真横も含む。正面の左右60度ずつだけは奇襲できない)
+ *            判定を甘くするため、以前の120度(真後ろの左右60度ずつ)から広げた
  *      上  : 自分が悪人より_aboveHeight(既定1.5m)以上高い位置にいる
  *      ハイドポイントの隠れられる箱の中にいる時(CS_PlayerHide)は、③を見ない(正面からでも奇襲できる。ペルソナ5のカバーからの奇襲)
  *      必殺技の「正面からの奇襲」の効果が続いている間(CS_PlayerCharacter。ギロ)は、③に加えて①も見ない(気づかれていても奇襲できる。仕様書「必殺技とは」)
@@ -110,7 +111,7 @@ public class CS_PlayerAmbush : NetworkBehaviour
 {
     [Header("奇襲の条件")]
     [SerializeField][Min(0f)] private float _range = 3f;                   // 悪人との水平距離がこれ以内(m)
-    [SerializeField][Range(0f, 180f)] private float _backAngle = 120f;     // 悪人の正面から見て、これ以上うしろなら背後(度)
+    [SerializeField][Range(0f, 180f)] private float _backAngle = 60f;      // 悪人の正面から見て、これ以上うしろなら背後(度。60で横からも奇襲できる)
     [SerializeField][Min(0f)] private float _aboveHeight = 1.5f;           // 悪人よりこれ以上高ければ上を取っている(m)
 
     [Header("奇襲できる悪人を探す(ロックオン表示用)")]
@@ -285,6 +286,12 @@ public class CS_PlayerAmbush : NetworkBehaviour
     // ========================================
 
     // 奇襲できる悪人がいれば奇襲を始める(始めたらtrue)。CS_PlayerAttackが、待機中に攻撃ボタンが押された時に呼ぶ
+    // 今、攻撃ボタンを押したら奇襲になるか(奇襲中、または奇襲できる悪人がいる)。CS_PlayerInteractorが、操作より奇襲を優先するのに使う
+    public bool CanStartAmbush()
+    {
+        return isAmbushing || FindAmbushTarget() != null || GetRecentTarget() != null;
+    }
+
     public bool TryStartAmbush()
     {
         if (isAmbushing) return true;

@@ -54,7 +54,7 @@ public class CSED_DebugRangeWindow : EditorWindow
         },
         new[]
         {
-            new Element("_showVillainEngage", "臨戦態勢範囲"),
+            new Element("_showVillainEngage", "臨戦態勢範囲(視界)"),
             new Element("_showVillainCounter", "反撃の索敵範囲"),
             new Element("_showVillainLeash", "追跡限界"),
             new Element("_showVillainHit", "攻撃判定"),

@@ -20,13 +20,17 @@ using UnityEngine.AI;
  *   悪人: ポイント1に丸と向きの線、隊列で付いてくる人は小さな丸。プレビュー再生中は今の位置に描く
  *   選んでいない悪人のルートは薄く描く
  *   位置の基準が「路地裏」の時は、路地裏の枠と 縦0・縦1・横1 の目印を描く(Inspectorの数値の向きが分かるように)
+ *   警察の巡回路(青)と、巡回路に近すぎる悪人(赤い丸と点線)を描く(CSED_VillainPoliceRoutes。ツールバーでオン・オフ)
  *   犯罪実行役: 黄色のひし形と向きの線、「実行役N 犯罪モーション」。運ぶ時は車の位置(四角・「車」)と点線で結ぶ
+ *   見張る(巡回しない悪人)の実行役は、紫のひし形で「見張りN」
  *   プレビュー再生中は、運ぶ実行役が貨物と車を往復する(CSED_VillainPatrolPreview.EvaluateExecutor)
  * ・操作
- *   道具(悪人を置く / ポイントを置く)が押されている時だけ、Sceneビューのクリックで置く(押されていない時は普段どおりのUnityの操作)
- *     悪人を置く: クリックした地面(NavMeshの上)にルートを作る。置いた所がポイント1。置いたら「ポイントを置く」に切り替わる
- *     ポイントを置く: 選んでいる悪人のルートの最後にポイントを足す(悪人がいなければ悪人を置く)
+ *   道具(巡回を置く / 巡回ポイントを置く / 実行役を置く / 見張りを置く)が押されている時だけ、Sceneビューのクリックで置く
+ *   (押されていない時は普段どおりのUnityの操作)
+ *     巡回を置く: クリックした地面(NavMeshの上)に巡回する悪人のルートを作る。置いた所がポイント1。置いたら「巡回ポイントを置く」に切り替わる
+ *     巡回ポイントを置く: 選んでいる悪人のルートの最後にポイントを足す(悪人がいなければ巡回を置く)
  *     実行役を置く: クリックした地面に犯罪実行役を置く(スポーン位置の向きを向く。車の位置は前に5m)
+ *     見張りを置く: クリックした地面に見張り(巡回しない悪人。犯罪モーションが「見張る」の実行役)を置く(スポーン位置の向きを向く)
  *     Escで道具を外す
  *   ポイント・悪人・線をクリックすると、その悪人(とポイント)を選ぶ。ポイントはドラッグで動かせる(地面の上を動く)
  *   実行役・車の位置もクリックで選び、ドラッグで動かせる(向き・犯罪モーションはInspectorで変える)
@@ -51,6 +55,7 @@ public static class CSED_VillainPatrolSceneGUI
     private static readonly int _executorControlHash = "VillainPatrolExecutor".GetHashCode();
     private static readonly int _carControlHash = "VillainPatrolCar".GetHashCode();
     private static readonly Color _executorColor = new Color(1f, 0.78f, 0.1f);   // 犯罪実行役の色
+    private static readonly Color _guardColor = new Color(0.75f, 0.55f, 1f);     // 見張り(巡回しない悪人)の色
     private static readonly Color _alleyColor = new Color(0.35f, 0.85f, 1f, 0.9f);   // 路地裏の枠の色
     private const float _executorRadius = 0.55f;
     private const float _carRadius = 0.45f;
@@ -128,6 +133,7 @@ public static class CSED_VillainPatrolSceneGUI
         }
 
         DrawAlley(spawnPoint);
+        CSED_VillainPoliceRoutes.Draw(spawnPoint);
 
         if (pattern != null)
         {
@@ -152,11 +158,14 @@ public static class CSED_VillainPatrolSceneGUI
         CSO_VillainPatrolPattern pattern = route.pattern;
         Vector3 local = route.ToLocal(ground);
 
-        // 犯罪実行役を置く(スポーン位置の向きを向き、車の位置はその前)
-        if (CSED_VillainPatrolEditorState.tool == CSED_VillainPatrolEditorState.Tool.PlaceExecutor)
+        // 犯罪実行役・見張りを置く(スポーン位置の向きを向き、車の位置はその前)
+        CSED_VillainPatrolEditorState.Tool tool = CSED_VillainPatrolEditorState.tool;
+        if (tool == CSED_VillainPatrolEditorState.Tool.PlaceExecutor || tool == CSED_VillainPatrolEditorState.Tool.PlaceGuard)
         {
-            Undo.RecordObject(pattern, "犯罪実行役を置く");
-            pattern.executors.Add(new CSO_VillainPatrolPattern.Executor(local, local + Vector3.forward * _defaultCarryDistance));
+            bool isGuard = tool == CSED_VillainPatrolEditorState.Tool.PlaceGuard;
+            Undo.RecordObject(pattern, isGuard ? "見張りを置く" : "犯罪実行役を置く");
+            pattern.executors.Add(new CSO_VillainPatrolPattern.Executor(local, local + Vector3.forward * _defaultCarryDistance,
+                isGuard ? CSE_VillainCrimeMotion.Guard : CSE_VillainCrimeMotion.Auto));
             CSED_VillainPatrolEditorState.MarkPatternDirty(route);
             CSED_VillainPatrolEditorState.SelectExecutor(pattern.executors.Count - 1);
             return;
@@ -173,7 +182,7 @@ public static class CSED_VillainPatrolSceneGUI
             return;
         }
 
-        // 悪人を置く(ポイントを置く時に悪人がいなければ、ここも悪人を置く)。置いた所がポイント1
+        // 巡回を置く(巡回ポイントを置く時に悪人がいなければ、ここも巡回を置く)。置いた所がポイント1
         Undo.RecordObject(pattern, "巡回の悪人を置く");
         Color color = CSO_VillainPatrolPattern.palette[pattern.routes.Count % CSO_VillainPatrolPattern.palette.Length];
         pattern.routes.Add(new CSO_VillainPatrolPattern.Route(color, local));
@@ -349,10 +358,10 @@ public static class CSED_VillainPatrolSceneGUI
     private static void DrawAndHandleExecutor(CS_VillainPatrolRoute owner, CSO_VillainPatrolPattern pattern, int executorIndex)
     {
         bool isSelected = executorIndex == CSED_VillainPatrolEditorState.selectedExecutor;
-        Color color = _executorColor;
+        CSE_VillainCrimeMotion setting = pattern.executors[executorIndex].motion;
+        Color color = setting == CSE_VillainCrimeMotion.Guard ? _guardColor : _executorColor;
         color.a = isSelected ? 1f : _unselectedExecutorAlpha;
 
-        CSE_VillainCrimeMotion setting = pattern.executors[executorIndex].motion;
         CSE_VillainCrimeMotion motion = owner.GetExecutorMotion(executorIndex);
         string motionName = setting == CSE_VillainCrimeMotion.Auto
             ? $"{CSED_VillainPatrolLabels.GetCrimeMotionName(setting)}({CSED_VillainPatrolLabels.GetCrimeMotionName(motion)})"
@@ -370,7 +379,7 @@ public static class CSED_VillainPatrolSceneGUI
             HandleExecutorHandle(owner, pattern, executorIndex, true, car, _carRadius, color, isSelected, "車");
         }
         HandleExecutorHandle(owner, pattern, executorIndex, false, position, _executorRadius, color, isSelected,
-            $"{CSED_VillainPatrolLabels.GetExecutorName(executorIndex)} {motionName}");
+            $"{CSED_VillainPatrolLabels.GetExecutorName(executorIndex, setting)} {motionName}");
 
         if (Event.current.type != EventType.Repaint) return;
 

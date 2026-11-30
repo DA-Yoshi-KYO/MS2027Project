@@ -92,6 +92,7 @@ public abstract class CS_SAPoint : MonoBehaviour
 
     // SAできる範囲の箱(SAReachBox)が設定されているか(空ならSAできないポイント)
     public bool hasSAReachBox => _SAReachBox != null;
+    public Transform reachBox => _SAReachBox;   // 箱の中の位置を調べる時に使う(道案内。空ならnull)
 
     // positionが、SAできる範囲の箱(SAReachBox)の中にあるか
     public bool IsInSAReachBox(Vector3 position)

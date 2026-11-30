@@ -276,7 +276,8 @@ public static class CSED_VillainPatrolPreview
         CSE_VillainCrimeMotion motion = owner.GetExecutorMotion(executorIndex);
         if (motion != CSE_VillainCrimeMotion.Carry)
         {
-            CSE_VillainCrimeAction action = motion == CSE_VillainCrimeMotion.Tamper ? CSE_VillainCrimeAction.Tamper : CSE_VillainCrimeAction.Kick;
+            CSE_VillainCrimeAction action = motion == CSE_VillainCrimeMotion.Tamper ? CSE_VillainCrimeAction.Tamper
+                : motion == CSE_VillainCrimeMotion.Guard ? CSE_VillainCrimeAction.None : CSE_VillainCrimeAction.Kick;
             return new Pose { position = cargo, yaw = yaw, label = CSED_VillainPatrolLabels.GetCrimeActionName(action) };
         }
 

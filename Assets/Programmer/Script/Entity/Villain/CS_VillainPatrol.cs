@@ -205,7 +205,18 @@ public class CS_VillainPatrol : MonoBehaviour
         if (!WalkTo(_executorPosition, walkSpeed, catchUpSpeed)) return;
 
         _move.FaceTowards(_executorRotation * Vector3.forward);
-        SetCrimeAction(_executorMotion == CSE_VillainCrimeMotion.Tamper ? CSE_VillainCrimeAction.Tamper : CSE_VillainCrimeAction.Kick);
+        SetCrimeAction(GetStandingAction(_executorMotion));
+    }
+
+    // その場でする犯罪の動作(見張るは何もしない)
+    private static CSE_VillainCrimeAction GetStandingAction(CSE_VillainCrimeMotion motion)
+    {
+        switch (motion)
+        {
+            case CSE_VillainCrimeMotion.Tamper: return CSE_VillainCrimeAction.Tamper;
+            case CSE_VillainCrimeMotion.Guard: return CSE_VillainCrimeAction.None;
+            default: return CSE_VillainCrimeAction.Kick;
+        }
     }
 
     // 運ぶ: 貨物の位置で拾う → 車の位置まで運ぶ → 置く → 貨物の位置へ戻る、を繰り返す

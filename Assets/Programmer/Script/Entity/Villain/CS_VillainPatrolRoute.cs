@@ -12,10 +12,12 @@ using UnityEngine.AI;
 /*
  * メモ
  * ・巡回はSceneビューの巡回エディタで作る(スポーン位置を選ぶとツールバーが出る。ClaudeDocs/巡回エディタの使い方.md)
- *   「悪人を置く」を押すと、このコンポーネントとパターンのアセットが無ければ自動で作る
+ *   「巡回を置く」「実行役を置く」「見張りを置く」を押すと、このコンポーネントとパターンのアセットが無ければ自動で作る
  * ・パターンのポイントはスポーン位置からの相対位置。ワールド座標への変換はこのクラスで行う
  *   スポーン位置の向き(Y軸の回転)だけを掛け、Scaleは掛けない(犯罪完遂ゲージがスポーン位置のScaleを変えるため)
  * ・パターンが無い・ルートが1本も無いスポーン位置は、今までどおり路地裏の両端を全員で往復する(CS_VillainSpawnPoint.CreatePatrolPaths)
+ * ・位置はNavMeshの上に合わせる(SnapToNavMesh)。近く(navMeshSampleRadius)にNavMeshが無ければ、真下の地面(コライダー)を探して、そこのNavMeshに合わせる
+ *   → スポーン位置が地面より高い所にあり、ポイントの高さがスポーン位置と同じ(0)でも、真下の地面に立つ
  */
 // ========================================
 
@@ -23,6 +25,8 @@ using UnityEngine.AI;
 public class CS_VillainPatrolRoute : MonoBehaviour
 {
     private const float _navMeshSampleRadius = 2f;   // ポイントをNavMeshの上に合わせる時に探す半径(m)
+    private const float _groundRayStartHeight = 1f;  // 真下の地面を探す時に、位置からどれだけ上から探すか(m)
+    private const float _groundRayDistance = 200f;   // 真下の地面を探す距離(m)
 
     [SerializeField]
     [Tooltip("このスポーン位置で使う巡回パターン。同じパターンを別のスポーン位置でも使える")]
@@ -103,6 +107,14 @@ public class CS_VillainPatrolRoute : MonoBehaviour
 
     public static Vector3 SnapToNavMesh(Vector3 position)
     {
-        return NavMesh.SamplePosition(position, out NavMeshHit hit, _navMeshSampleRadius, NavMesh.AllAreas) ? hit.position : position;
+        if (NavMesh.SamplePosition(position, out NavMeshHit hit, _navMeshSampleRadius, NavMesh.AllAreas)) return hit.position;
+
+        // 近くに無ければ、真下の地面を探して、そこのNavMeshに合わせる(見つからなければそのままの位置)
+        if (Physics.Raycast(position + Vector3.up * _groundRayStartHeight, Vector3.down, out RaycastHit ground, _groundRayDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+            && NavMesh.SamplePosition(ground.point, out hit, _navMeshSampleRadius, NavMesh.AllAreas))
+        {
+            return hit.position;
+        }
+        return position;
     }
 }

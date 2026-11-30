@@ -54,7 +54,7 @@ public class CSED_VillainPatrolRouteEditor : Editor
         CSO_VillainPatrolPattern pattern = route.pattern;
         if (pattern == null)
         {
-            EditorGUILayout.HelpBox("Sceneビューの巡回のツールバーで「悪人を置く」を押して、Sceneビューをクリックすると作られます。", MessageType.Info);
+            EditorGUILayout.HelpBox("Sceneビューの巡回のツールバーで「巡回を置く」「実行役を置く」「見張りを置く」を押して、Sceneビューをクリックすると作られます。", MessageType.Info);
             return;
         }
 
@@ -209,10 +209,10 @@ public class CSED_VillainPatrolRouteEditor : Editor
     private static void DrawExecutorButtons(SerializedProperty executors)
     {
         EditorGUILayout.Space();
-        EditorGUILayout.LabelField("犯罪実行役", EditorStyles.boldLabel);
+        EditorGUILayout.LabelField("犯罪実行役・見張り", EditorStyles.boldLabel);
         if (executors.arraySize == 0)
         {
-            EditorGUILayout.LabelField("Sceneビューの巡回のツールバーで「実行役を置く」を押して置きます", EditorStyles.miniLabel);
+            EditorGUILayout.LabelField("Sceneビューの巡回のツールバーで「実行役を置く」「見張りを置く」を押して置きます", EditorStyles.miniLabel);
             return;
         }
 
@@ -220,7 +220,8 @@ public class CSED_VillainPatrolRouteEditor : Editor
         for (int i = 0; i < executors.arraySize; i++)
         {
             bool isSelected = i == CSED_VillainPatrolEditorState.selectedExecutor;
-            if (GUILayout.Toggle(isSelected, CSED_VillainPatrolLabels.GetExecutorName(i), EditorStyles.miniButton) && !isSelected)
+            CSE_VillainCrimeMotion buttonMotion = (CSE_VillainCrimeMotion)executors.GetArrayElementAtIndex(i).FindPropertyRelative("_motion").enumValueIndex;
+            if (GUILayout.Toggle(isSelected, CSED_VillainPatrolLabels.GetExecutorName(i, buttonMotion), EditorStyles.miniButton) && !isSelected)
             {
                 CSED_VillainPatrolEditorState.SelectExecutor(i);
             }
@@ -234,7 +235,8 @@ public class CSED_VillainPatrolRouteEditor : Editor
         SerializedProperty executor = executors.GetArrayElementAtIndex(executorIndex);
 
         EditorGUILayout.Space();
-        EditorGUILayout.LabelField($"{CSED_VillainPatrolLabels.GetExecutorName(executorIndex)}の設定", EditorStyles.boldLabel);
+        string executorName = CSED_VillainPatrolLabels.GetExecutorName(executorIndex, (CSE_VillainCrimeMotion)executor.FindPropertyRelative("_motion").enumValueIndex);
+        EditorGUILayout.LabelField($"{executorName}の設定", EditorStyles.boldLabel);
 
         SerializedProperty motion = executor.FindPropertyRelative("_motion");
         motion.enumValueIndex = EditorGUILayout.Popup("犯罪モーション", motion.enumValueIndex, CSED_VillainPatrolLabels.crimeMotionNames);
@@ -259,7 +261,7 @@ public class CSED_VillainPatrolRouteEditor : Editor
         }
 
         EditorGUILayout.Space(4f);
-        if (GUILayout.Button($"{CSED_VillainPatrolLabels.GetExecutorName(executorIndex)}を消す"))
+        if (GUILayout.Button($"{executorName}を消す"))
         {
             executors.DeleteArrayElementAtIndex(executorIndex);
             _patternObject.ApplyModifiedProperties();

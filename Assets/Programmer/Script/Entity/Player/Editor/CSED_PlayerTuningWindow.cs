@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Timeline;
 
 /*
  * プレイヤーのレベルデザイン用ウィンドウ(プランナー向け)
@@ -18,6 +19,9 @@ using UnityEngine;
  *   キャラクター: プレイアブルキャラクター(CSO_PlayableCharacter)ごとの見た目(モデル・モーション・マテリアル)・基礎数値・必殺技・必殺技の効果。
  *                 テストで使うキャラクターもここで選ぶ。見た目はゲーム中にCS_PlayerCharacterVisualが差し替える
  *   共通の数値  : Player.prefabに付いているコンポーネントの数値(必殺ゲージ・スキャン・ブリンク・奇襲・SAなど)。全キャラクター共通
+ *                 一番上で、ゲームのスタート時に流すオープニングのムービーも選ぶ
+ * ・ムービー(オープニング・キャラクターの必殺技): CreateOpeningシーンのTimelineを選ぶと、ゲームで流せるプレハブに書き出して設定する
+ *   (CSED_TimelineMovieExporter。シーンを直した時は「書き出し直す」を押す)
  *   通常攻撃    : 5段コンボの各段の攻撃(CSO_AttackData)
  * ・値の変更はUndo(Ctrl+Z)で戻せる。保存はCtrl+S、またはウィンドウ上部の「保存」ボタン
  * ・表示する項目は、下のFieldDefの一覧(項目名・表示名・説明)で決める。スクリプトの項目名が変わって見つからない時は、警告を出す
@@ -445,6 +449,10 @@ public class CSED_PlayerTuningWindow : EditorWindow
             DrawProperty(characterObject, new FieldDef("_boostRate", "強化の倍率", "移動速度・スプリント速度・ジャンプ力・攻撃力・コンボの速さに掛ける(1で変化なし。暗躍ボーナスとも掛け合わせる)"));
         }
 
+        // 必殺技のムービー
+        EditorGUILayout.Space(4f);
+        DrawMovieField(characterObject.FindProperty("_specialMovie"), "必殺技のムービー(Timeline)", "必殺技を使った瞬間に、使った本人の画面で流す(ソロではその間ゲームの時間を止める)。空なら流さない");
+
         characterObject.ApplyModifiedProperties();
     }
 
@@ -516,6 +524,33 @@ public class CSED_PlayerTuningWindow : EditorWindow
                 SerializedProperty element = swapsProperty.GetArrayElementAtIndex(index);
                 element.FindPropertyRelative("source").objectReferenceValue = material;
                 element.FindPropertyRelative("replacement").objectReferenceValue = null;
+            }
+        }
+    }
+
+    // ムービーの欄。CreateOpeningシーンのTimelineを選ぶと、書き出したプレハブ(PF_<Timeline名>)をmovieProperty(GameObject)に入れる
+    private static void DrawMovieField(SerializedProperty movieProperty, string label, string tooltip)
+    {
+        GameObject movie = movieProperty.objectReferenceValue as GameObject;
+        TimelineAsset current = CSED_TimelineMovieExporter.GetTimeline(movie);
+
+        EditorGUI.BeginChangeCheck();
+        TimelineAsset selected = (TimelineAsset)EditorGUILayout.ObjectField(new GUIContent(label, tooltip), current, typeof(TimelineAsset), false);
+        if (EditorGUI.EndChangeCheck())
+        {
+            movieProperty.objectReferenceValue = selected != null ? CSED_TimelineMovieExporter.FindExported(selected) ?? CSED_TimelineMovieExporter.Export(selected) : null;
+            if (selected != null && movieProperty.objectReferenceValue == null) EditorUtility.DisplayDialog("ムービー", $"CreateOpeningシーンに {selected.name} を流すPlayableDirectorがありません", "OK");
+        }
+
+        if (movie == null) return;
+
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            EditorGUILayout.LabelField(" ", $"{movie.name}(シーンを直したら書き出し直す)");
+            if (GUILayout.Button("書き出し直す", GUILayout.Width(90f)) && current != null)
+            {
+                GameObject exported = CSED_TimelineMovieExporter.Export(current);
+                if (exported != null) movieProperty.objectReferenceValue = exported;
             }
         }
     }
@@ -609,6 +644,17 @@ public class CSED_PlayerTuningWindow : EditorWindow
     {
         EditorGUILayout.HelpBox("全キャラクター共通の数値です(Player.prefabに保存されます)", MessageType.None);
         _scroll = EditorGUILayout.BeginScrollView(_scroll);
+
+        // オープニング(ゲームのスタート時に、カメラが回る前に流す)
+        CS_PlayerIntroCamera intro = _playerPrefab.GetComponent<CS_PlayerIntroCamera>();
+        if (intro != null)
+        {
+            EditorGUILayout.LabelField("オープニング", EditorStyles.boldLabel);
+            SerializedObject introObject = GetSerialized(intro);
+            introObject.Update();
+            DrawMovieField(introObject.FindProperty("_openingMovie"), "オープニングのムービー(Timeline)", "ゲームのスタート時、カメラが回って操作できるようになる前に流す。空なら流さない");
+            introObject.ApplyModifiedProperties();
+        }
 
         foreach (Section section in _commonSections)
         {

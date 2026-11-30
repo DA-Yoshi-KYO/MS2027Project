@@ -14,8 +14,8 @@ using UnityEngine;
  * ・groupCount 個のグループを、発生地点の範囲(radius × groupPlaceRadiusRate)の円周上に等間隔で生成する
  *   1グループの人数は membersPerGroup(0以下なら、時間経過の段階の人数)。HPなども時間経過の段階に従う
  *   生成はCS_VillainSpawner.SpawnEventGroupで行う(通常のグループ数には数えない)
- * ・イベント中は、イベントの範囲(発生地点の radius)を路地裏として扱う(CS_VillainCombat.SetEventArea)
- *   プレイヤーが範囲の外に出ると、通常の路地裏と同じく一定時間であきらめて戻る
+ * ・イベントの範囲(発生地点の radius)を悪人に設定する(CS_VillainCombat.SetEventArea)
+ *   プレイヤーが範囲の外に出ると、一定時間であきらめて戻る(見失った時もあきらめる)
  * ・イベントの悪人は、途中で犯罪を進めない(通常の悪人の犯罪完遂時間より、イベントの方が長いため)
  * ・終わり方
  *   全てのグループが全滅した : 時間切れを待たずに終わる(ペナルティなし)
@@ -99,7 +99,7 @@ public class CSO_RandomEventMassSpawn : CSO_RandomEvent
         }
     }
 
-    // イベントの範囲を、グループの全員に路地裏として扱わせる
+    // イベントの範囲を、グループの全員に設定する
     private static void SetEventArea(CS_VillainGroup group, Vector3 center, float radius)
     {
         foreach (CS_VillainCrime member in group.members)

@@ -77,7 +77,7 @@ GameObject:
   - component: {fileID: 7845246467344540114}
   - component: {fileID: 2612349614095301788}
   - component: {fileID: 3300460165887165310}
-  - component: {fileID: 7447127933040026257}
+  - component: {fileID: 1936167833307413430}
   m_Layer: 31
   m_Name: Player
   m_TagString: PlayerNoTransformation
@@ -923,7 +923,7 @@ MonoBehaviour:
     m_Bits: 2147483648
   _pressGraceTime: 0.3
   _chainSkipTime: 1
-  _windupTime: 0.5
+  _windupTime: 0
   _skipChainWindup: 1
   _chainWindupRate: 0.5
   _chainWindowTime: 1
@@ -1356,8 +1356,9 @@ MonoBehaviour:
   _duration: 3.5
   _skipSpeed: 4
   _maxFrameStep: 0.033333335
+  _openingMovie: {fileID: 3780549533194590997, guid: b89a9553e7ef08f4ba5fd699aacf4545, type: 3}
   _pauseGame: 1
-  _maxHoldTime: 15
+  _maxHoldTime: 45
   _turns: 1.25
   _startPitch: -20
   _startDistance: 2.2
@@ -1496,7 +1497,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0a2f0065e0adf9b4581bfff9eee761ab, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerCharacterVisual
---- !u!114 &7447127933040026257
+--- !u!114 &1936167833307413430
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1514,6 +1515,9 @@ MonoBehaviour:
   _dotSpacing: 1
   _heightFromGround: 0.9
   _preparePerFrame: 4
+  m_Script: {fileID: 11500000, guid: 8a773d1a62fdaaf4f9ca2d759eadf3d7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerSpecialMovie
 --- !u!1 &3298430547158640491
 GameObject:
   m_ObjectHideFlags: 0

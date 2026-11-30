@@ -27,6 +27,7 @@ using UnityEngine;
  * ・犯罪実行役(executors)
  *   巡回せず、決めた位置(と向き)で犯罪モーションをし続ける悪人。犯罪モーションは実行役ごとに選ぶ(初期値はエリアに合わせる)
  *   運ぶ(Carry)は、実行役の位置(貨物)と車の位置(carryLocalPosition)を往復する(拾う → 運ぶ → 置く → 戻る)
+ *   見張る(Guard)は犯罪をせず、決めた位置で決めた向きを向いて立つ(巡回しない悪人。巡回エディタでは「見張り」と表示)
  * ・湧く人数と割り当て(CS_VillainSpawner)
  *   湧く人数は、このパターンの人数(実行役 + 先頭 + 付いてくる人)まで(それより多くは湧かない)
  *   実行役を全員先に埋め(犯罪をしている人が必ずいるように)、次に先頭を上のルートから、
@@ -191,10 +192,11 @@ public class CSO_VillainPatrolPattern : ScriptableObject
             set => _carryLocalPosition = value;
         }
 
-        public Executor(Vector3 localPosition, Vector3 carryLocalPosition)
+        public Executor(Vector3 localPosition, Vector3 carryLocalPosition, CSE_VillainCrimeMotion motion = CSE_VillainCrimeMotion.Auto)
         {
             _localPosition = localPosition;
             _carryLocalPosition = carryLocalPosition;
+            _motion = motion;
         }
     }
 

@@ -5,6 +5,7 @@
  * ------------------------------------------------
  * 2026-10-21 | 初回作成
  * 2026-11-09 | 警戒状態の判定用に、今気にしているプレイヤーを公開した(TryGetAlertSubject)
+ * 2026-11-30 | 見た目をモデルに変えたので、顔の表示の切り替えをCS_SecurityDroneModelへ移した
  * ================================================ */
 
 using System.Collections.Generic;
@@ -127,10 +128,6 @@ public class CS_SecurityDrone : NetworkBehaviour, IDamageable, IStunnable
     [SerializeField]
     [Tooltip("目(顔)の色を変えるクラス")]
     private CS_SecurityBlink _faceBlink = null;
-
-    [SerializeField]
-    [Tooltip("目(顔)の見た目。スタン中は消す")]
-    private Renderer _faceRenderer = null;
 
     [Header("＝＝＝ SE ＝＝＝")]
     [SerializeField]
@@ -743,13 +740,12 @@ public class CS_SecurityDrone : NetworkBehaviour, IDamageable, IStunnable
     }
 
     /// <summary>
-    /// 状態に合わせて、目の見た目を変えるメソッド(見つけている間は点滅、スタン中は消える)
+    /// 状態に合わせて、目の色を変えるメソッド(見つけている間は点滅する。顔の表示の切り替えは、CS_SecurityDroneModelが行う)
     /// </summary>
     private void ApplyVisual(CSE_SecurityDroneState current)
     {
         PlayStateSe(current);
 
-        if (_faceRenderer != null) _faceRenderer.enabled = current != CSE_SecurityDroneState.Stunned;
         if (_faceBlink == null) return;
 
         // 見つけている間と、制圧モードで攻撃している間(攻撃後の隙は除く)は、目が点滅する

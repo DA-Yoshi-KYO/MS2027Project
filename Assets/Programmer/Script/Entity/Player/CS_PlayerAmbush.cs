@@ -136,7 +136,7 @@ public class CS_PlayerAmbush : NetworkBehaviour
     [SerializeField][Min(0f)] private float _chainSkipTime = 1f;          // 連続奇襲で、一度狙った悪人をもう狙わない時間(秒。倒れたことが届くまでの間)
 
     [Header("溜め(押した瞬間の演出用の間)")]
-    [SerializeField][Min(0f)] private float _windupTime = 0.5f;           // 押してから飛び込むまで、その場で溜める時間(秒。0で溜めなし)
+    [SerializeField][Min(0f)] private float _windupTime = 0f;             // 押してから飛び込むまで、その場で溜める時間(秒。0で溜めなし = 押した瞬間に飛び込む)
     [SerializeField] private bool _skipChainWindup = true;                // 連続奇襲の2体目以降は溜めを省略して、すぐ飛び込む
     [SerializeField][Min(0f)] private float _chainWindupRate = 0.5f;      // 溜めを省略しない時、連続奇襲の2体目以降は、溜めの時間にこの倍率を掛ける
     [SerializeField][Min(0f)] private float _chainWindowTime = 1f;        // 奇襲を当て終わってから、この秒数以内に押し直しても連続奇襲とみなす

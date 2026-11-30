@@ -33,13 +33,29 @@ MonoBehaviour:
     _speed: 1.5
     _startAngle: 0
     _points:
-    - _localPosition: {x: 2.3836365, y: -6.141403, z: -14.335159}
+    - _localPosition: {x: 16.012299, y: -6.347804, z: -14.60025}
       _actions: []
-    - _localPosition: {x: -6.313034, y: -6.141106, z: -12.934647}
+    - _localPosition: {x: -0.98983765, y: -6.347804, z: -16.183426}
       _actions: []
-    - _localPosition: {x: -1.7271118, y: -6.141403, z: -8.298019}
+    - _localPosition: {x: -1.3500824, y: -6.347804, z: -8.223404}
       _actions: []
     _formation:
       _followerCount: 0
       _shape: 1
       _spacing: 1.5
+  - _color: {r: 0.05882353, g: 0.6039216, b: 0.44705883, a: 1}
+    _loopMode: 0
+    _speed: 1.5
+    _startAngle: 0
+    _points:
+    - _localPosition: {x: 15.714371, y: -6.347804, z: -16.096054}
+      _actions: []
+    - _localPosition: {x: 18.693481, y: -6.276161, z: -42.44565}
+      _actions: []
+    - _localPosition: {x: 16.125214, y: -6.339575, z: -42.572693}
+      _actions: []
+    _formation:
+      _followerCount: 0
+      _shape: 1
+      _spacing: 1.5
+  _executors: []

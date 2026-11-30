@@ -66,6 +66,14 @@ public class CS_PlayerOpticalCamoVisual : MonoBehaviour
     }
 
     // モデルのRendererと、元のマテリアルを控える
+    // キャラクターのモデルを差し替えた時に呼ぶ(CS_PlayerCharacterVisual)。差し替える前に、迷彩の見た目を元に戻しておく
+    public void SetModelRoot(Transform modelRoot)
+    {
+        SetCamo(false);
+        _modelRoot = modelRoot;
+        CacheRenderers();
+    }
+
     private void CacheRenderers()
     {
         _renderers = _modelRoot != null ? _modelRoot.GetComponentsInChildren<Renderer>(true) : new Renderer[0];

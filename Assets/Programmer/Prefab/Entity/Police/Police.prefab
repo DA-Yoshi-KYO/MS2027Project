@@ -189,70 +189,6 @@ MonoBehaviour:
   _wanderPauseMin: 1
   _wanderPauseMax: 3
   _wanderMaxWalkTime: 8
---- !u!114 &7000000000000000001
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 681291065592780614}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 414a5c9b63d4460b8fc7b61f64a6fdda, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CS_MoveFootstepSe
-  _walkSeId: 300
-  _runSeId: 300
-  _useLoop: 1
-  _runSpeed: 4
-  _teleportDistance: 3
-  _moveSpeed: 0
-  _fadeInTime: 0.5
-  _fadeOutTime: 0.5
-  _randomStartTime: 1
-  _stepDistance: 4.4
---- !u!114 &5263718849201735512
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 681291065592780614}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 49352843e53084a4f96cee5a61e9e2b3, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CS_PoliceChargeDebugVisual
-  _chargeGradient:
-    serializedVersion: 2
-    key0: {r: 0.1, g: 0.3, b: 1, a: 1}
-    key1: {r: 1, g: 0.1, b: 0.1, a: 1}
-    key2: {r: 0, g: 0, b: 0, a: 0}
-    key3: {r: 0, g: 0, b: 0, a: 0}
-    key4: {r: 0, g: 0, b: 0, a: 0}
-    key5: {r: 0, g: 0, b: 0, a: 0}
-    key6: {r: 0, g: 0, b: 0, a: 0}
-    key7: {r: 0, g: 0, b: 0, a: 0}
-    ctime0: 0
-    ctime1: 65535
-    ctime2: 0
-    ctime3: 0
-    ctime4: 0
-    ctime5: 0
-    ctime6: 0
-    ctime7: 0
-    atime0: 0
-    atime1: 65535
-    atime2: 0
-    atime3: 0
-    atime4: 0
-    atime5: 0
-    atime6: 0
-    atime7: 0
-    m_Mode: 0
-    m_ColorSpace: -1
-    m_NumColorKeys: 2
-    m_NumAlphaKeys: 2
 --- !u!114 &3140592653589793238
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -417,6 +353,28 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a845a8a78e1c4dad9636df9c96b99d63, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_PoliceAttackImpactEffect
+--- !u!114 &7000000000000000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 681291065592780614}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 414a5c9b63d4460b8fc7b61f64a6fdda, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_MoveFootstepSe
+  _walkSeId: 300
+  _runSeId: 300
+  _useLoop: 1
+  _runSpeed: 4
+  _teleportDistance: 3
+  _moveSpeed: 0
+  _fadeInTime: 0.5
+  _fadeOutTime: 0.5
+  _randomStartTime: 1
+  _stepDistance: 4.4
 --- !u!114 &9032410406781742018
 MonoBehaviour:
   m_ObjectHideFlags: 0

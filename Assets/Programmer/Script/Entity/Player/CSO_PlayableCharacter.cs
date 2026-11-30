@@ -22,6 +22,8 @@ using UnityEngine;
  *   _animatorController: モーション(Animator Controller)。空ならPlayer.prefabのモデルに設定されているもの
  *                        パラメータはCS_PlayerAnimatorParamsの名前にそろえる(無いパラメータは使われないだけ)
  *   _materialSwaps    : マテリアルの差し替え(モデルの中の「元」のマテリアルを「差し替え後」にする)。色違いなどに使う
+ * ・必殺技のムービー(_specialMovie): 必殺技を使った瞬間に、使った本人の画面で流すTimelineのムービー(CS_TimelineMovie)。空なら流さない
+ *   CreateOpeningシーンのTimelineを書き出したプレハブ(PF_<Timeline名>)。プレイヤー調整のウィンドウでTimelineを選ぶと書き出して設定する
  * ・必殺技の効果(効果の種類はCSE_PlayerSpecialEffect)
  *   ゲージを消費した時から_effectDuration秒続く
  *   _boostRateは「身体能力の強化」の時だけ使う
@@ -51,6 +53,7 @@ public class CSO_PlayableCharacter : ScriptableObject
     [SerializeField] private CSE_PlayerSpecialEffect _specialEffect;   // 必殺技を使った後に続く効果
     [SerializeField][Min(0f)] private float _effectDuration = 60f;     // 効果が続く時間(秒)
     [SerializeField][Min(0f)] private float _boostRate = 1.5f;         // 身体能力の強化の倍率(1で変化なし)
+    [SerializeField] private GameObject _specialMovie;                 // 必殺技を使った瞬間に流すムービー(PF_<Timeline名>。CS_TimelineMovie)。空なら流さない
 
     [Header("メモ")]
     [SerializeField][TextArea(2, 5)] private string _memo;             // プランナー用のメモ(ゲームには使わない)
@@ -76,4 +79,5 @@ public class CSO_PlayableCharacter : ScriptableObject
     public CSE_PlayerSpecialEffect specialEffect => _specialEffect;
     public float effectDuration => _effectDuration;
     public float boostRate => _boostRate;
+    public GameObject specialMovie => _specialMovie;
 }

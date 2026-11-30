@@ -60,6 +60,10 @@ public class CS_VillainAttackVisual : MonoBehaviour
     [Tooltip("基準からのずれ(m)。悪人の向き基準で X: 右 / Y: 上 / Z: 前")]
     private Vector3 _warningEffectOffset = new Vector3(0f, 0f, 0.1f);
 
+    [SerializeField]
+    [Tooltip("予告を出した瞬間(エフェクトが光る時)に、攻撃の予兆のSE(VillainAttackWarning)を鳴らすか")]
+    private bool _playWarningSe = true;
+
     [Header("攻撃判定")]
     [SerializeField]
     [Tooltip("攻撃判定の範囲を表示するか")]
@@ -78,6 +82,7 @@ public class CS_VillainAttackVisual : MonoBehaviour
     private bool _isShowingCharge;   // 溜めの色を表示中か(溜めが終わった時に1回だけ元の色へ戻すため)
     private CSE_VillainAttackPhase _previousPhase;
     private float _chargeStartTime;  // このクライアントで溜めに入ったのを見た時刻
+    private bool _wasWarning;        // 前のフレームで予告していたか(予告を出した瞬間にSEを鳴らすため)
 
     private void Awake()
     {
@@ -114,6 +119,10 @@ public class CS_VillainAttackVisual : MonoBehaviour
         bool isCharging = phase == CSE_VillainAttackPhase.Charge;
         bool isWarning = isCharging && IsWarningTime();
 
+        // 予告を出した瞬間(エフェクトが光る時)に、予兆のSEを鳴らす(各クライアントがその場で鳴らす。通信しない)
+        if (_playWarningSe && isWarning && !_wasWarning) CS_SoundManager.instance?.PlaySe(CSE_SeId.VillainAttackWarning, transform.position);
+        _wasWarning = isWarning;
+
         UpdateChargeColor(isCharging, isWarning);
         UpdateWarningEffect(isWarning);
         UpdateHitArea(phase == CSE_VillainAttackPhase.Hit);
@@ -125,6 +134,7 @@ public class CS_VillainAttackVisual : MonoBehaviour
         UpdateWarningEffect(false);
         if (_hitArea != null) _hitArea.SetActive(false);
         _previousPhase = CSE_VillainAttackPhase.None;
+        _wasWarning = false;
     }
 
     private void OnDestroy()

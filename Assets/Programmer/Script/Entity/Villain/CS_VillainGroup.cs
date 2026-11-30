@@ -50,6 +50,10 @@ using UnityEngine;
 
 public class CS_VillainGroup
 {
+    // 犯罪完遂のSE(VillainCrimeComplete)を鳴らすか。完遂の後は逃走のSE(VillainEscape)が鳴るため、保留でオフ
+    // (このクラスはコンポーネントではなくInspectorに出ないので、ここで切り替える)
+    private static readonly bool _playCrimeCompleteSe = false;   // constにすると「到達できないコード」の警告が出るため、readonlyにしている
+
     private readonly CS_VillainSpawnPoint _spawnPoint;
     private readonly CS_CrimeArea _crimeArea;   // 担当のエリア(スポーン位置の親。無ければnull)
     private readonly List<CS_VillainCrime> _members = new List<CS_VillainCrime>();
@@ -407,7 +411,7 @@ public class CS_VillainGroup
             if (!IsActive(member)) continue;
 
             // 完遂のSEはグループで1回だけ、最初のメンバーの位置で鳴らす
-            if (!isSePlayed)
+            if (_playCrimeCompleteSe && !isSePlayed)
             {
                 CS_NetworkSoundPlayer.instance?.PlaySeForEveryone(CSE_SeId.VillainCrimeComplete, member.transform.position);
                 isSePlayed = true;

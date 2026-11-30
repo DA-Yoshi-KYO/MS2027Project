@@ -445,30 +445,42 @@ MonoBehaviour:
       _minDistance: 1
       _maxDistance: 100
       _rolloff: 0
-  - _id: 300
+  - _id: 231
     _clips:
-    - {fileID: 8300000, guid: cef998641a0a6cd4682e3be674a54696, type: 3}
+    - {fileID: 8300000, guid: 0e930382c6284dfbb0be9cfb68f7eb6a, type: 3}
     _basicSettings:
-      _volume: 0.1
+      _volume: 0.3
       _pitchRandom: 0
       _maxConcurrent: 4
     _threeDimensionalSettings:
       _is3D: 1
       _minDistance: 1
       _maxDistance: 30
-      _rolloff: 0
-  - _id: 301
+      _rolloff: 1
+  - _id: 300
     _clips:
-    - {fileID: 8300000, guid: 212a295ed2c4b9948b5acdd6c4c00e30, type: 3}
+    - {fileID: 8300000, guid: cef998641a0a6cd4682e3be674a54696, type: 3}
     _basicSettings:
-      _volume: 1
+      _volume: 0.171
       _pitchRandom: 0
       _maxConcurrent: 4
     _threeDimensionalSettings:
       _is3D: 1
       _minDistance: 1
-      _maxDistance: 100
-      _rolloff: 0
+      _maxDistance: 15
+      _rolloff: 1
+  - _id: 301
+    _clips:
+    - {fileID: 8300000, guid: 212a295ed2c4b9948b5acdd6c4c00e30, type: 3}
+    _basicSettings:
+      _volume: 0.171
+      _pitchRandom: 0
+      _maxConcurrent: 4
+    _threeDimensionalSettings:
+      _is3D: 1
+      _minDistance: 1
+      _maxDistance: 15
+      _rolloff: 1
   - _id: 302
     _clips:
     - {fileID: 8300000, guid: 6e3e61c0c51648d48a880f9ef9e5d9ad, type: 3}
@@ -533,14 +545,14 @@ MonoBehaviour:
     _clips:
     - {fileID: 8300000, guid: 30a954a8b6f11664ab18a2bf8192a597, type: 3}
     _basicSettings:
-      _volume: 0.389
+      _volume: 0.06
       _pitchRandom: 0
       _maxConcurrent: 4
     _threeDimensionalSettings:
       _is3D: 1
       _minDistance: 1
-      _maxDistance: 100
-      _rolloff: 0
+      _maxDistance: 15
+      _rolloff: 1
   - _id: 401
     _clips:
     - {fileID: 8300000, guid: df617a90ace1214498867965553ac821, type: 3}
@@ -575,8 +587,8 @@ MonoBehaviour:
     _threeDimensionalSettings:
       _is3D: 1
       _minDistance: 1
-      _maxDistance: 100
-      _rolloff: 0
+      _maxDistance: 15
+      _rolloff: 1
   - _id: 404
     _clips:
     - {fileID: 8300000, guid: 2141aa645d34d9b49b78c69969269409, type: 3}
@@ -665,7 +677,7 @@ MonoBehaviour:
     _clips:
     - {fileID: 8300000, guid: 7d1c03981d99fe047a97134a71ea4ddc, type: 3}
     _basicSettings:
-      _volume: 0.559
+      _volume: 1
       _pitchRandom: 0
       _maxConcurrent: 4
     _threeDimensionalSettings:
@@ -689,7 +701,7 @@ MonoBehaviour:
     _clips:
     - {fileID: 8300000, guid: 9a9bd313f2916be40ae235838269ca4d, type: 3}
     _basicSettings:
-      _volume: 0.407
+      _volume: 0.864
       _pitchRandom: 0
       _maxConcurrent: 4
     _threeDimensionalSettings:
@@ -701,7 +713,7 @@ MonoBehaviour:
     _clips:
     - {fileID: 8300000, guid: 61638e28be868fb4c95e070552a3146d, type: 3}
     _basicSettings:
-      _volume: 0.452
+      _volume: 1
       _pitchRandom: 0
       _maxConcurrent: 4
     _threeDimensionalSettings:
@@ -737,7 +749,7 @@ MonoBehaviour:
     _clips:
     - {fileID: 8300000, guid: 375669dcae77d3043a66a73651bbecf1, type: 3}
     _basicSettings:
-      _volume: 0.404
+      _volume: 0.723
       _pitchRandom: 0
       _maxConcurrent: 4
     _threeDimensionalSettings:
@@ -761,7 +773,7 @@ MonoBehaviour:
     _clips:
     - {fileID: 8300000, guid: c8c7fad8013452a4cb2d5af1fce39bad, type: 3}
     _basicSettings:
-      _volume: 0.429
+      _volume: 0.826
       _pitchRandom: 0
       _maxConcurrent: 4
     _threeDimensionalSettings:

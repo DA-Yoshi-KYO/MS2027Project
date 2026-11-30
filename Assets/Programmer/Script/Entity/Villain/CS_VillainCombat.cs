@@ -528,13 +528,13 @@ public class CS_VillainCombat : NetworkBehaviour
         _attackPhase.OnValueChanged -= PlayAttackSe;
     }
 
-    // 溜め・攻撃の始まりを、全員の端末でその場で鳴らす
+    // 攻撃の始まりを、全員の端末でその場で鳴らす
+    // (攻撃の予兆のSEは、予告のエフェクトが光るのと同じ時に、CS_VillainAttackVisualが鳴らす)
     private void PlayAttackSe(CSE_VillainAttackPhase previous, CSE_VillainAttackPhase current)
     {
         if (previous == current) return;
 
-        if (current == CSE_VillainAttackPhase.Charge) CS_SoundManager.instance?.PlaySe(CSE_SeId.VillainAttackWarning, transform.position);
-        else if (current == CSE_VillainAttackPhase.Hit) CS_SoundManager.instance?.PlaySe(CSE_SeId.VillainAttack, transform.position);
+        if (current == CSE_VillainAttackPhase.Hit) CS_SoundManager.instance?.PlaySe(CSE_SeId.VillainAttack, transform.position);
     }
 
     private void StartAttack()

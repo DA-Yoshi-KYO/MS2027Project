@@ -38,6 +38,19 @@ public class CS_VillainCrime : NetworkBehaviour
     [Tooltip("犯罪完遂後、フェードアウトして消えるまでの時間(秒)")]
     private float _fadeDuration = 1f;
 
+    [Header("SE")]
+    [SerializeField]
+    [Tooltip("犯罪の動作をしている間、犯罪のSE(VillainCrimeStart)をループで鳴らすか(オフなら、動作を始めた時に1回だけ鳴らす)")]
+    private bool _loopCrimeSe = true;
+
+    [SerializeField, Min(0f)]
+    [Tooltip("犯罪のSEを、鳴らし始める・止めるのにかける時間(秒)")]
+    private float _crimeSeFadeTime = 0.3f;
+
+    private AudioSource _crimeLoopSource;      // 犯罪のSEをループで鳴らすAudioSource(子オブジェクトに作る)
+    private float _crimeLoopBaseVolume = 1f;   // データベースの音量
+    private float _crimeLoopFade;              // 今の大きさの割合(0〜1)
+
     private CS_VillainStats _stats;
     private CS_VillainCombat _combat;
     private CS_VillainHealth _health;
@@ -115,9 +128,50 @@ public class CS_VillainCrime : NetworkBehaviour
     // 犯罪の動作を始めた時(None→動作)に、全員の端末でその場で鳴らす
     private void PlayCrimeStartSe(CSE_VillainCrimeAction previous, CSE_VillainCrimeAction current)
     {
+        if (_loopCrimeSe) return;   // ループで鳴らす時は、LateUpdateで鳴らす
         if (previous != CSE_VillainCrimeAction.None || current == CSE_VillainCrimeAction.None) return;
 
         CS_SoundManager.instance?.PlaySe(CSE_SeId.VillainCrimeStart, transform.position);
+    }
+
+    // 犯罪の動作をしている間だけ、犯罪のSEをループで鳴らす(動作は全員に同期されるので、各端末がその場で鳴らす。通信しない)
+    private void LateUpdate()
+    {
+        if (!_loopCrimeSe) return;
+
+        bool shouldPlay = crimeAction != CSE_VillainCrimeAction.None && !isEscaping && !isDefeated;
+        if (_crimeLoopSource == null)
+        {
+            if (!shouldPlay) return;   // 鳴らす時になってから作る
+
+            CS_SoundManager manager = CS_SoundManager.instance;
+            if (manager == null) return;
+
+            GameObject sourceObject = new GameObject("CrimeLoopSe");
+            sourceObject.transform.SetParent(transform, false);
+            AudioSource source = sourceObject.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            if (!manager.TrySetupLoopSe(CSE_SeId.VillainCrimeStart, source))
+            {
+                Destroy(sourceObject);
+                _loopCrimeSe = false;   // データベースに無い・音が無い時は、1回だけ鳴らす形に戻す
+                return;
+            }
+
+            _crimeLoopSource = source;
+            _crimeLoopBaseVolume = source.volume;
+            _crimeLoopFade = 0f;
+            source.volume = 0f;
+            // 何人かが同時に犯罪をしても音が揃って聞こえないよう、始める位置をずらす
+            if (source.clip != null && source.clip.length > 0f) source.time = Random.Range(0f, source.clip.length * 0.99f);
+        }
+
+        float step = _crimeSeFadeTime > 0f ? Time.deltaTime / _crimeSeFadeTime : 1f;
+        _crimeLoopFade = Mathf.MoveTowards(_crimeLoopFade, shouldPlay ? 1f : 0f, step);
+        _crimeLoopSource.volume = _crimeLoopBaseVolume * _crimeLoopFade;
+
+        if (_crimeLoopFade > 0f && !_crimeLoopSource.isPlaying) _crimeLoopSource.Play();
+        else if (_crimeLoopFade <= 0f && _crimeLoopSource.isPlaying) _crimeLoopSource.Pause();
     }
 
     // グループの犯罪の進行度を設定する(CS_VillainGroupから呼ばれる。サーバー、またはオフライン)

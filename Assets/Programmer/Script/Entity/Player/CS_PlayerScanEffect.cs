@@ -12,7 +12,10 @@
  * メモ
  * ・仮の見た目。本番のエフェクト(波が建物や地面を這っていくもの)ができたら、
  *   このコンポーネントをPlayer.prefabから外して差し替える(CS_PlayerScanのロジックはこのクラスを知らない)
- * ・波: スキャンした位置を中心に、地面の少し上へLineRendererで円を描き、CS_PlayerScan.currentWaveRadiusに合わせて広げる
+ * ・波: AIガイド(フクロウ。CS_PlayerAIGuideBody)からLineRendererで円を描き、CS_PlayerScan.currentWaveRadiusに合わせて広げる
+ *   波の中心は、スキャンを使った時のフクロウの位置(高さもフクロウの高さ)。広がる間は動かさない
+ *   フクロウがいない時(体のプレハブが無いなど)は、今まで通りスキャンした位置の地面の少し上(_waveHeight)から出す
+ *   ※ 見た目だけ。悪人が見えるようになるかの判定はCS_PlayerScanがプレイヤーの位置から行う(フクロウとの差は1m未満)
  *   マテリアルは_waveMaterial(HDRP/Unlit。仮でMT_DebugRangeを使う)。色はMaterialPropertyBlockで_waveColorにする
  * ・見えている悪人の目印はUIなので、MVP(CS_UIScanMarkerModel)で出す。Modelへ渡すのはCS_PlayerScanMarkerUI
  * ・自分のプレイヤー(CS_Player.isLocalPlayer)でだけ動く
@@ -34,8 +37,11 @@ public class CS_PlayerScanEffect : MonoBehaviour
 
     private CS_Player _player;
     private CS_PlayerScan _scan;
+    private CS_PlayerAIGuideBody _guideBody;   // AIガイドの体(付いていなければ地面から出す)
 
     private LineRenderer _wave;
+    private bool _wasScanning;
+    private Vector3 _waveCenter;   // 今の波の中心(スキャンを使った時に決める)
     private MaterialPropertyBlock _propertyBlock;
     private Vector3[] _wavePoints;
 
@@ -43,6 +49,7 @@ public class CS_PlayerScanEffect : MonoBehaviour
     {
         _player = GetComponent<CS_Player>();
         _scan = GetComponent<CS_PlayerScan>();
+        _guideBody = GetComponent<CS_PlayerAIGuideBody>();
     }
 
     private void OnDestroy()
@@ -61,14 +68,22 @@ public class CS_PlayerScanEffect : MonoBehaviour
     {
         if (!_scan.isScanning)
         {
+            _wasScanning = false;
             if (_wave != null) _wave.enabled = false;
             return;
+        }
+
+        // スキャンを使った瞬間に、波の中心(フクロウの位置)を決める
+        if (!_wasScanning)
+        {
+            _wasScanning = true;
+            _waveCenter = GetWaveOrigin();
         }
 
         if (_wave == null) CreateWave();
 
         _wave.enabled = true;
-        SetWaveCircle(_scan.scanOrigin + Vector3.up * _waveHeight, _scan.currentWaveRadius);
+        SetWaveCircle(_waveCenter, _scan.currentWaveRadius);
 
         Color color = _waveColor;
         color.a *= _scan.waveAlpha;
@@ -76,6 +91,14 @@ public class CS_PlayerScanEffect : MonoBehaviour
         _propertyBlock.SetColor(_unlitColorId, color);
         _wave.SetPropertyBlock(_propertyBlock);
         _wave.widthMultiplier = _waveWidth * _scan.waveAlpha;   // 消える時は細くしていく(不透明のマテリアルでも消えて見えるように)
+    }
+
+    // 波を出す所: フクロウがいればフクロウの位置、いなければスキャンした位置の地面の少し上
+    private Vector3 GetWaveOrigin()
+    {
+        if (_guideBody != null && _guideBody.TryGetBodyPosition(out Vector3 bodyPosition)) return bodyPosition;
+
+        return _scan.scanOrigin + Vector3.up * _waveHeight;
     }
 
     private void CreateWave()

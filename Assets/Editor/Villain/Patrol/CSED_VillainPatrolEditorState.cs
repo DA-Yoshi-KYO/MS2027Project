@@ -15,7 +15,7 @@ using UnityEngine;
 /*
  * メモ
  * ・編集の対象は、Hierarchyで選んでいるスポーン位置(CS_VillainSpawnPoint)の巡回パターン
- * ・パターンのアセットは Assets/Programmer/Database/Villain/Patrol に作る(「悪人を置く」で無ければ自動で作る)
+ * ・パターンのアセットは Assets/Programmer/Database/Villain/Patrol に作る(「巡回を置く」などで最初に置く時、無ければ自動で作る)
  * ・選んでいる悪人・ポイント・道具は、スポーン位置の選択が変わったら外す
  * ・選べるのは、巡回の悪人(とポイント)か、犯罪実行役のどちらか一方(片方を選ぶと、もう片方は外れる)
  * ・状態が変わったら onChanged を呼び、Sceneビュー・ツールバー・Inspectorを描き直す
@@ -29,9 +29,10 @@ public static class CSED_VillainPatrolEditorState
     public enum Tool
     {
         None,           // 何も押されていない(Sceneビューは普段どおりのUnityの操作)
-        PlaceVillain,   // 悪人を置く
-        PlacePoint,     // ポイントを置く
-        PlaceExecutor,  // 犯罪実行役を置く
+        PlaceVillain,   // 巡回を置く(巡回する悪人のルートを作る)
+        PlacePoint,     // 巡回ポイントを置く
+        PlaceExecutor,  // 実行役を置く(犯罪実行役)
+        PlaceGuard,     // 見張りを置く(巡回しない悪人。犯罪モーションが「見張る」の実行役)
     }
 
     // Inspectorで位置を数値で書く時の基準
@@ -131,7 +132,7 @@ public static class CSED_VillainPatrolEditorState
         SceneView.RepaintAll();
     }
 
-    // スポーン位置に巡回とパターンが無ければ作る(「悪人を置く」で最初に置く時)
+    // スポーン位置に巡回とパターンが無ければ作る(「巡回を置く」などで最初に置く時)
     public static CS_VillainPatrolRoute EnsurePattern(CS_VillainSpawnPoint spawnPoint)
     {
         CS_VillainPatrolRoute route = spawnPoint.GetComponent<CS_VillainPatrolRoute>();

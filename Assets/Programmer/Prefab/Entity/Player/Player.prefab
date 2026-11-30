@@ -1506,6 +1506,15 @@ MonoBehaviour:
   m_GameObject: {fileID: 1825699444668748530}
   m_Enabled: 1
   m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0e0d9b28d877d6e4085d45110289037b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerScanGuide
+  _showGuide: 1
+  _updateInterval: 0.5
+  _forwardLength: 30
+  _dotSpacing: 1
+  _heightFromGround: 0.9
+  _preparePerFrame: 4
   m_Script: {fileID: 11500000, guid: 8a773d1a62fdaaf4f9ca2d759eadf3d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerSpecialMovie

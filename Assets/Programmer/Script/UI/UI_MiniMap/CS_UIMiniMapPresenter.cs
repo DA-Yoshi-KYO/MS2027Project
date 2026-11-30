@@ -5,6 +5,7 @@
  * ------------------------------------------------
  * 2026-09-27 | 初回作成
  * 2026-11-15 | アイコンのリストを使い回し、MiniMapIconDataを構造体にした(負荷の軽減)
+ * 2026-11-30 | 今いるエリアの外にいるアイコンはViewへ渡さないようにした(#506。吉田)
  * ================================================ */
 
 using System.Collections.Generic;
@@ -227,7 +228,8 @@ public class CS_UIMiniMapPresenter :
                 pair.Value;
 
             if (entity == null ||
-                !entity.entityIsActive)
+                !entity.entityIsActive ||
+                entity.entityIsOutOfArea)
             {
                 continue;
             }

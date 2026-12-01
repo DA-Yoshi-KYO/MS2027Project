@@ -46,6 +46,9 @@ using UnityEngine.AI;
  *   今のエリアのスポーン位置だけを使い、エリアごとに最初に1回だけ生成する(倒された悪人は補充しない = 倒しきれる)
  *   完遂ゲージも今のエリアだけ進める
  *   今のエリアの悪人グループが全員いなくなったら(エリアの犯罪が完遂していなければ)、次のエリアへ進める(AdvanceArea)
+ *   スポーン位置のつながり(chainSoloSpawn): 次のグループは、直前に湧いたグループから chainSpawnDistance m 以内のスポーン位置から選ぶ
+ *   (無ければ、既に湧いたどれかのグループから chainSpawnDistance m 以内。それも無ければどこでも)
+ *   → 湧いたグループが鎖のようにつながり、1グループ倒すと次のグループがスキャンの範囲にいやすくなる
  *   マルチ(CS_SoloAreaProgressionが無い)は今まで通り
  * ・ランダムイベント(大量発生)用に、スポーン位置を使わずにグループを生成する SpawnEventGroup がある
  *   イベントのグループは通常のグループ数に数えず、犯罪も進めない(時間経過の段階の反映は通常と同じ)
@@ -101,6 +104,15 @@ public class CS_VillainSpawner : MonoBehaviour
     [Tooltip("グループがいなくなった(全滅・犯罪完遂)位置に、次のグループを生成しない時間(秒)。同時にいるグループ数を保てない場合は例外")]
     private float _respawnCooldown = 20f;
 
+    [Header("ソロ: グループのつながり")]
+    [SerializeField]
+    [Tooltip("ソロのエリアで、次のグループを直前に湧いたグループの近くに湧かせるか(1グループ倒すと、次のグループがスキャンの範囲にいやすくなる)")]
+    private bool _chainSoloSpawn = true;
+
+    [SerializeField, Min(0f)]
+    [Tooltip("つなげて湧かせる時の、前のグループのスポーン位置からの距離の上限(m。水平。スキャンの範囲より少し短く)")]
+    private float _chainSpawnDistance = 55f;
+
     [Header("SE")]
     [SerializeField]
     [Tooltip("悪人が出現した時のSE(VillainSpawn)を鳴らすか(保留で既定オフ)")]
@@ -127,6 +139,7 @@ public class CS_VillainSpawner : MonoBehaviour
     private CSO_VillainTimeScaling.Stage _currentStage;   // 今の経過時間の段階(変わったら既にいる悪人にも反映する)
     private CS_SoloAreaProgression _progression;   // ソロのエリアの攻略順(マルチはnull)
     private CS_CrimeArea _filledArea;              // ソロで、最初の生成を済ませたエリア(エリアごとに1回だけ生成する)
+    private CS_VillainSpawnPoint _lastChainPoint;  // ソロで、直前にグループを湧かせたスポーン位置(つなげて湧かせる時の基準)
     private readonly Dictionary<CS_CrimeArea, int> _spawnedCounts = new Dictionary<CS_CrimeArea, int>();   // ソロで、エリアごとに出した悪人の数
 
     public int groupCount => _groups.Count;
@@ -396,6 +409,7 @@ public class CS_VillainSpawner : MonoBehaviour
             if (current == null || _filledArea == current) return;
 
             _filledArea = current;
+            _lastChainPoint = null;   // エリアが変わったら、つながりの基準を最初から
         }
 
         while (_groups.Count < requiredGroupCount)
@@ -456,6 +470,7 @@ public class CS_VillainSpawner : MonoBehaviour
         }
 
         _hasWarnedNoPoint = false;
+        _lastChainPoint = point;
         CS_VillainGroup spawned = SpawnGroup(point);
         _groups.Add(spawned);
         AddSpawnedCount(spawned);
@@ -601,8 +616,35 @@ public class CS_VillainSpawner : MonoBehaviour
             }
         }
 
-        if (readyPoints.Count > 0) return readyPoints[Random.Range(0, readyPoints.Count)];
+        if (readyPoints.Count > 0)
+        {
+            List<CS_VillainSpawnPoint> candidates = GetChainCandidates(readyPoints);
+            return candidates[Random.Range(0, candidates.Count)];
+        }
         return earliestCoolingPoint;
+    }
+
+    // ソロ: 直前に湧いたグループの近くの位置にしぼる(無ければ、湧いているどれかのグループの近く。それも無ければそのまま)
+    private List<CS_VillainSpawnPoint> GetChainCandidates(List<CS_VillainSpawnPoint> points)
+    {
+        if (_progression == null || !_chainSoloSpawn) return points;
+
+        if (_lastChainPoint != null)
+        {
+            List<CS_VillainSpawnPoint> nearLast = points.FindAll(point => IsWithinChainDistance(point, _lastChainPoint));
+            if (nearLast.Count > 0) return nearLast;
+        }
+
+        List<CS_VillainSpawnPoint> nearAny = points.FindAll(point =>
+            _groups.Exists(group => group.spawnPoint != null && IsWithinChainDistance(point, group.spawnPoint)));
+        return nearAny.Count > 0 ? nearAny : points;
+    }
+
+    private bool IsWithinChainDistance(CS_VillainSpawnPoint a, CS_VillainSpawnPoint b)
+    {
+        Vector3 delta = a.transform.position - b.transform.position;
+        delta.y = 0f;
+        return delta.sqrMagnitude <= _chainSpawnDistance * _chainSpawnDistance;
     }
 
     // プレハブが設定されていて、全てにCS_VillainCrimeが付いているか

@@ -12,49 +12,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fa4b329add8b2ab489f636ec9ceceace, type: 3}
   m_Name: DB_VillainPatrol_VillainSpawnPoint_31
   m_EditorClassIdentifier: Assembly-CSharp::CSO_VillainPatrolPattern
-  _routes:
-  - _color: {r: 0.8392157, g: 0.27058825, b: 0.23137255, a: 1}
-    _loopMode: 0
-    _speed: 1.5
-    _startAngle: 0
-    _points:
-    - _localPosition: {x: 0, y: -6.2, z: 0}
-      _actions: []
-    - _localPosition: {x: 0.8904114, y: -6.141403, z: 7.3705444}
-      _actions: []
-    - _localPosition: {x: 4.2106476, y: -6.141403, z: 1.0745544}
-      _actions: []
-    _formation:
-      _followerCount: 0
-      _shape: 1
-      _spacing: 1.5
-  - _color: {r: 0.18431373, g: 0.43529412, b: 0.8392157, a: 1}
-    _loopMode: 0
-    _speed: 1.5
-    _startAngle: 0
-    _points:
-    - _localPosition: {x: 9.228683, y: -6.141403, z: 8.209549}
-      _actions: []
-    - _localPosition: {x: 6.200699, y: -6.141403, z: 0.3395157}
-      _actions: []
-    - _localPosition: {x: 10.435913, y: -6.141403, z: 0.8879547}
-      _actions: []
-    _formation:
-      _followerCount: 0
-      _shape: 1
-      _spacing: 1.5
-  - _color: {r: 0.05882353, g: 0.6039216, b: 0.44705883, a: 1}
-    _loopMode: 0
-    _speed: 1.5
-    _startAngle: 0
-    _points:
-    - _localPosition: {x: 3.0040588, y: -6.141403, z: 7.5400467}
-      _actions: []
-    - _localPosition: {x: 7.2042084, y: -6.141403, z: 7.9523087}
-      _actions: []
-    - _localPosition: {x: 5.382675, y: -6.141403, z: 2.9023895}
-      _actions: []
-    _formation:
-      _followerCount: 0
-      _shape: 1
-      _spacing: 1.5
+  _routes: []
+  _executors:
+  - _localPosition: {x: 4.01, y: -6.327, z: 0.34}
+    _angle: 92.8
+    _motion: 4
+    _carryLocalPosition: {x: 4.01, y: -6.327, z: 5.34}
+  - _localPosition: {x: 0.21, y: -6.327, z: -0.27}
+    _angle: -180
+    _motion: 0
+    _carryLocalPosition: {x: 0.21, y: -6.327, z: 4.73}
+  - _localPosition: {x: -4.23, y: -6.327, z: -0.06}
+    _angle: -180
+    _motion: 0
+    _carryLocalPosition: {x: -4.23, y: -6.327, z: 4.94}

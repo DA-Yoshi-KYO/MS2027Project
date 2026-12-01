@@ -28,6 +28,7 @@ GameObject:
   - component: {fileID: 7441871344739796157}
   - component: {fileID: 5276953712970780542}
   - component: {fileID: 7000000000000000003}
+  - component: {fileID: 6203967686359085082}
   m_Layer: 31
   m_Name: VillainBoss
   m_TagString: Untagged
@@ -557,3 +558,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CS_VillainDefeatEffect
   _height: 1
   _cameraOffset: 0.5
+--- !u!114 &6203967686359085082
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 942901870687269662}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0b4aea0eb2346284aa2cf2f12ba6821f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_RayTracingDistanceCull
+  _radius: 15
+  _checkInterval: 0.5

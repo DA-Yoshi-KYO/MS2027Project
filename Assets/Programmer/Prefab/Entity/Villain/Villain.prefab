@@ -29,6 +29,7 @@ GameObject:
   - component: {fileID: 8014300332150766134}
   - component: {fileID: 7000000000000000002}
   - component: {fileID: 7000000000000000003}
+  - component: {fileID: 266672390206992913}
   m_Layer: 31
   m_Name: Villain
   m_TagString: Untagged
@@ -473,6 +474,20 @@ MonoBehaviour:
   _alpha: 0.45
   _edgeSoftness: 0.18
   _tipSoftness: 0.12
+--- !u!114 &266672390206992913
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 942901870687269662}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0b4aea0eb2346284aa2cf2f12ba6821f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_RayTracingDistanceCull
+  _radius: 15
+  _checkInterval: 0.5
 --- !u!1001 &6001146616934783539
 PrefabInstance:
   m_ObjectHideFlags: 0

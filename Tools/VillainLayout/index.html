@@ -12,6 +12,7 @@ const crop = (params.get("crop") || "").split(",").map(Number); // x0,z0,x1,z1 (
 async function main() {
   const data = await (await fetch("data.json")).json();
   let plan = null; try { plan = await (await fetch("plan.json")).json(); } catch (e) {}
+  let police = null; try { police = await (await fetch("police.json")).json(); } catch (e) {}
   const s = document.getElementById("s");
   if (crop.length === 4) {
     const [a, b] = [P(crop[0], crop[3]), P(crop[2], crop[1])];
@@ -27,6 +28,7 @@ async function main() {
   }
   // 警察の巡回路と視界
   for (const r of data.routes) {
+    if (police && police.removed && police.removed.includes(r.name)) continue;   // 作り直すので消すルート
     const pts = r.pts.map(p => P(p[0], p[1]).join(",")).join(" ");
     const sw = r.view * 2 / W * PX;
     h += `<polygon points="${pts}" fill="none" stroke="#3af" stroke-opacity="0.18" stroke-width="${sw}" stroke-linejoin="round"/>`;
@@ -53,6 +55,12 @@ async function main() {
       h += `<circle cx="${cx}" cy="${cy}" r="${18 / W * PX}" fill="none" stroke="#f0f" stroke-opacity="0.35"/>`;
       for (const m of g.m) {
         const [x, y] = P(m.x, m.z);
+        if (m.route) {
+          // 巡回のルート(往復)。外の端(止まる所)を四角で
+          const a2 = P(m.route[0][0], m.route[0][1]), b2 = P(m.route[1][0], m.route[1][1]);
+          h += `<line x1="${a2[0]}" y1="${a2[1]}" x2="${b2[0]}" y2="${b2[1]}" stroke="#f44" stroke-width="1.2" stroke-dasharray="2 1.5"/>`;
+          h += `<rect x="${b2[0] - 2}" y="${b2[1] - 2}" width="4" height="4" fill="none" stroke="#f44" stroke-width="1"/>`;
+        }
         const a = (m.yaw) * Math.PI / 180, L = 7;
         const col = m.t === "guard" ? "#c6f" : m.t === "patrol" ? "#f44" : "#fd3";
         h += `<line x1="${x}" y1="${y}" x2="${x + Math.sin(a) * L}" y2="${y - Math.cos(a) * L}" stroke="${col}" stroke-width="1.5"/>`;
@@ -60,6 +68,14 @@ async function main() {
       }
       h += `<text x="${cx + 8}" y="${cy + 3}" fill="#fff" font-size="10" font-weight="bold" stroke="#000" stroke-width="0.3">${g.name}</text>`;
     });
+    if (plan.start) { const [sx, sy] = P(...plan.start); h += `<circle cx="${sx}" cy="${sy}" r="6" fill="#0f8" stroke="#000"/><text x="${sx + 8}" y="${sy + 4}" fill="#0f8" font-size="11" font-weight="bold">START</text>`; }
+  }
+  // 新しい警察の巡回(police.json があれば)
+  if (police) for (const r of police.routes) {
+    const pts = r.pts.map(p => P(p[0], p[1]).join(",")).join(" ");
+    h += `<polygon points="${pts}" fill="none" stroke="#0af" stroke-opacity="0.25" stroke-width="${r.view * 2 / W * PX}" stroke-linejoin="round"/>`;
+    h += `<polygon points="${pts}" fill="none" stroke="#3cf" stroke-width="2"/>`;
+    const [x, y] = P(r.pts[0][0], r.pts[0][1]); h += `<text x="${x + 3}" y="${y - 3}" fill="#3cf" font-size="9" font-weight="bold">${r.name}</text>`;
   }
   s.innerHTML = h;
 }

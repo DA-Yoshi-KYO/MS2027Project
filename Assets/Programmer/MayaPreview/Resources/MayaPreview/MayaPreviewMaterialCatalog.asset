@@ -16,42 +16,72 @@ MonoBehaviour:
   - Assets
   namePrefix: MT_
   entries:
+  - name: MT_Character_MLamClothes
+    guid: bdbfb16c6b773d24baee670e385cfa08
+    material: {fileID: 2100000, guid: bdbfb16c6b773d24baee670e385cfa08, type: 2}
+  - name: MT_Character_MLamEye
+    guid: cac22b4fbe2ecf94e9afecc9c303c017
+    material: {fileID: 2100000, guid: cac22b4fbe2ecf94e9afecc9c303c017, type: 2}
+  - name: MT_Character_MLamFace
+    guid: 9fb85ff0d77cce7438d22f446ce63e3f
+    material: {fileID: 2100000, guid: 9fb85ff0d77cce7438d22f446ce63e3f, type: 2}
+  - name: MT_Character_MLamHair
+    guid: 5fab2f609aa450446a9418f344f0c9b8
+    material: {fileID: 2100000, guid: 5fab2f609aa450446a9418f344f0c9b8, type: 2}
+  - name: MT_Character_MLamSkin
+    guid: 80e6ee18de5348f43ac447f52cb32cbd
+    material: {fileID: 2100000, guid: 80e6ee18de5348f43ac447f52cb32cbd, type: 2}
+  - name: MT_Test_MLamClothes
+    guid: d678af7058ccfc64e83751631db5885f
+    material: {fileID: 2100000, guid: d678af7058ccfc64e83751631db5885f, type: 2}
+  - name: MT_Test_MLamEye
+    guid: 8284fd58fc338224eb996863ef3c70d6
+    material: {fileID: 2100000, guid: 8284fd58fc338224eb996863ef3c70d6, type: 2}
+  - name: MT_Test_MLamFace
+    guid: 811bfe5bd58a5cb46b80e020b186d392
+    material: {fileID: 2100000, guid: 811bfe5bd58a5cb46b80e020b186d392, type: 2}
+  - name: MT_Test_MLamHair
+    guid: db204e2c55dad214bb955c63219e1820
+    material: {fileID: 2100000, guid: db204e2c55dad214bb955c63219e1820, type: 2}
+  - name: MT_Test_MLamSkin
+    guid: 6406c35aa20368b47958aa63b4fe5205
+    material: {fileID: 2100000, guid: 6406c35aa20368b47958aa63b4fe5205, type: 2}
+  - name: MT_Test_OutlineMLamClothes
+    guid: 046c15f4a8bbff643b9ba7c7559118ed
+    material: {fileID: 2100000, guid: 046c15f4a8bbff643b9ba7c7559118ed, type: 2}
+  - name: MT_Test_OutlineMLamEye
+    guid: abded8f12211dc04f82f10bbbb415c3d
+    material: {fileID: 2100000, guid: abded8f12211dc04f82f10bbbb415c3d, type: 2}
+  - name: MT_Test_OutlineMLamFace
+    guid: 4f1582e3a56453c4da8344b0ee8d2fb2
+    material: {fileID: 2100000, guid: 4f1582e3a56453c4da8344b0ee8d2fb2, type: 2}
+  - name: MT_Test_OutlineMLamHair
+    guid: 42b6c23465bef864792ca71517574499
+    material: {fileID: 2100000, guid: 42b6c23465bef864792ca71517574499, type: 2}
+  - name: MT_Test_OutlineMLamSkin
+    guid: 291d617c0f5e76d4494fc9276a904d0e
+    material: {fileID: 2100000, guid: 291d617c0f5e76d4494fc9276a904d0e, type: 2}
+  - name: MT_Character_OutlineMLamClothes
+    guid: e0a6e342dfa1ed043bde97d6e0359150
+    material: {fileID: 2100000, guid: e0a6e342dfa1ed043bde97d6e0359150, type: 2}
+  - name: MT_Character_OutlineMLamEye
+    guid: 2549f37757213c64d8e87ca1a6865021
+    material: {fileID: 2100000, guid: 2549f37757213c64d8e87ca1a6865021, type: 2}
+  - name: MT_Character_OutlineMLamFace
+    guid: d77101a3420ef1e4e9b8517763521b9a
+    material: {fileID: 2100000, guid: d77101a3420ef1e4e9b8517763521b9a, type: 2}
+  - name: MT_Character_OutlineMLamHair
+    guid: 21c82551e20b06b44a397aea1258a70e
+    material: {fileID: 2100000, guid: 21c82551e20b06b44a397aea1258a70e, type: 2}
+  - name: MT_Character_OutlineMLamSkin
+    guid: 4b3924819f0adde4c9801eb623ddccc6
+    material: {fileID: 2100000, guid: 4b3924819f0adde4c9801eb623ddccc6, type: 2}
   - name: MT_DefaultSampleTextureLit
     guid: 2313a543cc94596409710ee16a668273
     material: {fileID: 2100000, guid: 2313a543cc94596409710ee16a668273, type: 2}
   - name: MT_DitherLit
     guid: c99c84bbd47526849b027f9e247f4317
     material: {fileID: 2100000, guid: c99c84bbd47526849b027f9e247f4317, type: 2}
-  - name: MT_Test_MLamClothes
-    guid: bfa0d40df248f7240ad5e4d4ce963e35
-    material: {fileID: 2100000, guid: bfa0d40df248f7240ad5e4d4ce963e35, type: 2}
-  - name: MT_Test_MLamEye
-    guid: 33c086b25c5a00b418982b48c88b10ec
-    material: {fileID: 2100000, guid: 33c086b25c5a00b418982b48c88b10ec, type: 2}
-  - name: MT_Test_MLamFace
-    guid: c2844f2165a79f946930b222a6bba006
-    material: {fileID: 2100000, guid: c2844f2165a79f946930b222a6bba006, type: 2}
-  - name: MT_Test_MLamHair
-    guid: 529ceed61d8d4ce4298ea63054a1db62
-    material: {fileID: 2100000, guid: 529ceed61d8d4ce4298ea63054a1db62, type: 2}
-  - name: MT_Test_MLamSkin
-    guid: cb7a8e7284d39254ca43de9ccb2b84a9
-    material: {fileID: 2100000, guid: cb7a8e7284d39254ca43de9ccb2b84a9, type: 2}
-  - name: MT_Test_OutlineMLamClothes
-    guid: e07cd774573c8dc48bd7ca319eb169a3
-    material: {fileID: 2100000, guid: e07cd774573c8dc48bd7ca319eb169a3, type: 2}
-  - name: MT_Test_OutlineMLamEye
-    guid: c6bef120c7438ef4da18a45408b13bdb
-    material: {fileID: 2100000, guid: c6bef120c7438ef4da18a45408b13bdb, type: 2}
-  - name: MT_Test_OutlineMLamFace
-    guid: 117a46c61db0c6447b47fa00c3bcd7e2
-    material: {fileID: 2100000, guid: 117a46c61db0c6447b47fa00c3bcd7e2, type: 2}
-  - name: MT_Test_OutlineMLamHair
-    guid: e6ac5eb33914a50428eacbe4d4c6fb5f
-    material: {fileID: 2100000, guid: e6ac5eb33914a50428eacbe4d4c6fb5f, type: 2}
-  - name: MT_Test_OutlineMLamSkin
-    guid: c991768cbebacb04f9e6f867e7cea9df
-    material: {fileID: 2100000, guid: c991768cbebacb04f9e6f867e7cea9df, type: 2}
   - name: MT_AmbushAfterimage
     guid: 18a0239ea9bc2d741ade42878b4c4dff
     material: {fileID: 2100000, guid: 18a0239ea9bc2d741ade42878b4c4dff, type: 2}
@@ -64,6 +94,9 @@ MonoBehaviour:
   - name: MT_EnemyArea
     guid: c0b0e148d64e6da418e389b7b3e8e996
     material: {fileID: 2100000, guid: c0b0e148d64e6da418e389b7b3e8e996, type: 2}
+  - name: MT_PoliceVisionLight
+    guid: e64cab2cff45bdd40a2deca2174618f0
+    material: {fileID: 2100000, guid: e64cab2cff45bdd40a2deca2174618f0, type: 2}
   - name: MT_SAPoint
     guid: 9cfc3b5e441109a4688db27bec074611
     material: {fileID: 2100000, guid: 9cfc3b5e441109a4688db27bec074611, type: 2}

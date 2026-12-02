@@ -7,6 +7,7 @@
  * 2026-09-25 | チャージしてから攻撃判定を生成する方式に変更
  * 2026-10-28 | 攻撃判定を出した時のイベント(onAttackFired)を追加(吉田京志郎)
  * 2026-11-01 | チャージ中も標的を追い続け、攻撃判定は出す時の標的の方向へ出すように変更。攻撃後の硬直を追加
+ * 2026-11-29 | 遠距離攻撃(弾を撃つ)を追加。高さが離れていて届かない相手には、近距離攻撃を始めないようにした
  * ================================================ */
 
 using UnityEngine;
@@ -17,11 +18,19 @@ using UnityEngine;
 /// チャージ中も警察は標的を追いかけて移動し、攻撃判定は、溜め終わった時の標的の方向へ出す
 /// チャージを始めた後は、標的が範囲外に離れても中断せずに攻撃する(その場合は空振りになる)
 /// 攻撃判定を出した後は、一定時間(硬直時間)動けなくなる
+/// 遠距離攻撃も同じ流れで、溜め終わったら攻撃判定の代わりに弾を撃つ(CS_PoliceShooter。どちらを使うかはCS_PoliceBrainが決める)
 /// </summary>
+[RequireComponent(typeof(CS_PoliceShooter))]
 public class CS_PoliceAttack : MonoBehaviour
 {
-    // 攻撃力
+    // 攻撃力(近距離攻撃・遠距離攻撃)
     private float _attackPower = 0.0f;
+    private float _rangedAttackPower = 0.0f;
+
+    // 今のチャージが遠距離攻撃か
+    private bool _isRangedCharge = false;
+
+    private CS_PoliceShooter _shooter = null;
 
     // 次にチャージを始められるまでの残り時間
     private float _cooldownTimer = 0.0f;
@@ -68,6 +77,27 @@ public class CS_PoliceAttack : MonoBehaviour
     [Tooltip("攻撃をするまでの溜め時間(秒)")]
     private float _attackChargeTime = 2.0f;
 
+    [SerializeField, Min(0f)]
+    [Tooltip("標的との高さの差がこれ(m)より大きい時は、攻撃判定が届かないので、チャージを始めない")]
+    private float _meleeHeight = 2.0f;
+
+    [Header("＝＝＝ 遠距離攻撃 ＝＝＝")]
+    [SerializeField, Min(0.1f)]
+    [Tooltip("弾を撃つまでの溜め時間(秒)")]
+    private float _rangedChargeTime = 1.0f;
+
+    [SerializeField, Min(0f)]
+    [Tooltip("弾を撃ってから、次のチャージを始められるまでの間隔(秒)")]
+    private float _rangedInterval = 2.0f;
+
+    [SerializeField, Min(0f)]
+    [Tooltip("弾を撃った後に、その場で動けなくなる時間(秒)")]
+    private float _rangedRecoveryTime = 0.5f;
+
+    [SerializeField, Min(1f)]
+    [Tooltip("撃てる標的までの距離(m。高さ込み)")]
+    private float _rangedRange = 20.0f;
+
     [Header("＝＝＝ 攻撃判定 ＝＝＝")]
     [SerializeField, Min(0f)]
     [Tooltip("攻撃判定を出す位置(警察の中心から標的の方向へどれだけ離すか)")]
@@ -93,6 +123,9 @@ public class CS_PoliceAttack : MonoBehaviour
     // 攻撃判定が出るまでの残り時間(秒。チャージしていない時は0)
     public float chargeRemaining => _isCharging ? Mathf.Max(0.0f, _chargeTimer) : 0.0f;
 
+    // 今のチャージ全体の溜め時間(秒。近距離攻撃と遠距離攻撃で違うことがある)
+    public float chargingDuration => _chargingDuration;
+
     // チャージの進み具合(0:開始直後 〜 1:溜め終わり。チャージしていない時は0)
     public float chargeProgress => _isCharging ? 1.0f - Mathf.Clamp01(_chargeTimer / _chargingDuration) : 0.0f;
 
@@ -102,16 +135,23 @@ public class CS_PoliceAttack : MonoBehaviour
     // チャージ中の標的がいる位置(標的が破棄された場合は、最後にいた位置)
     public Vector3 chargeTargetPosition => _chargeTargetPosition;
 
-    // 攻撃判定を出した時に呼ばれる(攻撃判定の中心, 攻撃の向き)。サーバー(またはオフライン)のみ。エフェクトなどの見た目が購読する
+    // 攻撃を出した時に呼ばれる(攻撃判定の中心・弾が出た位置, 攻撃の向き)。サーバー(またはオフライン)のみ。エフェクトなどの見た目が購読する
     public event System.Action<Vector3, Vector3> onAttackFired;
+
+    private void Awake()
+    {
+        _shooter = GetComponent<CS_PoliceShooter>();
+    }
 
     /// <summary>
     /// 警察の攻撃に関する初期化メソッド
     /// </summary>
-    /// <param name="attackPower">攻撃力</param>
-    public void Setting(float attackPower)
+    /// <param name="attackPower">近距離攻撃の攻撃力</param>
+    /// <param name="rangedAttackPower">遠距離攻撃の攻撃力</param>
+    public void Setting(float attackPower, float rangedAttackPower)
     {
         _attackPower = attackPower;
+        _rangedAttackPower = rangedAttackPower;
         _chargeTime = _attackChargeTime;
         _isInitialized = true;
     }
@@ -131,9 +171,10 @@ public class CS_PoliceAttack : MonoBehaviour
         if (_chargeTimer > 0.0f) return;
 
         _isCharging = false;
-        SpawnHitbox();
-        _cooldownTimer = _attackInterval;
-        _recoveryTimer = _recoveryTime;
+        if (_isRangedCharge) FireShot();
+        else SpawnHitbox();
+        _cooldownTimer = _isRangedCharge ? _rangedInterval : _attackInterval;
+        _recoveryTimer = _isRangedCharge ? _rangedRecoveryTime : _recoveryTime;
     }
 
     /// <summary>
@@ -167,16 +208,75 @@ public class CS_PoliceAttack : MonoBehaviour
         toTarget.y = 0.0f;
         if (toTarget.sqrMagnitude > _attackRange * _attackRange) return false;
 
-        // 壁越しの標的にはチャージを始めない(仲間から共有された標的は、自分からは見えていないことがある)
-        if (!CS_PoliceLineOfSight.IsClear(transform.position, GetTargetCenter(target), target)) return false;
+        // 足場の上など、高さが離れていて攻撃判定が届かない相手にはチャージを始めない
+        Vector3 targetCenter = GetTargetCenter(target);
+        if (Mathf.Abs(targetCenter.y - transform.position.y) > _meleeHeight) return false;
 
+        // 壁越しの標的にはチャージを始めない(仲間から共有された標的は、自分からは見えていないことがある)
+        if (!CS_PoliceLineOfSight.IsClear(transform.position, targetCenter, target)) return false;
+
+        StartCharge(target, _chargeTime, false);
+        return true;
+    }
+
+    /// <summary>
+    /// 今の位置から標的を撃てれば、遠距離攻撃のチャージを始めるメソッド
+    /// </summary>
+    /// <param name="target">撃つ標的</param>
+    /// <returns>チャージを始めた場合はtrue</returns>
+    public bool TryStartRangedCharge(Transform target)
+    {
+        if (!_isInitialized || target == null || _isCharging || _cooldownTimer > 0.0f) return false;
+        if (!TryGetAimPoint(transform.position, target, out _)) return false;
+
+        StartCharge(target, _rangedChargeTime, true);
+        return true;
+    }
+
+    /// <summary>
+    /// 指定した位置に立った時に、標的を撃てるか(射程内で、視線が通るか)を判定し、狙う位置を求めるメソッド
+    /// 体の中心が足場の角に隠れていても、頭が見えれば、頭を狙う
+    /// </summary>
+    /// <param name="bodyPosition">警察の中心の位置</param>
+    /// <param name="target">標的</param>
+    /// <param name="aimPoint">狙う位置(撃てない時は標的の中心)</param>
+    /// <returns>撃てるならtrue</returns>
+    public bool TryGetAimPoint(Vector3 bodyPosition, Transform target, out Vector3 aimPoint)
+    {
+        aimPoint = GetTargetCenter(target);
+        Vector3 origin = _shooter.GetAimOrigin(bodyPosition);
+        if ((aimPoint - origin).sqrMagnitude > _rangedRange * _rangedRange) return false;
+        if (CS_PoliceLineOfSight.IsClear(origin, aimPoint, target)) return true;
+
+        Vector3 head = CS_PoliceLineOfSight.GetHeadPoint(target);
+        if (!CS_PoliceLineOfSight.IsClear(origin, head, target)) return false;
+
+        aimPoint = head;
+        return true;
+    }
+
+    // チャージを始める
+    private void StartCharge(Transform target, float duration, bool isRanged)
+    {
         _isCharging = true;
-        _chargingDuration = _chargeTime;
-        _chargeTimer = _chargingDuration;
+        _isRangedCharge = isRanged;
+        _chargingDuration = duration;
+        _chargeTimer = duration;
         _chargeTarget = target;
         _chargeTargetPosition = target.position;
         CS_NetworkSoundPlayer.instance?.PlaySeForEveryone(CSE_SeId.PoliceAttackWarning, transform.position);
-        return true;
+    }
+
+    // 溜め終わった時の標的の位置に向かって、弾を撃つ(撃った後の弾は曲がらないので、動けばよけられる)
+    private void FireShot()
+    {
+        // 標的が物の陰に入っていても、その位置へ撃つ(弾は物に当たって消える)。標的が破棄された場合は、最後にいた位置を撃つ
+        Vector3 aimPoint = _chargeTargetPosition;
+        if (_chargeTarget != null) TryGetAimPoint(transform.position, _chargeTarget, out aimPoint);
+
+        Vector3 muzzle = _shooter.Fire(aimPoint, _rangedAttackPower);
+        onAttackFired?.Invoke(muzzle, GetAttackDirection());
+        CS_NetworkSoundPlayer.instance?.PlaySeForEveryone(CSE_SeId.PoliceAttack, muzzle);
     }
 
     /// <summary>

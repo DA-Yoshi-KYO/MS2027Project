@@ -3,7 +3,17 @@ guid: b23e778d6b4a4e5e3a574ce4e4821892
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_villain_texture_costume
+    second: {fileID: 2100000, guid: fc4d89d4e1b341ab9165484c2c2d5a86, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_villain_texture_dome
+    second: {fileID: 2100000, guid: e405aacb416446b69e4bc0737ca0ae3e, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -99,9 +109,9 @@ ModelImporter:
     skeletonHasParents: 1
   lastHumanDescriptionAvatarSource: {instanceID: 0}
   autoGenerateAvatarMappingIfUnspecified: 1
-  animationType: 2
+  animationType: 3
   humanoidOversampling: 1
-  avatarSetup: 0
+  avatarSetup: 1
   addHumanoidExtraRootOnlyWhenUsingAvatar: 1
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0

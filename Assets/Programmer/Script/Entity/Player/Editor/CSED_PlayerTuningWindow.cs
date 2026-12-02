@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Timeline;
 
 /*
  * プレイヤーのレベルデザイン用ウィンドウ(プランナー向け)
@@ -15,8 +16,12 @@ using UnityEngine;
 /*
  * メモ
  * ・タブは3つ
- *   キャラクター: プレイアブルキャラクター(CSO_PlayableCharacter)ごとの基礎数値・必殺技・必殺技の効果。テストで使うキャラクターもここで選ぶ
+ *   キャラクター: プレイアブルキャラクター(CSO_PlayableCharacter)ごとの見た目(モデル・モーション・マテリアル)・基礎数値・必殺技・必殺技の効果。
+ *                 テストで使うキャラクターもここで選ぶ。見た目はゲーム中にCS_PlayerCharacterVisualが差し替える
  *   共通の数値  : Player.prefabに付いているコンポーネントの数値(必殺ゲージ・スキャン・ブリンク・奇襲・SAなど)。全キャラクター共通
+ *                 一番上で、ゲームのスタート時に流すオープニングのムービーも選ぶ
+ * ・ムービー(オープニング・キャラクターの必殺技): CreateOpeningシーンのTimelineを選ぶと、ゲームで流せるプレハブに書き出して設定する
+ *   (CSED_TimelineMovieExporter。シーンを直した時は「書き出し直す」を押す)
  *   通常攻撃    : 5段コンボの各段の攻撃(CSO_AttackData)
  * ・値の変更はUndo(Ctrl+Z)で戻せる。保存はCtrl+S、またはウィンドウ上部の「保存」ボタン
  * ・表示する項目は、下のFieldDefの一覧(項目名・表示名・説明)で決める。スクリプトの項目名が変わって見つからない時は、警告を出す
@@ -98,6 +103,7 @@ public class CSED_PlayerTuningWindow : EditorWindow
         {
             new FieldDef("_baseRadius", "範囲(m)", "スキャンが届く横方向の距離"),
             new FieldDef("_height", "範囲の高さ(m)", "使った位置から上下それぞれ、この高さまで届く"),
+            new FieldDef("_revealNearestWhenNoVillain", "範囲内にいなければ最寄りを感知", "範囲内に悪人がいない時は、一番近い悪人を範囲の外でも見えるようにする"),
             new FieldDef("_expandTime", "波が広がる時間(秒)", "波が範囲いっぱいまで広がる時間"),
             new FieldDef("_fadeTime", "波が消える時間(秒)", "広がりきった後、波が消えるまでの時間。この間は使えない"),
             new FieldDef("_revealDuration", "見え続ける時間(秒)", "波が届いた相手が見え続ける時間"),
@@ -106,6 +112,16 @@ public class CSED_PlayerTuningWindow : EditorWindow
             new FieldDef("_autoScanOnStart", "開始時にスキャン", "操作できるようになった最初に1回スキャンする"),
             new FieldDef("_resetAutoScanOnManual", "手動で使ったら数え直す", "手動で使った時も、次の自動スキャンまでの時間を数え直す"),
             new FieldDef("_autoScanOnGroupDefeated", "悪人グループを倒しきったらスキャン", "悪人グループの最後の1人を倒した時に、倒した本人が自動でスキャンする(間隔の自動スキャンとは別に効く)"),
+        }),
+        new Section("道案内(最寄りの悪人への点線)", typeof(CS_PlayerScanGuide), new[]
+        {
+            new FieldDef("_showGuide", "道案内を出す", "範囲の外の最寄りの悪人グループを感知している間、そこへの道を点線で出す"),
+            new FieldDef("_updateInterval", "引き直す間隔(秒)", "今の位置から経路を引き直す間隔"),
+            new FieldDef("_forwardLength", "前方に出す長さ(m)", "自分の前方に、この長さぶんだけ点線を出す"),
+            new FieldDef("_dotSpacing", "点の間隔(m)", ""),
+            new FieldDef("_heightFromGround", "地面からの高さ(m)", "地面や階段から、この高さに点を浮かべる"),
+            new FieldDef("_preparePerFrame", "SAポイントを1フレームで調べる数", "SAポイントのつながりの下調べ。大きいほど早く終わるが、そのフレームが重くなる"),
+            new FieldDef("_buildMsPerFrame", "地域分けに1フレームで使う時間(ミリ秒)", "開始時にNavMeshを、歩いてつながる範囲に分ける処理。大きいほど早く終わるが、そのフレームが重くなる"),
         }),
         new Section("移動の手触り", typeof(CS_Player), new[]
         {
@@ -366,6 +382,10 @@ public class CSED_PlayerTuningWindow : EditorWindow
         DrawProperty(characterObject, new FieldDef("_themeColor", "キャラクターの色", "UIで使う色"));
         DrawProperty(characterObject, new FieldDef("_memo", "内容", "プランナー用のメモ(ゲームには使わない)"));
 
+        // 見た目
+        EditorGUILayout.Space(8f);
+        DrawAppearance(character, characterObject);
+
         // 基礎数値
         EditorGUILayout.Space(8f);
         SerializedProperty statsProperty = characterObject.FindProperty("_stats");
@@ -429,7 +449,110 @@ public class CSED_PlayerTuningWindow : EditorWindow
             DrawProperty(characterObject, new FieldDef("_boostRate", "強化の倍率", "移動速度・スプリント速度・ジャンプ力・攻撃力・コンボの速さに掛ける(1で変化なし。暗躍ボーナスとも掛け合わせる)"));
         }
 
+        // 必殺技のムービー
+        EditorGUILayout.Space(4f);
+        DrawMovieField(characterObject.FindProperty("_specialMovie"), "必殺技のムービー(Timeline)", "必殺技を使った瞬間に、使った本人の画面で流す(ソロではその間ゲームの時間を止める)。空なら流さない");
+
         characterObject.ApplyModifiedProperties();
+    }
+
+    // 見た目(モデル・モーション・マテリアルの差し替え)。空の項目はPlayer.prefabに入っているモデルのものを使う
+    private void DrawAppearance(CSO_PlayableCharacter character, SerializedObject characterObject)
+    {
+        EditorGUILayout.LabelField("見た目", EditorStyles.boldLabel);
+        Animator prefabModel = GetPrefabModelAnimator();
+
+        SerializedProperty modelProperty = characterObject.FindProperty("_modelPrefab");
+        EditorGUILayout.PropertyField(modelProperty, new GUIContent("モデル", "人型のAnimatorが付いたプレハブ(FBXでもよい)。未設定なら、Player.prefabに入っているモデルのまま"));
+        GameObject model = modelProperty.objectReferenceValue as GameObject;
+        if (model == null)
+        {
+            EditorGUILayout.HelpBox($"未設定: Player.prefabのモデル({(prefabModel != null ? prefabModel.name : "なし")})を使います", MessageType.None);
+        }
+        else
+        {
+            Animator modelAnimator = model.GetComponentInChildren<Animator>(true);
+            if (modelAnimator == null) EditorGUILayout.HelpBox("このモデルにはAnimatorがありません。ゲームではPlayer.prefabのモデルのままになります", MessageType.Warning);
+            else if (modelAnimator.avatar == null || !modelAnimator.avatar.isHuman) EditorGUILayout.HelpBox("このモデルのAvatarが人型(Humanoid)ではありません。プレイヤーのモーションが正しく動きません", MessageType.Warning);
+        }
+
+        SerializedProperty controllerProperty = characterObject.FindProperty("_animatorController");
+        EditorGUILayout.PropertyField(controllerProperty, new GUIContent("モーション(Animator Controller)", "未設定なら、Player.prefabのモデルに設定されているもの。パラメータ名はCS_PlayerAnimatorParamsにそろえる"));
+        if (controllerProperty.objectReferenceValue == null)
+        {
+            RuntimeAnimatorController common = prefabModel != null ? prefabModel.runtimeAnimatorController : null;
+            EditorGUILayout.HelpBox($"未設定: {(common != null ? common.name : "なし")} を使います", MessageType.None);
+        }
+
+        SerializedProperty swapsProperty = characterObject.FindProperty("_materialSwaps");
+        EditorGUILayout.PropertyField(swapsProperty, new GUIContent("マテリアルの差し替え", "モデルの中の「元」のマテリアルを「差し替え後」にする(色違いなど)"), true);
+        if (GUILayout.Button("モデルのマテリアルを一覧に入れる"))
+        {
+            FillMaterialSwaps(swapsProperty, model != null ? model : prefabModel != null ? prefabModel.gameObject : null);
+        }
+    }
+
+    // Player.prefabに入っているモデルのAnimator(CS_PlayerVisualに設定されているもの。無ければ子から探す)
+    private Animator GetPrefabModelAnimator()
+    {
+        if (_playerPrefab == null) return null;
+
+        CS_PlayerVisual visual = _playerPrefab.GetComponent<CS_PlayerVisual>();
+        Animator animator = visual != null ? new SerializedObject(visual).FindProperty("_animator").objectReferenceValue as Animator : null;
+        return animator != null ? animator : _playerPrefab.GetComponentInChildren<Animator>(true);
+    }
+
+    // モデルが使っているマテリアルを、差し替えの「元」に入れる(まだ入っていないものだけ。差し替え後は空のまま)
+    private static void FillMaterialSwaps(SerializedProperty swapsProperty, GameObject model)
+    {
+        if (model == null) return;
+
+        var existing = new HashSet<Material>();
+        for (int i = 0; i < swapsProperty.arraySize; i++)
+        {
+            if (swapsProperty.GetArrayElementAtIndex(i).FindPropertyRelative("source").objectReferenceValue is Material material) existing.Add(material);
+        }
+
+        foreach (Renderer renderer in model.GetComponentsInChildren<Renderer>(true))
+        {
+            foreach (Material material in renderer.sharedMaterials)
+            {
+                if (material == null || !existing.Add(material)) continue;
+
+                int index = swapsProperty.arraySize;
+                swapsProperty.InsertArrayElementAtIndex(index);
+                SerializedProperty element = swapsProperty.GetArrayElementAtIndex(index);
+                element.FindPropertyRelative("source").objectReferenceValue = material;
+                element.FindPropertyRelative("replacement").objectReferenceValue = null;
+            }
+        }
+    }
+
+    // ムービーの欄。CreateOpeningシーンのTimelineを選ぶと、書き出したプレハブ(PF_<Timeline名>)をmovieProperty(GameObject)に入れる
+    private static void DrawMovieField(SerializedProperty movieProperty, string label, string tooltip)
+    {
+        GameObject movie = movieProperty.objectReferenceValue as GameObject;
+        TimelineAsset current = CSED_TimelineMovieExporter.GetTimeline(movie);
+
+        EditorGUI.BeginChangeCheck();
+        TimelineAsset selected = (TimelineAsset)EditorGUILayout.ObjectField(new GUIContent(label, tooltip), current, typeof(TimelineAsset), false);
+        if (EditorGUI.EndChangeCheck())
+        {
+            movieProperty.objectReferenceValue = selected != null ? CSED_TimelineMovieExporter.FindExported(selected) ?? CSED_TimelineMovieExporter.Export(selected) : null;
+            if (selected != null && movieProperty.objectReferenceValue == null) EditorUtility.DisplayDialog("ムービー", $"CreateOpeningシーンに {selected.name} を流すPlayableDirectorがありません", "OK");
+        }
+
+        if (movie == null) return;
+
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            EditorGUILayout.LabelField(" ", $"{movie.name}(シーンを直したら書き出し直す)");
+            if (GUILayout.Button("書き出し直す", GUILayout.Width(90f)) && current != null)
+            {
+                GameObject exported = CSED_TimelineMovieExporter.Export(current);
+                if (exported != null) movieProperty.objectReferenceValue = exported;
+            }
+        }
     }
 
     // 他のキャラクターと同じデータを使っている時に警告し、専用にコピーするボタンを出す
@@ -521,6 +644,17 @@ public class CSED_PlayerTuningWindow : EditorWindow
     {
         EditorGUILayout.HelpBox("全キャラクター共通の数値です(Player.prefabに保存されます)", MessageType.None);
         _scroll = EditorGUILayout.BeginScrollView(_scroll);
+
+        // オープニング(ゲームのスタート時に、カメラが回る前に流す)
+        CS_PlayerIntroCamera intro = _playerPrefab.GetComponent<CS_PlayerIntroCamera>();
+        if (intro != null)
+        {
+            EditorGUILayout.LabelField("オープニング", EditorStyles.boldLabel);
+            SerializedObject introObject = GetSerialized(intro);
+            introObject.Update();
+            DrawMovieField(introObject.FindProperty("_openingMovie"), "オープニングのムービー(Timeline)", "ゲームのスタート時、カメラが回って操作できるようになる前に流す。空なら流さない");
+            introObject.ApplyModifiedProperties();
+        }
 
         foreach (Section section in _commonSections)
         {

@@ -6,6 +6,7 @@
  * 2026-09-22 | 初回作成
  * 2026-10-17 | 拾われたアイテムの再生成を追加
  * 2026-10-30 | ポイントごとに一定時間で入れ替える・拾われてから一定時間後に再生成するように変更
+ * 2026-11-30 | ソロは、生活区域をクリアするまでアイテムを出さないように変更
  * ================================================ */
 
 using Unity.Netcode;
@@ -29,6 +30,9 @@ using UnityEngine;
  *   ・アイテムが拾われていれば、拾われた時から数え直し、一定時間後に、新しいアイテムを生成する
  *   新しいアイテムは候補からランダムに選ぶ(前と同じ種類になってもよい)
  *   拾われたアイテムはDespawn(破棄)されるので、ポイントのitemがnullになった時点で拾われたとみなす
+ * ・ソロ(CS_SoloAreaProgressionがある時)は、生活区域(レベル1のエリア)をクリアするまでアイテムを出さない
+ *   クリアの通知(onAreaCleared)を受けたら、全エリアのポイントにアイテムを出して動き出す
+ *   マルチ(CS_SoloAreaProgressionが無い)は、今までどおり最初から出す
  */
 // ========================================
 public class CS_ItemGenerator : MonoBehaviour
@@ -36,6 +40,8 @@ public class CS_ItemGenerator : MonoBehaviour
     [SerializeField][Tooltip("生成するアイテムの候補(ポイントごとに、この中からランダムに選ぶ。同じ種類が続いてもよい)")] private CS_ItemBase[] _initGenerateItemKinds;    // 生成するアイテムの候補
     [SerializeField][Tooltip("アイテムが入れ替わる・拾われた後に再生成されるまでの時間(秒)。ポイントごとに数える")][Min(1f)] private float _changeInterval = 60f;   // 入れ替え・再生成までの時間(秒)
     private CS_ItemGeneratePoint[] _itemGeneratePoints; // アイテム生成用のポイント
+    private bool _isWaitingAreaClear;   // ソロで、生活区域のクリアを待っているか(待っている間はアイテムを出さない)
+    private const int _livingAreaLevel = 1; // 生活区域のエリアレベル
 
     // このマシンが生成の権威を持つか(オフライン、またはサーバー/ホスト)
     private static bool HasAuthority =>
@@ -57,7 +63,38 @@ public class CS_ItemGenerator : MonoBehaviour
             _itemGeneratePoints[i] = generatePointObjects[i].GetComponent<CS_ItemGeneratePoint>();
         }
 
-        // すべてのポイントにアイテムを生成する
+        // ソロは、生活区域をクリアするまでアイテムを出さない(クリアの通知を待つ)
+        var progression = CS_SoloAreaProgression.instance;
+        if (progression != null)
+        {
+            _isWaitingAreaClear = true;
+            progression.onAreaCleared += HandleAreaCleared;
+            return;
+        }
+
+        GenerateAll();
+    }
+
+    void OnDestroy()
+    {
+        var progression = CS_SoloAreaProgression.instance;
+        if (progression != null) progression.onAreaCleared -= HandleAreaCleared;
+    }
+
+    // エリアをクリアした時、それが生活区域なら、全ポイントのアイテム生成を始める
+    private void HandleAreaCleared(CS_CrimeArea area)
+    {
+        if (!_isWaitingAreaClear || area == null || area.level != _livingAreaLevel) return;
+
+        _isWaitingAreaClear = false;
+        var progression = CS_SoloAreaProgression.instance;
+        if (progression != null) progression.onAreaCleared -= HandleAreaCleared;
+        GenerateAll();
+    }
+
+    // すべてのポイントにアイテムを生成する
+    private void GenerateAll()
+    {
         if (!HasItemKinds())
             return; // 生成するアイテムの候補がない場合処理を飛ばす
 
@@ -70,6 +107,7 @@ public class CS_ItemGenerator : MonoBehaviour
     void Update()
     {
         if (!HasAuthority) return;
+        if (_isWaitingAreaClear) return;
         if (_itemGeneratePoints == null || !HasItemKinds()) return;
 
         foreach (var point in _itemGeneratePoints)

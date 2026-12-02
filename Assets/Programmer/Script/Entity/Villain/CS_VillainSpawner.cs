@@ -101,10 +101,19 @@ public class CS_VillainSpawner : MonoBehaviour
     [Tooltip("グループがいなくなった(全滅・犯罪完遂)位置に、次のグループを生成しない時間(秒)。同時にいるグループ数を保てない場合は例外")]
     private float _respawnCooldown = 20f;
 
+    [Header("SE")]
+    [SerializeField]
+    [Tooltip("悪人が出現した時のSE(VillainSpawn)を鳴らすか(保留で既定オフ)")]
+    private bool _playSpawnSe = false;
+
     [Header("オフライン用")]
     [SerializeField, Min(1)]
     [Tooltip("NetworkManagerが動いていないテストシーンで、プレイヤーがまだ出現していない間に想定するプレイヤーの数")]
     private int _offlinePlayerCount = 1;
+
+    [SerializeField, Min(0f)]
+    [Tooltip("テスト用: 0より大きければ、犯罪完遂までの時間をこの秒数にする(SoundTestなどで逃走をすぐ確かめる用。オンラインでは効かない)")]
+    private float _testCrimeCompleteTime = 0f;
 
     private CS_VillainSpawnPoint[] _spawnPoints;
     private readonly List<CS_CrimeArea> _crimeAreas = new List<CS_CrimeArea>();   // スポーン位置の担当のエリア(ソロ)
@@ -277,7 +286,7 @@ public class CS_VillainSpawner : MonoBehaviour
         ApplyStageToGroups(_eventGroups, stage);
     }
 
-    private static void ApplyStageToGroups(List<CS_VillainGroup> groups, CSO_VillainTimeScaling.Stage stage)
+    private void ApplyStageToGroups(List<CS_VillainGroup> groups, CSO_VillainTimeScaling.Stage stage)
     {
         foreach (CS_VillainGroup group in groups)
         {
@@ -290,12 +299,12 @@ public class CS_VillainSpawner : MonoBehaviour
         }
     }
 
-    private static void ApplyStage(CS_VillainCrime member, CSO_VillainTimeScaling.Stage stage)
+    private void ApplyStage(CS_VillainCrime member, CSO_VillainTimeScaling.Stage stage)   // テスト用の犯罪完遂時間を見るため、staticにしない
     {
         if (!member.TryGetComponent(out CS_VillainStats stats)) return;
 
         float previousMaxHp = stats.maxHp;
-        stats.UpdateSpawnOverrides(stage.maxHp, stage.attackPower, stage.crimeCompleteTime);
+        stats.UpdateSpawnOverrides(stage.maxHp, stage.attackPower, GetCrimeCompleteTime(stage));
 
         // HP上限が増えた分だけ現在HPも増やす(受けたダメージはそのまま残す)
         if (member.TryGetComponent(out CS_VillainHealth health)) health.ApplyMaxHpChange(previousMaxHp);
@@ -555,9 +564,10 @@ public class CS_VillainSpawner : MonoBehaviour
         NetworkObject villain = Instantiate(prefab, position, rotation);
 
         // ステータスの初期化(Spawn時、オフラインはStart時)より前に、経過時間の段階の値を設定する
-        if (stage != null && villain.TryGetComponent(out CS_VillainStats stats))
+        if (villain.TryGetComponent(out CS_VillainStats stats))
         {
-            stats.SetSpawnOverrides(stage.maxHp, stage.attackPower, stage.crimeCompleteTime);
+            if (stage != null) stats.SetSpawnOverrides(stage.maxHp, stage.attackPower, GetCrimeCompleteTime(stage));
+            else if (IsTestCrimeTimeActive()) stats.SetSpawnOverrides(0f, 0f, _testCrimeCompleteTime);
         }
 
         if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
@@ -565,7 +575,7 @@ public class CS_VillainSpawner : MonoBehaviour
             villain.Spawn(true);
         }
 
-        CS_NetworkSoundPlayer.instance?.PlaySeForEveryone(CSE_SeId.VillainSpawn, position);
+        if (_playSpawnSe) CS_NetworkSoundPlayer.instance?.PlaySeForEveryone(CSE_SeId.VillainSpawn, position);
         return villain;
     }
 
@@ -613,6 +623,18 @@ public class CS_VillainSpawner : MonoBehaviour
             return false;
         }
         return true;
+    }
+
+    // テスト用の犯罪完遂時間を使うか(0より大きく、オフラインの時だけ)
+    private bool IsTestCrimeTimeActive()
+    {
+        return _testCrimeCompleteTime > 0f && (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsListening);
+    }
+
+    // 犯罪完遂までの時間(テスト用の時間が有効ならそれ、無ければ経過時間の段階の値)
+    private float GetCrimeCompleteTime(CSO_VillainTimeScaling.Stage stage)
+    {
+        return IsTestCrimeTimeActive() ? _testCrimeCompleteTime : stage.crimeCompleteTime;
     }
 
     // プレイヤーの数(NPCを含む)。出現中のプレイヤーで数える

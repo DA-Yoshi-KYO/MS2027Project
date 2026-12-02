@@ -17,7 +17,8 @@ using UnityEngine;
  *   ① 悪人がこちらに気づいていない: 臨戦態勢(CS_VillainCombat.isEngaged)でない、または自分以外を狙っている
  *   ② 一定距離まで近づいた: 悪人との水平距離が_range(既定3m)以内
  *   ③ 背後か上を取っている
- *      背後: 悪人の正面から見て、自分のいる方向が_backAngle度(既定120度)以上うしろ(真後ろを中心に左右60度ずつ)
+ *      背後: 悪人の正面から見て、自分のいる方向が_backAngle度(既定60度)以上うしろ(真横も含む。正面の左右60度ずつだけは奇襲できない)
+ *            判定を甘くするため、以前の120度(真後ろの左右60度ずつ)から広げた
  *      上  : 自分が悪人より_aboveHeight(既定1.5m)以上高い位置にいる
  *      ハイドポイントの隠れられる箱の中にいる時(CS_PlayerHide)は、③を見ない(正面からでも奇襲できる。ペルソナ5のカバーからの奇襲)
  *      必殺技の「正面からの奇襲」の効果が続いている間(CS_PlayerCharacter。ギロ)は、③に加えて①も見ない(気づかれていても奇襲できる。仕様書「必殺技とは」)
@@ -110,7 +111,7 @@ public class CS_PlayerAmbush : NetworkBehaviour
 {
     [Header("奇襲の条件")]
     [SerializeField][Min(0f)] private float _range = 3f;                   // 悪人との水平距離がこれ以内(m)
-    [SerializeField][Range(0f, 180f)] private float _backAngle = 120f;     // 悪人の正面から見て、これ以上うしろなら背後(度)
+    [SerializeField][Range(0f, 180f)] private float _backAngle = 60f;      // 悪人の正面から見て、これ以上うしろなら背後(度。60で横からも奇襲できる)
     [SerializeField][Min(0f)] private float _aboveHeight = 1.5f;           // 悪人よりこれ以上高ければ上を取っている(m)
 
     [Header("奇襲できる悪人を探す(ロックオン表示用)")]
@@ -135,7 +136,7 @@ public class CS_PlayerAmbush : NetworkBehaviour
     [SerializeField][Min(0f)] private float _chainSkipTime = 1f;          // 連続奇襲で、一度狙った悪人をもう狙わない時間(秒。倒れたことが届くまでの間)
 
     [Header("溜め(押した瞬間の演出用の間)")]
-    [SerializeField][Min(0f)] private float _windupTime = 0.5f;           // 押してから飛び込むまで、その場で溜める時間(秒。0で溜めなし)
+    [SerializeField][Min(0f)] private float _windupTime = 0f;             // 押してから飛び込むまで、その場で溜める時間(秒。0で溜めなし = 押した瞬間に飛び込む)
     [SerializeField] private bool _skipChainWindup = true;                // 連続奇襲の2体目以降は溜めを省略して、すぐ飛び込む
     [SerializeField][Min(0f)] private float _chainWindupRate = 0.5f;      // 溜めを省略しない時、連続奇襲の2体目以降は、溜めの時間にこの倍率を掛ける
     [SerializeField][Min(0f)] private float _chainWindowTime = 1f;        // 奇襲を当て終わってから、この秒数以内に押し直しても連続奇襲とみなす
@@ -198,6 +199,7 @@ public class CS_PlayerAmbush : NetworkBehaviour
     private float _returnElapsed;                // 戻り始めてからの時間(秒。実時間)
     private float _returnFrom;                   // 戻り始めた時のTime.timeScale
     private bool _holdBlowAway;                  // 今当てる悪人を、吹き飛ばさずに止めておくか(当てる処理の間だけ)
+    private bool _playAmbushSeOnFinish;          // 当て終わった時に奇襲のSEを鳴らすか(スローにならなかった奇襲)
     private readonly List<CS_VillainKnockback> _heldVillains = new List<CS_VillainKnockback>();   // スロー中に止めている悪人
     private readonly Dictionary<Animator, AnimatorUpdateMode> _animatorModes = new Dictionary<Animator, AnimatorUpdateMode>();   // スロー中に実時間で動かしている自分のAnimatorと元の設定
     private readonly Dictionary<CS_VillainHealth, float> _skipUntil = new Dictionary<CS_VillainHealth, float>();   // 一度狙った悪人と、また狙えるようになる時刻
@@ -284,6 +286,12 @@ public class CS_PlayerAmbush : NetworkBehaviour
     // ========================================
 
     // 奇襲できる悪人がいれば奇襲を始める(始めたらtrue)。CS_PlayerAttackが、待機中に攻撃ボタンが押された時に呼ぶ
+    // 今、攻撃ボタンを押したら奇襲になるか(奇襲中、または奇襲できる悪人がいる)。CS_PlayerInteractorが、操作より奇襲を優先するのに使う
+    public bool CanStartAmbush()
+    {
+        return isAmbushing || FindAmbushTarget() != null || GetRecentTarget() != null;
+    }
+
     public bool TryStartAmbush()
     {
         if (isAmbushing) return true;
@@ -449,7 +457,13 @@ public class CS_PlayerAmbush : NetworkBehaviour
             }
 
             onAmbushHitTiming?.Invoke(_target);
-            CS_NetworkSoundPlayer.instance?.PlaySeForEveryone(CSE_SeId.PlayerSurpriseAttack, transform.position);   // 本人の手元でだけ起きるので全員へ
+
+            // 当てた瞬間はヒット音だけ鳴らす(スロー中は、低く引き伸ばしたスロー用のヒット音)。奇襲のSEは、スローが終わる時(ReleaseChainTime)に鳴らす
+            // スローにならなかった時(マルチ・スローを使わない設定)は、通常のヒット音を鳴らし、奇襲のSEは当て終わった時(EndAmbush)に鳴らす
+            // 本人の手元でだけ起きるので全員へ
+            CSE_SeId hitSe = _isChainTime ? CSE_SeId.PlayerSurpriseAttackSlowHit : CSE_SeId.PlayerAttackHit;
+            CS_NetworkSoundPlayer.instance?.PlaySeForEveryone(hitSe, transform.position);
+            _playAmbushSeOnFinish = !_isChainTime;
         }
 
         if (_elapsed >= Mathf.Max(_strikeDelay, _strikeDuration) + _hitStopTime) EndAmbush();
@@ -479,6 +493,10 @@ public class CS_PlayerAmbush : NetworkBehaviour
         SetPassThrough(false);
 
         if (isFinished) onAmbushFinished?.Invoke();
+
+        // スローにならなかった奇襲は、当て終わった時に奇襲のSEを鳴らす
+        if (isFinished && _playAmbushSeOnFinish) PlayAmbushSe();
+        _playAmbushSeOnFinish = false;
 
         // 当てた後に攻撃ボタンが押されていたら、すぐ次の奇襲を始める(先行入力。連続奇襲になるので溜めは省略される)
         if (isFinished && Time.unscaledTime - _bufferedPressTime <= _inputBufferTime)
@@ -716,6 +734,8 @@ public class CS_PlayerAmbush : NetworkBehaviour
         if (_isChainTime)
         {
             _isChainTime = false;
+            if (!immediate) PlayAmbushSe();   // スローが終わる時に奇襲のSEを鳴らす(無効にされた時などは鳴らさない)
+
             if (!immediate && _returnTime > 0f && IsOwnTimeScale())
             {
                 // なめらかに戻す(UpdateReturn)
@@ -770,6 +790,12 @@ public class CS_PlayerAmbush : NetworkBehaviour
         Time.timeScale = scale;
         Time.fixedDeltaTime = _savedFixedDeltaTime * (scale / Mathf.Max(0.0001f, _savedTimeScale));
         _appliedTimeScale = Time.timeScale;
+    }
+
+    // 奇襲のSEを鳴らす(本人の手元でだけ起きるので全員へ)
+    private void PlayAmbushSe()
+    {
+        CS_NetworkSoundPlayer.instance?.PlaySeForEveryone(CSE_SeId.PlayerSurpriseAttack, transform.position);
     }
 
     // ゲームの速さが、最後に自分が入れた値のまま(1%以内)か(開始演出などが止めた(0にした)後ならfalse)

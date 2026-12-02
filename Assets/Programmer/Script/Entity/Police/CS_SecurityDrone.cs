@@ -5,6 +5,7 @@
  * ------------------------------------------------
  * 2026-10-21 | 初回作成
  * 2026-11-09 | 警戒状態の判定用に、今気にしているプレイヤーを公開した(TryGetAlertSubject)
+ * 2026-11-30 | 見た目をモデルに変えたので、顔の表示の切り替えをCS_SecurityDroneModelへ移した
  * ================================================ */
 
 using System.Collections.Generic;
@@ -128,9 +129,23 @@ public class CS_SecurityDrone : NetworkBehaviour, IDamageable, IStunnable
     [Tooltip("目(顔)の色を変えるクラス")]
     private CS_SecurityBlink _faceBlink = null;
 
+    [Header("＝＝＝ SE ＝＝＝")]
     [SerializeField]
-    [Tooltip("目(顔)の見た目。スタン中は消す")]
-    private Renderer _faceRenderer = null;
+    [Tooltip("巡回中の音(PatrolDronePatrol)を、巡回・追跡している間ループで鳴らすか。音量・3Dの設定はSEのデータベースのものを使う")]
+    private bool _loopPatrolSe = true;
+
+    [SerializeField]
+    [Tooltip("追跡に変わった時のSE(PatrolDroneChase)を鳴らすか。追跡に変わる時は警戒状態のSEが鳴るため、保留で既定オフ")]
+    private bool _playChaseSe = false;
+
+    [SerializeField, Min(0.0f)]
+    [Tooltip("巡回中の音を、鳴らし始める・止めるのにかける時間(秒)")]
+    private float _patrolSeFadeTime = 0.5f;
+
+    // 巡回中の音を鳴らすAudioSource(子オブジェクトに作る。ドローンと一緒に動く)
+    private AudioSource _patrolSource = null;
+    private float _patrolSeBaseVolume = 1.0f;   // データベースの音量
+    private float _patrolSeFade = 0.0f;         // 今の大きさの割合(0〜1)
 
     // ドローンの下から地面までの、攻撃の判定に当たる柱(起動時に作る。ドローンの高さに合わせて、長さを変える)
     private CapsuleCollider _hitColumn = null;
@@ -223,6 +238,55 @@ public class CS_SecurityDrone : NetworkBehaviour, IDamageable, IStunnable
         }
 
         return _target.TryGetComponent(out player);
+    }
+
+    // 巡回中の音(巡回・追跡の間)は、全員のPCで、同期された状態(state)を見て鳴らす(Updateは判断するマシンでしか進まないので、ここで行う)
+    private void LateUpdate()
+    {
+        UpdatePatrolLoopSe();
+    }
+
+    /// <summary>
+    /// 巡回・追跡している間だけ、巡回中の音をループで鳴らすメソッド(鳴らし始め・止める時は、_patrolSeFadeTime秒かけてなめらかに変える)
+    /// サウンドマネージャーがまだ無い時は、次のフレームでもう一度試す
+    /// </summary>
+    private void UpdatePatrolLoopSe()
+    {
+        if (!_loopPatrolSe) return;
+
+        if (_patrolSource == null)
+        {
+            CS_SoundManager manager = CS_SoundManager.instance;
+            if (manager == null) return;
+
+            GameObject sourceObject = new GameObject("PatrolLoopSe");
+            sourceObject.transform.SetParent(transform, false);
+            AudioSource source = sourceObject.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            if (!manager.TrySetupLoopSe(CSE_SeId.PatrolDronePatrol, source))
+            {
+                Destroy(sourceObject);
+                _loopPatrolSe = false;   // データベースに無い・音が無い時は、試し続けない
+                return;
+            }
+
+            _patrolSource = source;
+            _patrolSeBaseVolume = source.volume;
+            _patrolSeFade = 0.0f;
+            source.volume = 0.0f;
+            // 複数のドローンの音が揃って聞こえないよう、始める位置をずらす
+            if (source.clip != null && source.clip.length > 0.0f) source.time = Random.Range(0.0f, source.clip.length * 0.99f);
+        }
+
+        // 巡回中・見つけている間・追跡中は鳴らし続ける(スタン中などは止める)
+        CSE_SecurityDroneState current = state;
+        bool shouldPlay = current == CSE_SecurityDroneState.Patrol || current == CSE_SecurityDroneState.Detected || current == CSE_SecurityDroneState.Chase;
+        float step = _patrolSeFadeTime > 0.0f ? Time.deltaTime / _patrolSeFadeTime : 1.0f;
+        _patrolSeFade = Mathf.MoveTowards(_patrolSeFade, shouldPlay ? 1.0f : 0.0f, step);
+        _patrolSource.volume = _patrolSeBaseVolume * _patrolSeFade;
+
+        if (_patrolSeFade > 0.0f && !_patrolSource.isPlaying) _patrolSource.Play();
+        else if (_patrolSeFade <= 0.0f && _patrolSource.isPlaying) _patrolSource.Pause();
     }
 
     private void Update()
@@ -663,9 +727,9 @@ public class CS_SecurityDrone : NetworkBehaviour, IDamageable, IStunnable
 
         switch (current)
         {
-            case CSE_SecurityDroneState.Patrol: CS_SoundManager.instance?.PlaySe(CSE_SeId.PatrolDronePatrol, transform.position); break;
+            case CSE_SecurityDroneState.Patrol: if (!_loopPatrolSe) CS_SoundManager.instance?.PlaySe(CSE_SeId.PatrolDronePatrol, transform.position); break;   // ループで鳴らす時は、ここでは鳴らさない
             case CSE_SecurityDroneState.Detected: CS_SoundManager.instance?.PlaySe(CSE_SeId.PatrolDroneSpotted, transform.position); break;
-            case CSE_SecurityDroneState.Chase: CS_SoundManager.instance?.PlaySe(CSE_SeId.PatrolDroneChase, transform.position); break;
+            case CSE_SecurityDroneState.Chase: if (_playChaseSe) CS_SoundManager.instance?.PlaySe(CSE_SeId.PatrolDroneChase, transform.position); break;
         }
     }
 
@@ -676,13 +740,12 @@ public class CS_SecurityDrone : NetworkBehaviour, IDamageable, IStunnable
     }
 
     /// <summary>
-    /// 状態に合わせて、目の見た目を変えるメソッド(見つけている間は点滅、スタン中は消える)
+    /// 状態に合わせて、目の色を変えるメソッド(見つけている間は点滅する。顔の表示の切り替えは、CS_SecurityDroneModelが行う)
     /// </summary>
     private void ApplyVisual(CSE_SecurityDroneState current)
     {
         PlayStateSe(current);
 
-        if (_faceRenderer != null) _faceRenderer.enabled = current != CSE_SecurityDroneState.Stunned;
         if (_faceBlink == null) return;
 
         // 見つけている間と、制圧モードで攻撃している間(攻撃後の隙は除く)は、目が点滅する

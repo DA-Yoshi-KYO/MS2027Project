@@ -15,13 +15,15 @@ using UnityEngine.UIElements;
 /*
  * メモ
  * ・ボタン
- *   悪人を置く / ポイントを置く / 実行役を置く: 押している間だけ、Sceneビューのクリックで置く(もう一度押す・Escで外す)
- *   今ポイントを足している悪人を、ルートの色付きで表示する(悪人・ポイント・線をクリックすると切り替わる)
+ *   巡回を置く / 巡回ポイントを置く / 実行役を置く / 見張りを置く: 押している間だけ、Sceneビューのクリックで置く(もう一度押す・Escで外す)
+ *   今巡回ポイントを足している悪人を、ルートの色付きで表示する(悪人・ポイント・線をクリックすると切り替わる)
  *   犯罪実行役を選んでいる時は、その実行役を表示する
  *   ▶ 再生 / ■ 停止: プレイせずにSceneビューで悪人を動かす(CSED_VillainPatrolPreview)
  *   真上から見る: Sceneビューを真上からの2D表示にする(もう一度押すと元の視点。CSED_VillainPatrolTopView)
  *   合わせ直す: 真上から見ている時に、路地裏・ルート・実行役が全部入るよう合わせ直す
  *   エリア分けを表示: エリア分け(CS_CrimeAreaLayout)の扇形の表示をオン・オフする(エリア分けが無いシーンでは出さない)
+ *   警察の巡回を表示: 警察の巡回路と、近すぎる悪人の表示をオン・オフする。オンの間は、一番近い警察の巡回までの距離を出す
+ *   調べ直す: 警察の巡回路を求め直す(巡回ポイントを動かした時) / 一覧: 警察の巡回に近いスポーン位置をConsoleに出す
  * ・パターン(アセット): 使っているパターン、同じパターンを使っているスポーン位置の数
  *   複製: 今のパターンを写した新しいアセットにする(このスポーン位置だけ変えたい時)
  * ・表示は IMGUIContainer で描く。状態が変わったら CSED_VillainPatrolEditorState.onChanged で描き直す
@@ -82,6 +84,7 @@ public class CSED_VillainPatrolOverlay : Overlay, ITransientOverlay
         DrawTools();
         DrawTopView(containerWindow as SceneView);
         DrawAreaToggle();
+        DrawPoliceRoutes(spawnPoint);
         DrawCurrentRoute(pattern);
         DrawPlayback(pattern);
     }
@@ -91,7 +94,7 @@ public class CSED_VillainPatrolOverlay : Overlay, ITransientOverlay
     {
         if (pattern == null)
         {
-            EditorGUILayout.LabelField("「悪人を置く」で巡回を作ります", EditorStyles.miniLabel);
+            EditorGUILayout.LabelField("「巡回を置く」「実行役を置く」「見張りを置く」で作ります", EditorStyles.miniLabel);
             return;
         }
 
@@ -114,9 +117,12 @@ public class CSED_VillainPatrolOverlay : Overlay, ITransientOverlay
     private static void DrawTools()
     {
         EditorGUILayout.BeginHorizontal();
-        DrawToolButton("悪人を置く", CSED_VillainPatrolEditorState.Tool.PlaceVillain);
-        DrawToolButton("ポイントを置く", CSED_VillainPatrolEditorState.Tool.PlacePoint);
+        DrawToolButton("巡回を置く", CSED_VillainPatrolEditorState.Tool.PlaceVillain);
+        DrawToolButton("巡回ポイントを置く", CSED_VillainPatrolEditorState.Tool.PlacePoint);
+        EditorGUILayout.EndHorizontal();
+        EditorGUILayout.BeginHorizontal();
         DrawToolButton("実行役を置く", CSED_VillainPatrolEditorState.Tool.PlaceExecutor);
+        DrawToolButton("見張りを置く", CSED_VillainPatrolEditorState.Tool.PlaceGuard);
         EditorGUILayout.EndHorizontal();
     }
 
@@ -133,6 +139,34 @@ public class CSED_VillainPatrolOverlay : Overlay, ITransientOverlay
             if (GUILayout.Button("合わせ直す", EditorStyles.miniButton, GUILayout.Width(70f))) CSED_VillainPatrolTopView.Frame();
         }
         EditorGUILayout.EndHorizontal();
+    }
+
+    // 警察の巡回路の表示と、一番近い警察の巡回までの距離
+    private static void DrawPoliceRoutes(CS_VillainSpawnPoint spawnPoint)
+    {
+        EditorGUILayout.BeginHorizontal();
+        bool show = CSED_VillainPoliceRoutes.show;
+        if (GUILayout.Toggle(show, "警察の巡回を表示", EditorStyles.miniButton) != show) CSED_VillainPoliceRoutes.show = !show;
+        if (GUILayout.Button("調べ直す", EditorStyles.miniButton, GUILayout.Width(56f)))
+        {
+            CSED_VillainPoliceRoutes.MarkDirty();
+            CSED_VillainPatrolEditorState.NotifyChanged();
+        }
+        if (GUILayout.Button("一覧", EditorStyles.miniButton, GUILayout.Width(36f))) CSED_VillainPoliceRoutes.Report();
+        EditorGUILayout.EndHorizontal();
+
+        if (!CSED_VillainPoliceRoutes.show) return;
+
+        CSED_VillainPoliceRoutes.Nearest nearest = CSED_VillainPoliceRoutes.GetNearest(spawnPoint);
+        if (!nearest.found)
+        {
+            EditorGUILayout.LabelField("近くに警察の巡回はありません", EditorStyles.miniLabel);
+            return;
+        }
+
+        string text = $"警察の巡回まで {nearest.distance:0.0}m(視界 {nearest.route.viewDistance:0}m)";
+        if (nearest.isDanger) EditorGUILayout.HelpBox(text + "\n近すぎます。通りかかった警察に倒されます", MessageType.Warning);
+        else EditorGUILayout.LabelField(text, EditorStyles.miniLabel);
     }
 
     // エリア分けの表示のオン・オフ(エリア分けがある時だけ)
@@ -162,7 +196,7 @@ public class CSED_VillainPatrolOverlay : Overlay, ITransientOverlay
         int executor = CSED_VillainPatrolEditorState.selectedExecutor;
         if (pattern != null && executor >= 0 && executor < pattern.executors.Count)
         {
-            EditorGUILayout.LabelField($"{CSED_VillainPatrolLabels.GetExecutorName(executor)} を選択中", EditorStyles.miniBoldLabel);
+            EditorGUILayout.LabelField($"{CSED_VillainPatrolLabels.GetExecutorName(executor, pattern.executors[executor].motion)} を選択中", EditorStyles.miniBoldLabel);
             return;
         }
 

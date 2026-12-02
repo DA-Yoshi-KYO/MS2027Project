@@ -13,6 +13,9 @@ using UnityEngine.UI;
 /// ロックオンマーカーのView。
 /// ・入力方式によって画像を切り替える
 /// ・表示中は最小倍率と最大倍率の間で拡縮を繰り返す
+/// ・拡縮するのは「ボタン部分」だけにできる(入力方式ごとに指定する)。
+///   「Attack」などの文字や枠は拡縮せず、そのまま動かない。
+///   ボタン部分を指定しなかった時は、これまでどおり _animationRoot 全体を拡縮する
 /// </summary>
 public class CS_UILockOnView :
     CS_BaseView<CS_UILockOnPresenter>
@@ -36,12 +39,22 @@ public class CS_UILockOnView :
     [SerializeField]
     private Image _keyboardMouseLockOnImage;
 
+    // 追加
+    [Tooltip("任意。キーボード＆マウスの時に拡縮する「ボタン部分」。設定すると、ここだけが拡縮する。空なら _animationRoot 全体を拡縮する(これまでどおり)")]
+    [SerializeField]
+    private RectTransform _keyboardMouseButtonRect;
+
     [Header("コントローラー用")]
     [SerializeField]
     private GameObject _controllerMarkerRoot;
 
     [SerializeField]
     private Image _controllerLockOnImage;
+
+    // 追加
+    [Tooltip("任意。コントローラーの時に拡縮する「ボタン部分」。設定すると、ここだけが拡縮する。空なら _animationRoot 全体を拡縮する(これまでどおり)")]
+    [SerializeField]
+    private RectTransform _controllerButtonRect;
 
     [Header("拡縮アニメーション")]
 
@@ -66,6 +79,9 @@ public class CS_UILockOnView :
 
     private float _animationElapsed;
     private bool _isVisible;
+
+    // 追加: 今の入力方式(拡縮するボタン部分を選ぶために覚えておく)
+    private bool _isKeyboardMouse = true;
 
     // =========================================================
     // 初期化
@@ -203,6 +219,21 @@ public class CS_UILockOnView :
             CS_CustomInputActionManager.InputType
                 .KeyboardMouse;
 
+        // 追加: 入力方式が変わると、拡縮する対象も変わる。
+        // 前の対象が、拡縮の途中の大きさのまま残らないように、元の大きさに戻しておく
+        RectTransform previousTarget = GetScaleTarget();
+
+        _isKeyboardMouse = isKeyboardMouse;
+
+        RectTransform nextTarget = GetScaleTarget();
+
+        if (previousTarget != null &&
+            previousTarget != nextTarget)
+        {
+            previousTarget.localScale =
+                Vector3.one * _maximumScale;
+        }
+
         if (_keyboardMouseMarkerRoot != null)
         {
             _keyboardMouseMarkerRoot.SetActive(
@@ -224,7 +255,7 @@ public class CS_UILockOnView :
 
     private void UpdateScaleAnimation()
     {
-        if (_animationRoot == null)
+        if (GetScaleTarget() == null)
             return;
 
         if (_scaleAnimationDuration <= 0f)
@@ -276,11 +307,31 @@ public class CS_UILockOnView :
 
     private void SetScale(float scale)
     {
-        if (_animationRoot == null)
+        RectTransform target = GetScaleTarget();
+
+        if (target == null)
             return;
 
-        _animationRoot.localScale =
+        target.localScale =
             Vector3.one * scale;
+    }
+
+    /// <summary>
+    /// 追加: 今の入力方式で、拡縮する対象を返す。
+    /// ・入力方式ごとの「ボタン部分」が設定されていれば、そこだけを拡縮する
+    /// ・設定されていなければ、これまでどおり _animationRoot 全体を拡縮する
+    /// </summary>
+    private RectTransform GetScaleTarget()
+    {
+        RectTransform buttonRect =
+            _isKeyboardMouse
+                ? _keyboardMouseButtonRect
+                : _controllerButtonRect;
+
+        return
+            buttonRect != null
+                ? buttonRect
+                : _animationRoot;
     }
 
     // =========================================================

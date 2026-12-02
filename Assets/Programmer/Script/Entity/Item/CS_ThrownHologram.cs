@@ -104,13 +104,17 @@ public class CS_ThrownHologram : NetworkBehaviour
         if (_hasDeployed) return;
         _hasDeployed = true;
 
+        Vector3 deployPosition = GetDeployPosition();
         if (_hologramPrefab != null)
         {
-            CS_Hologram hologram = Instantiate(_hologramPrefab, GetDeployPosition(), Quaternion.identity);
+            CS_Hologram hologram = Instantiate(_hologramPrefab, deployPosition, Quaternion.identity);
 
             // オンライン時は、クライアントにもホログラムを出す
             if (IsSpawned) hologram.NetworkObject.Spawn();
         }
+
+        // ホログラムを展開した時のSE(投げた時ではなく、展開した場所で鳴らす。全員へ)
+        CS_NetworkSoundPlayer.instance?.PlaySeForEveryone(CSE_SeId.ItemDecoyHologram, deployPosition);
 
         if (IsSpawned)
         {

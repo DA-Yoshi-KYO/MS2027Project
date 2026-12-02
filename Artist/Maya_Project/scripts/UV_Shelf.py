@@ -24,7 +24,7 @@ WS_NAME = "uvQuickDockWorkspaceControl"
 PREF_DIR = cmds.internalVar(userPrefDir=True)
 USER_JSON = os.path.join(PREF_DIR, "uv_quick_dock_actions.json")
 ICON_DIR = os.path.join(PREF_DIR, "icons", "uv_quick_dock")
-ICON_SIZE = 30
+ICON_SIZE = 50
 BTN_W = 46          # ボタン幅(ラベルが入る幅)
 BTN_H = 40          # ボタン高さ
 LABEL_PX = 9        # ラベルの文字サイズ(px)

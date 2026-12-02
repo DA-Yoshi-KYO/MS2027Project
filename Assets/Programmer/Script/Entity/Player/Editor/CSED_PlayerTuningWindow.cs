@@ -159,14 +159,11 @@ public class CSED_PlayerTuningWindow : EditorWindow
             new FieldDef("_dashDuration", "ブリンクの時間(秒)", "ブリンクが続く時間。速さはキャラクターの基礎数値"),
             new FieldDef("_dashCooldown", "クールタイム(秒)", "次のブリンクができるまでの時間"),
         }, BlinkInfo),
-        new Section("ブリンクの反撃(パリー)", typeof(CS_PlayerParry), new[]
+        new Section("ブリンクで攻撃をかわす(パリー)", typeof(CS_PlayerParry), new[]
         {
             new FieldDef("_parryWindow", "受付時間(秒)", "攻撃が当たる何秒前までにブリンクを押していれば成功か"),
-            new FieldDef("_searchRadius", "反撃する相手を探す範囲(m)", ""),
-            new FieldDef("_invincibleTime", "成功時の無敵(秒)", ""),
-            new FieldDef("_counterDamage", "反撃のダメージ", "攻撃力の倍率が掛かる"),
-            new FieldDef("_policeStunTime", "警察のスタン(秒)", ""),
-            new FieldDef("_playerStunTime", "他プレイヤーのスタン(秒)", ""),
+            new FieldDef("_invincibleTime", "成功時の無敵(秒)", "成功すると、この時間だけ無敵になって攻撃をかわす(反撃はしない)"),
+            new FieldDef("_searchRadius", "攻撃してきた悪人を探す範囲(m)", "演出(相手の攻撃モーションを遅くする)の相手を探す範囲"),
         }),
         new Section("奇襲", typeof(CS_PlayerAmbush), new[]
         {

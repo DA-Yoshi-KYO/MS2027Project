@@ -7,6 +7,7 @@
  * 2026-10-31 | 表示する要素を細かく分け、切り替えウィンドウ(CSED_DebugRangeWindow)に対応
  * 2026-10-31 | 攻撃判定を攻撃中だけ表示するように変更
  * 2026-11-15 | 対象の一覧を毎フレームFindせず、0.5秒ごとに取り直して使い回すように変更(負荷の軽減)
+ * 2026-11-30 | 悪人の臨戦態勢範囲を、正面の視界に合わせて扇形で表示するように変更(中出峻輔)
  * ================================================ */
 
 using System.Collections.Generic;
@@ -27,7 +28,7 @@ using UnityEngine.Rendering;
  * ・表示するもの
  *   警察  : 巡回時の視界(青)と発見視界(黄色。追跡中は赤)の扇形、背後でも気付く距離、攻撃範囲
  *   巡回ドローン : 視界(扇形)を、ドローンの高さと真下の地面の両方に表示。色は状態で変わる
- *   悪人  : 攻撃判定、臨戦態勢範囲、反撃の索敵範囲、スポーン位置からの追跡限界
+ *   悪人  : 攻撃判定、臨戦態勢範囲(正面の視界の扇形)、反撃の索敵範囲、スポーン位置からの追跡限界
  *   プレイヤー : 各段の攻撃判定、必殺技の判定
  *   攻撃判定(球)は、攻撃中だけ球(3方向の円)で表示する。攻撃していない時は表示しない
  * ・対象(警察・悪人・プレイヤー・巡回ドローン)の一覧は、0.5秒ごとにだけ探し直して使い回す
@@ -110,7 +111,7 @@ public class CS_DebugRangeDrawer : MonoBehaviour
 
     [Header("＝＝＝ 表示する要素(悪人) ＝＝＝")]
     [SerializeField]
-    [Tooltip("臨戦態勢範囲")]
+    [Tooltip("臨戦態勢範囲(正面の視界の扇形)")]
     private bool _showVillainEngage = true;
 
     [SerializeField]
@@ -171,7 +172,7 @@ public class CS_DebugRangeDrawer : MonoBehaviour
 
     [Header("＝＝＝ 色(悪人) ＝＝＝")]
     [SerializeField]
-    [Tooltip("臨戦態勢範囲")]
+    [Tooltip("臨戦態勢範囲(正面の視界の扇形)")]
     private Color _villainEngageColor = new Color(1.0f, 0.5f, 0.1f);
 
     [SerializeField]
@@ -356,7 +357,7 @@ public class CS_DebugRangeDrawer : MonoBehaviour
             Vector3 foot = GetFootPosition(combat);
             float footOffset = foot.y - combat.transform.position.y;
 
-            if (_showVillainEngage && combat.TryGetComponent(out CS_VillainStats stats)) DrawCircle(foot, stats.engageRange, _villainEngageColor);
+            if (_showVillainEngage && combat.TryGetComponent(out CS_VillainStats stats)) DrawSector(foot, combat.transform.forward, combat.sightAngle, stats.engageRange, _villainEngageColor);
             if (_showVillainCounter) DrawCircle(foot, combat.counterSearchRange, _villainCounterColor);
             if (_showVillainLeash) DrawCircle(combat.homePosition + Vector3.up * footOffset, combat.leashRange, _villainLeashColor);
             if (_showVillainHit && combat.isAttacking) DrawHitSphere(combat.transform, combat.attackData, _hitActiveColor);

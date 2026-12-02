@@ -22,6 +22,8 @@ using UnityEngine;
  * ・全エリアが決着したら onAllAreasResolved を呼ぶ(終了の判定はCS_SoloGameJudge)
  * ・倒した率: エリアごと(GetDefeatedRate)と全体(totalDefeatedRate = 倒した合計 ÷ 出した合計)
  *   悪人の数はCS_VillainSpawnerが SetAreaCounts で報告する。犯罪完遂ゲージUIのバーにも、この倒した率を出す
+ * ・エリアが決着した時に、守れたかと、かかった秒数を記録する(リザルトのランク用。CS_SoloGameJudgeが読む)
+ *   秒数は、守れたエリアはかかった時間(制限時間が上限)、守れなかった(未決着の)エリアは制限時間
  * ・タワーへ運ぶ演出は別(#538)。その演出は onAreaCleared を購読して行う
  * ・IsActiveAt(位置)で、その位置が今のエリアの扇形に入るかを調べられる(エリア分けはCS_CrimeAreaLayout)
  *   instanceが無い(マルチ)時は常にtrue
@@ -53,6 +55,8 @@ public class CS_SoloAreaProgression : MonoBehaviour
     private float _areaElapsed;    // 今のエリアが始まってからの時間(秒)
     private int[] _spawnedCounts = new int[0];    // エリアごとの、出した悪人の数
     private int[] _defeatedCounts = new int[0];   // エリアごとの、倒した悪人の数
+    private bool[] _protectedFlags = new bool[0];     // エリアごとの、守れたか
+    private float[] _resolvedSeconds = new float[0];  // エリアごとの、決着までにかかった時間(秒。制限時間が上限)
 
     public static CS_SoloAreaProgression instance => _instance;
 
@@ -75,6 +79,8 @@ public class CS_SoloAreaProgression : MonoBehaviour
     {
         _spawnedCounts = new int[_areas.Length];
         _defeatedCounts = new int[_areas.Length];
+        _protectedFlags = new bool[_areas.Length];
+        _resolvedSeconds = new float[_areas.Length];
     }
 
     private void OnEnable()
@@ -98,8 +104,8 @@ public class CS_SoloAreaProgression : MonoBehaviour
         _instance = null;
     }
 
-    // エリアの制限時間(秒)
-    private float GetTimeLimit(int index)
+    // エリア(攻略順の番号。0から)の制限時間(秒)。リザルトのランク(残した時間の割合)にも使う
+    public float GetTimeLimit(int index)
     {
         if (index >= 0 && index < _timeLimits.Length && _timeLimits[index] > 0f) return _timeLimits[index];
         return _defaultTimeLimit;
@@ -112,6 +118,8 @@ public class CS_SoloAreaProgression : MonoBehaviour
         if (isAllResolved) return;
 
         CS_CrimeArea resolved = _areas[_index];
+        _protectedFlags[_index] = isProtected;
+        _resolvedSeconds[_index] = Mathf.Min(_areaElapsed, areaTimeLimit);   // 時間切れの判定が1フレーム遅れても、制限時間を超えない
         _index++;
         _areaElapsed = 0f;
         if (isProtected)
@@ -121,6 +129,18 @@ public class CS_SoloAreaProgression : MonoBehaviour
         }
         onAreaChanged?.Invoke(currentArea);
         if (isAllResolved) onAllAreasResolved?.Invoke();
+    }
+
+    // エリア(攻略順の番号。0から)を守れたか。まだ決着していないエリアはfalse
+    public bool IsAreaProtected(int index)
+    {
+        return index >= 0 && index < _index && _protectedFlags[index];
+    }
+
+    // エリア(攻略順の番号。0から)にかかった秒数。守れなかった(未決着の)エリアは制限時間
+    public float GetAreaSeconds(int index)
+    {
+        return IsAreaProtected(index) ? _resolvedSeconds[index] : GetTimeLimit(index);
     }
 
     // エリアの悪人の数(出した数・倒した数)を報告する(CS_VillainSpawnerから呼ばれる)

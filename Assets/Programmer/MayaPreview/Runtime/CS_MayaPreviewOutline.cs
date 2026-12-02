@@ -45,6 +45,8 @@ using UnityEngine.Rendering.HighDefinition;
                      depth push against lines inside the shape, follows edits of the mesh,
                      base colour on the line
           2026/11/22 Closed at open edges (no floating / broken lines), width limit in pixels
+          2026/11/29 HullOf: the export makes the outline of a skinned Maya mesh from its bind pose
+                     and skins it to the same joints (it stayed in the pose of the export)
 =====================================+
 */
 [DisallowMultipleComponent]
@@ -452,10 +454,22 @@ public class CS_MayaPreviewOutline : MonoBehaviour
         return _source != null && _source.TryGetComponent(out MeshFilter filter) ? filter.sharedMesh : null;
     }
 
+    // The outline mesh of another shape of the source mesh (the export: the bind pose of a skinned Maya
+    // mesh), with the same parts left out. from = the vertex of shape each outline vertex was copied from.
+    // null when it cannot be made. The caller destroys it.
+    public Mesh HullOf(Mesh shape, out int[] from)
+    {
+        from = null;
+        if (shape == null || _skipped.Length != Mathf.Max(1, shape.subMeshCount)) return null;
+        return BuildOutlineMesh(shape, _skipped, out from);
+    }
+
     // The hull of the source mesh, with the source's attributes on every vertex of it (the band's too).
     // null when the mesh cannot be read (then the source is used as is).
-    private static Mesh BuildOutlineMesh(Mesh source, bool[] skip)
+    // from = the source vertex each vertex of the hull was copied from.
+    private static Mesh BuildOutlineMesh(Mesh source, bool[] skip, out int[] from)
     {
+        from = null;
         if (source == null || !source.isReadable) return null;
         Vector3[] vertices = source.vertices;
         Vector3[] normals = source.normals;
@@ -463,6 +477,7 @@ public class CS_MayaPreviewOutline : MonoBehaviour
         for (int s = 0; s < parts.Length; s++)
             parts[s] = source.GetTopology(s) == MeshTopology.Triangles ? source.GetTriangles(s) : new int[0];
         CS_MayaPreviewOutlineHull hull = CS_MayaPreviewOutlineHull.Build(vertices, parts, skip, normals);
+        from = hull.from;
 
         var mesh = new Mesh { name = source.name + Suffix, hideFlags = HideFlags.DontSave };
         mesh.indexFormat = hull.positions.Length > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
@@ -526,7 +541,7 @@ public class CS_MayaPreviewOutline : MonoBehaviour
         {
             _meshChanged = false;
             if (_outlineMesh != null) Destroy(_outlineMesh);
-            _outlineMesh = BuildOutlineMesh(mesh, _skipped);
+            _outlineMesh = BuildOutlineMesh(mesh, _skipped, out _);
             _meshFrom = mesh;
             Mesh use = _outlineMesh != null ? _outlineMesh : mesh;
             if (_renderer is SkinnedMeshRenderer target && _source is SkinnedMeshRenderer skinned)

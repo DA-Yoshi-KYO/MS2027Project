@@ -37,6 +37,10 @@ public class CS_PlayerSpecialGauge : NetworkBehaviour
     [SerializeField] private float _gaugePerSecond = 1f;            // 時間経過で毎秒溜まる量
     [SerializeField] private float _villainDefeatGaugeGain = 10f;   // 自分が悪人を1体倒すたびに溜まる量
 
+    [Header("テスト用(オフラインのみ)")]
+    [SerializeField] private bool _testAlwaysFull = false;          // ゲージを常に満タンにする(必殺技を何度でも試せる。VillainTestなどのテストシーン用。オンラインでは効かない)
+    [SerializeField][Min(0f)] private float _testRefillDelay = 1f;  // 使ってから満タンに戻すまでの秒数(満タンのSEを聞き分けられるように少し待つ)
+
     private CS_PlayerStats _stats;
     private CS_PlayerScoring _scoring;   // 誰が倒したかの判定元。付いていなければ撃退では溜まらない
 
@@ -97,6 +101,28 @@ public class CS_PlayerSpecialGauge : NetworkBehaviour
     private void Update()
     {
         Fill(_gaugePerSecond * Time.deltaTime);
+        UpdateTestAlwaysFull();
+    }
+
+    // テスト用: オフラインの時、満タンでなくなってから_testRefillDelay秒後にゲージを満タンに戻す(始めた時も同じ秒数後に満タンになる)
+    private float _testEmptyTime;   // 満タンでなくなった時刻(Time.time)
+    private bool _wasTestFull;
+    private void UpdateTestAlwaysFull()
+    {
+        if (!_testAlwaysFull || IsSpawned || CS_PlayerNetwork.isOnline) return;
+
+        if (isFull)
+        {
+            _wasTestFull = true;
+            return;
+        }
+
+        if (_wasTestFull)
+        {
+            _wasTestFull = false;
+            _testEmptyTime = Time.time;
+        }
+        if (Time.time - _testEmptyTime >= _testRefillDelay) SetGauge(maxGauge);
     }
 
     // 自分が悪人を倒す度に呼ばれる(サーバー、またはオフラインのみ)

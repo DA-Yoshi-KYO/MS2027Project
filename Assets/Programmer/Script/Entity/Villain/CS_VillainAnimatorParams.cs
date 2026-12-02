@@ -35,8 +35,14 @@ public static class CS_VillainAnimatorParams
     // 犯罪(常時更新)
     public const string crimeAction = "CrimeAction"; // int 今している犯罪の動作(CSE_VillainCrimeAction。0は何もしていない)
 
+    // 奇襲(常時更新)
+    public const string blowing = "Blowing";       // bool 奇襲で吹き飛んでいる間(強い被弾のモーション。CS_VillainVisualのblowDurationの間だけtrue)
+
     // 単発の動作(トリガー)
     public const string hit = "Hit";               // ノックバックした瞬間
+
+    // コードから直接再生するState名
+    public const string blowState = "Blow";        // 奇襲が当たった瞬間に、先頭から再生する(強い被弾のモーション)
 
     public static readonly int speedHash = Animator.StringToHash(speed);
     public static readonly int moveXHash = Animator.StringToHash(moveX);
@@ -46,5 +52,7 @@ public static class CS_VillainAnimatorParams
     public static readonly int attackTimeHash = Animator.StringToHash(attackTime);
     public static readonly int hitHash = Animator.StringToHash(hit);
     public static readonly int deadHash = Animator.StringToHash(dead);
+    public static readonly int blowingHash = Animator.StringToHash(blowing);
     public static readonly int crimeActionHash = Animator.StringToHash(crimeAction);
+    public static readonly int blowStateHash = Animator.StringToHash(blowState);
 }

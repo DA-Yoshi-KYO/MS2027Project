@@ -4,6 +4,7 @@
  * 制作者：元浪梨緒
  * ------------------------------------------------
  * 2026-09-27 | 初回作成
+ * 2026-11-30 | 今いるエリアの外にいる印(entityIsOutOfArea)を追加した(#506。吉田)
  * ================================================ */
 
 using System;
@@ -57,6 +58,18 @@ public class MiniMapEntityData
     {
         get;
         set;
+    }
+
+    private bool _entityIsOutOfArea;
+
+    /// <summary>
+    /// 自分が今いるエリアの外にいるか。
+    /// 位置の更新で表示状態に戻らないように、entityIsActiveとは別に持つ。
+    /// </summary>
+    public bool entityIsOutOfArea
+    {
+        get => _entityIsOutOfArea;
+        set => _entityIsOutOfArea = value;
     }
 
     /// <summary>
@@ -426,8 +439,58 @@ public class CS_UIMiniMapModel : CS_BaseModel
     }
 
     // =========================================================
+    // エリア
+    // =========================================================
+
+    /// <summary>
+    /// 自分が今いるエリアの外にいるかを設定する。
+    /// </summary>
+    public void SetEntityOutOfArea(
+        CSE_MiniMapEntityType type,
+        string id,
+        bool isOutOfArea)
+    {
+        Dictionary<
+            string,
+            MiniMapEntityData
+        > entities = GetEntities(type);
+
+        if (entities == null ||
+            !entities.TryGetValue(
+                id,
+                out MiniMapEntityData data))
+        {
+            return;
+        }
+
+        if (data.entityIsOutOfArea == isOutOfArea)
+            return;
+
+        data.entityIsOutOfArea = isOutOfArea;
+
+        OnDataChanged?.Invoke();
+    }
+
+    // =========================================================
     // 共通処理
     // =========================================================
+
+    // 種類に対応する一覧(自分のプレイヤーには一覧が無いのでnull)
+    private Dictionary<
+        string,
+        MiniMapEntityData
+    > GetEntities(CSE_MiniMapEntityType type)
+    {
+        return type switch
+        {
+            CSE_MiniMapEntityType.Enemy => _enemies,
+            CSE_MiniMapEntityType.MultiplayerAlly => _multiplayerAllies,
+            CSE_MiniMapEntityType.Police => _polices,
+            CSE_MiniMapEntityType.Item => _items,
+            CSE_MiniMapEntityType.RandomEvent => _randomEvents,
+            _ => null,
+        };
+    }
 
     private void AddOrUpdate(
         Dictionary<

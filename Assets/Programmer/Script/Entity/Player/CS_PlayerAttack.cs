@@ -117,9 +117,11 @@ public class CS_PlayerAttack : NetworkBehaviour
         // ゲームパッドは攻撃(RT)と必殺技(RT+LT)が同じRTを共有するため、
         // LTを押しながらの場合は必殺技の合図とみなし、攻撃としては発動させない
         // 通常攻撃ボタンはインタラクトと共有のため、操作できるもの(ケアパッケージなど)の近く・操作中は攻撃しない
-        if (_player.attackAction.WasPressedThisFrame() && !_player.isSpecialModifierHeld && !IsInteractPriority())
+        // 奇襲できる悪人がいれば、操作できるものの近くでも奇襲を優先する(奇襲のロックオン表示が出ているのに、押しても奇襲にならないことが無いように)
+        if (_player.attackAction.WasPressedThisFrame() && !_player.isSpecialModifierHeld)
         {
-            OnAttackPressed();
+            if (TryAmbush()) return;
+            if (!IsInteractPriority()) OnAttackPressed();
         }
 
         UpdateCombo();
@@ -133,14 +135,22 @@ public class CS_PlayerAttack : NetworkBehaviour
         return _interactor.isInteracting || _interactor.hasInteractTarget;
     }
 
-    // 攻撃ボタンが押されたときの処理
+    // 奇襲できる悪人がいれば奇襲を始める(始めたらtrue)。通常攻撃のコンボの途中でも奇襲を優先し、コンボはそこで終える
+    // (以前は待機中だけ奇襲を試していたので、通常攻撃の後の受付時間中に押すと、奇襲のロックオン表示が出ていても次の段の攻撃になっていた)
+    private bool TryAmbush()
+    {
+        if (_ambush == null || !_ambush.TryStartAmbush()) return false;
+
+        if (_currentStep != _noStep) ResetCombo();
+        return true;
+    }
+
+    // 攻撃ボタンが押されたときの処理(奇襲にならなかった時)
     private void OnAttackPressed()
     {
-        // 待機中 → 奇襲できる悪人がいれば奇襲、いなければ1段目から開始する
+        // 待機中 → 1段目から開始する
         if (_currentStep == _noStep)
         {
-            if (_ambush != null && _ambush.TryStartAmbush()) return;
-
             StartStep(0);
             return;
         }

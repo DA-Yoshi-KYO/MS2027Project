@@ -4,6 +4,7 @@
  * 制作者：宇留野陸斗
  * ------------------------------------------------
  * 2026-09-23 | 初回作成
+ * 2026-11-29 | 遠距離攻撃の攻撃力を追加
  * ================================================ */
 
 using UnityEngine;
@@ -79,5 +80,10 @@ public class CSO_PoliceStatus : ScriptableObject
     [Tooltip("攻撃力(プレイヤーを一撃で倒すため、プレイヤーの最大体力より大きい値にする)")]
     private float _attackPower;
     public float attackPower => _attackPower;
+
+    [SerializeField, Min(0f)]
+    [Tooltip("遠距離攻撃の攻撃力(標的が警察の行けない場所にいる時の攻撃。一撃では倒さない)")]
+    private float _rangedAttackPower = 3.0f;
+    public float rangedAttackPower => _rangedAttackPower;
 
 }

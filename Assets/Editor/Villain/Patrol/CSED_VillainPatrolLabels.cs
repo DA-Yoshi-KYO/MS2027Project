@@ -20,11 +20,15 @@ public static class CSED_VillainPatrolLabels
     }
 
     // CSE_VillainCrimeMotionの並びと同じ順
-    public static readonly string[] crimeMotionNames = { "エリアに合わせる", "蹴る", "運ぶ", "いじる" };
+    public static readonly string[] crimeMotionNames = { "エリアに合わせる", "蹴る", "運ぶ", "いじる", "見張る(巡回しない)" };
 
     public static string GetRouteName(int routeIndex) => $"悪人{routeIndex + 1}";
 
-    public static string GetExecutorName(int executorIndex) => $"実行役{executorIndex + 1}";
+    // 実行役の名前(見張るなら「見張り」)
+    public static string GetExecutorName(int executorIndex, CSE_VillainCrimeMotion motion)
+    {
+        return motion == CSE_VillainCrimeMotion.Guard ? $"見張り{executorIndex + 1}" : $"実行役{executorIndex + 1}";
+    }
 
     public static string GetCrimeMotionName(CSE_VillainCrimeMotion motion)
     {
@@ -41,6 +45,7 @@ public static class CSED_VillainPatrolLabels
             case CSE_VillainCrimeAction.PickUp: return "拾う";
             case CSE_VillainCrimeAction.Carry: return "運ぶ";
             case CSE_VillainCrimeAction.PutDown: return "置く";
+            case CSE_VillainCrimeAction.None: return "見張る";
             default: return "";
         }
     }

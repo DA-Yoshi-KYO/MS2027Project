@@ -4,6 +4,7 @@
  * 制作者：宇留野陸斗
  * ------------------------------------------------
  * 2026-10-21 | 初回作成
+ * 2026-11-30 | 色を変える見た目(複数)と、マテリアルの番号を指定できるようにした(巡回ドローンのモデルの目に使う)
  * ================================================ */
 
 using UnityEngine;
@@ -19,8 +20,6 @@ public class CS_SecurityBlink : MonoBehaviour
     private static readonly int _unlitColorId = Shader.PropertyToID("_UnlitColor");
     private static readonly int _baseColorId = Shader.PropertyToID("_BaseColor");
 
-    // 色を変える見た目(付いていなければ、子オブジェクトの最初のRenderer)
-    private Renderer _renderer = null;
     private MaterialPropertyBlock _propertyBlock = null;
 
     // 点滅の残り時間と、点滅を始めてからの経過時間
@@ -47,12 +46,21 @@ public class CS_SecurityBlink : MonoBehaviour
     [Tooltip("赤と青が切り替わる間隔(秒)")]
     private float _blinkInterval = 0.2f;
 
+    [Header("＝＝＝ 色を変える所 ＝＝＝")]
+    [SerializeField]
+    [Tooltip("色を変える見た目。空なら、このオブジェクトか子オブジェクトの最初のRenderer")]
+    private Renderer[] _targetRenderers = new Renderer[0];
+
+    [SerializeField, Min(-1)]
+    [Tooltip("色を変えるマテリアルの番号。-1なら全部")]
+    private int _targetMaterialIndex = -1;
+
     // 点滅中か
     public bool isFlashing => _flashRemaining > 0.0f;
 
     private void Awake()
     {
-        _renderer = GetComponentInChildren<Renderer>();
+        if (_targetRenderers.Length == 0) _targetRenderers = new[] { GetComponentInChildren<Renderer>() };
         _propertyBlock = new MaterialPropertyBlock();
         ApplyColor(false, true);
     }
@@ -101,14 +109,28 @@ public class CS_SecurityBlink : MonoBehaviour
     /// <param name="isForced">今の色と同じでも、反映するか</param>
     private void ApplyColor(bool isAlert, bool isForced)
     {
-        if (_renderer == null || (!isForced && isAlert == _isShowingAlert)) return;
+        // Awakeより前に呼ばれた時(無効のまま作られた時など)は、何もしない
+        if (_propertyBlock == null || (!isForced && isAlert == _isShowingAlert)) return;
 
         _isShowingAlert = isAlert;
         Color color = isAlert ? _alertColor : _normalColor;
 
-        _renderer.GetPropertyBlock(_propertyBlock);
+        foreach (Renderer target in _targetRenderers)
+        {
+            if (target != null) SetColor(target, color);
+        }
+    }
+
+    // 1つの見た目の色を上書きする(番号の指定があれば、そのマテリアルだけ)
+    private void SetColor(Renderer target, Color color)
+    {
+        if (_targetMaterialIndex < 0) target.GetPropertyBlock(_propertyBlock);
+        else target.GetPropertyBlock(_propertyBlock, _targetMaterialIndex);
+
         _propertyBlock.SetColor(_unlitColorId, new Color(color.r * _intensity, color.g * _intensity, color.b * _intensity, color.a));
         _propertyBlock.SetColor(_baseColorId, color);
-        _renderer.SetPropertyBlock(_propertyBlock);
+
+        if (_targetMaterialIndex < 0) target.SetPropertyBlock(_propertyBlock);
+        else target.SetPropertyBlock(_propertyBlock, _targetMaterialIndex);
     }
 }

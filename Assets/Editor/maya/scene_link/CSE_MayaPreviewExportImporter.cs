@@ -27,6 +27,7 @@ using UnityEngine.Rendering.HighDefinition;
                      to the imported model's scale, no shadow casting
           2026/11/18 A single top object is the model root (no extra file-name object above it)
           2026/11/22 SDF / height maps uncompressed; textures found by name with or without extension
+          2026/11/29 A material remap set by hand to a material of another folder is kept on re-export
 =====================================+
 */
 public class CSE_MayaPreviewExportImporter : AssetPostprocessor
@@ -227,14 +228,23 @@ public class CSE_MayaPreviewExportImporter : AssetPostprocessor
         }
 
         Dictionary<AssetImporter.SourceAssetIdentifier, UnityEngine.Object> map = importer.GetExternalObjectMap();
+        var kept = new List<string>();
         for (int i = 0; i < materials.Count && data != null && i < data.Length; i++)
         {
             if (materials[i] == null || data[i] == null || string.IsNullOrEmpty(data[i].asset)) continue;
             var id = new AssetImporter.SourceAssetIdentifier(typeof(Material), data[i].asset);
             if (map.TryGetValue(id, out UnityEngine.Object current) && current == materials[i]) continue;
+            // Set by hand to a material of another folder (Material/Test ...): kept. Clear it to use the export's again.
+            if (current is Material && FolderOf(current) != FolderOf(materials[i]))
+            {
+                kept.Add(data[i].asset + " -> " + AssetDatabase.GetAssetPath(current));
+                continue;
+            }
             importer.AddRemap(id, materials[i]);
             changed = true;
         }
+        if (kept.Count > 0)
+            Debug.Log("Maya Preview Import : 手で変えたマテリアルの割り当てはそのままにしました " + fbxPath + "\n  " + string.Join("\n  ", kept));
         // CS_ToonEyeReflection measures the eyes in a build too
         if (!importer.isReadable && materials.Exists(m => m != null && m.shader != null && m.shader.name == CS_ToonEyeReflection.EyeShader))
         {
@@ -243,6 +253,8 @@ public class CSE_MayaPreviewExportImporter : AssetPostprocessor
         }
         if (changed) importer.SaveAndReimport();
     }
+
+    private static string FolderOf(UnityEngine.Object asset) => Path.GetDirectoryName(AssetDatabase.GetAssetPath(asset)).Replace('\\', '/');
 
     // Outline parts: the preview sends the line width in world metres; the shader pushes the hull
     // out in object space, so it is divided by the scale of the renderer that uses it. The outline

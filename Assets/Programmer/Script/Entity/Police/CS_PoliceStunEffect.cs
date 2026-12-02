@@ -137,9 +137,6 @@ public class CS_PoliceStunEffect : NetworkBehaviour
             float angle = (spin + phase * 360.0f) * Mathf.Deg2Rad;
             float bob = Mathf.Sin((Time.time * _bobSpeed + phase) * Mathf.PI * 2.0f) * _bobHeight;
 
-            // 見た目の色が消されていたら(デバッグ表示が、警察の全部の見た目の色を戻すため)、付け直す
-            if (!_orbRenderers[i].HasPropertyBlock()) _orbRenderers[i].SetPropertyBlock(_propertyBlock);
-
             // 警察の向きに関係なく回るよう、ワールドの向きで位置を決める(親の回転は使わない)
             _orbs[i].position = _effectRoot.position + new Vector3(Mathf.Cos(angle), 0.0f, Mathf.Sin(angle)) * _radius + Vector3.up * bob;
         }

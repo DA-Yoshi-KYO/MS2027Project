@@ -104,8 +104,8 @@ public class CS_SoloAreaProgression : MonoBehaviour
         _instance = null;
     }
 
-    // エリアの制限時間(秒)
-    private float GetTimeLimit(int index)
+    // エリア(攻略順の番号。0から)の制限時間(秒)。リザルトのランク(残した時間の割合)にも使う
+    public float GetTimeLimit(int index)
     {
         if (index >= 0 && index < _timeLimits.Length && _timeLimits[index] > 0f) return _timeLimits[index];
         return _defaultTimeLimit;

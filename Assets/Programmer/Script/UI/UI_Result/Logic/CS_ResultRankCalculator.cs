@@ -5,6 +5,7 @@
  * ------------------------------------------------
  * 2026-11-28 | 初回作成
  * 2026-11-29 | 総合ランクを、エリアの点数の合計で決めるように変更
+ * 2026-12-02 | エリアのランクを、残り時間の割合で決めるように変更(吉田京志郎)
  * ================================================ */
 
 using System.Collections.Generic;
@@ -12,7 +13,7 @@ using UnityEngine;
 
 /// <summary>
 /// リザルトのランクを決める(状態を持たない計算だけのクラス)
-/// ・エリアごとのランク : クリアタイムを、エリアごとのしきい値と比べて決める
+/// ・エリアごとのランク : 制限時間のうち残した時間の割合を、しきい値と比べて決める
 /// ・総合のランク       : エリアごとのランクを点数(S=3、A=2、B=1、C=0)にして合計し、点数の境目と比べて決める
 ///                        例(境目が 7 / 5 / 3 の時): SSA(8点) → S、SAB(6点) → A
 /// ・クリアできなかったエリアは C として扱う
@@ -27,14 +28,15 @@ public static class CS_ResultRankCalculator
     /// <summary>
     /// 1エリアのランクを決める。
     /// ・クリアできていなければ C
-    /// ・クリアタイムがしきい値「以下」なら、そのランク(S → A → B の順に調べる)
+    /// ・残した時間の割合 = (制限時間 − クリアタイム) ÷ 制限時間
+    /// ・残した時間の割合がしきい値「以上」なら、そのランク(S → A → B の順に調べる)
     /// ・どれにも届かなければ C
     /// </summary>
     public static CSE_ResultRank EvaluateArea(
         CSO_ResultRankSettings settings,
-        int areaIndex,
         bool isCleared,
-        float clearSeconds)
+        float clearSeconds,
+        float timeLimitSeconds)
     {
         if (!isCleared)
         {
@@ -51,20 +53,29 @@ public static class CS_ResultRankCalculator
             return CSE_ResultRank.C;
         }
 
-        CSO_ResultRankSettings.AreaThreshold threshold =
-            settings.GetThreshold(areaIndex);
+        if (timeLimitSeconds <= 0f)
+        {
+            Debug.LogError(
+                $"{nameof(CS_ResultRankCalculator)}: " +
+                "エリアの制限時間が0以下です。Cにします。"
+            );
 
-        if (clearSeconds <= threshold.sSeconds)
+            return CSE_ResultRank.C;
+        }
+
+        float remainingRate = Mathf.Clamp01((timeLimitSeconds - clearSeconds) / timeLimitSeconds);
+
+        if (remainingRate >= settings.sRemainingRate)
         {
             return CSE_ResultRank.S;
         }
 
-        if (clearSeconds <= threshold.aSeconds)
+        if (remainingRate >= settings.aRemainingRate)
         {
             return CSE_ResultRank.A;
         }
 
-        if (clearSeconds <= threshold.bSeconds)
+        if (remainingRate >= settings.bRemainingRate)
         {
             return CSE_ResultRank.B;
         }

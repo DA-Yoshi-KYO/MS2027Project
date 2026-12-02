@@ -86,13 +86,13 @@ public class CS_SoloGameJudge : MonoBehaviour
         if (finishNow && _timer != null) _timer.FinishNow();
     }
 
-    // エリアごとの結果(守れたか・かかった秒数)を、攻略順に集める
+    // エリアごとの結果(守れたか・かかった秒数・制限時間)を、攻略順に集める
     private CS_SoloAreaTime[] CollectAreaTimes()
     {
         CS_SoloAreaTime[] times = new CS_SoloAreaTime[_progression.areaCount];
         for (int i = 0; i < times.Length; i++)
         {
-            times[i] = new CS_SoloAreaTime(_progression.IsAreaProtected(i), _progression.GetAreaSeconds(i));
+            times[i] = new CS_SoloAreaTime(_progression.IsAreaProtected(i), _progression.GetAreaSeconds(i), _progression.GetTimeLimit(i));
         }
         return times;
     }

@@ -25,6 +25,9 @@ using UnityEngine;
  * ・ソロではスコアを廃止した(目的は「全エリアの犯罪を止めろ」。Issue #485)。悪人を倒した時(レイドのボスの配分を含む)・警察に見つかった時の
  *   点数は0にして、回数だけを数える(リザルトで使うため)。呼び出し側(CS_PlayerScoring・警察・レイドのボス)はソロを気にしなくてよい
  *   犯罪を完遂された時・他プレイヤーを倒した時は今まで通り(Issueの対象外)
+ * ・奇襲の成功回数・SAの使用回数も数える(点数には入らない。リザルトの称号に使う)
+ *   奇襲: CS_PlayerAmbush.onAmbush(サーバー、またはオフラインで出る)で1回足す。巻き込んで倒した悪人は数えない
+ *   SA: CS_PlayerHide.onFlyBegin(本人の手元でだけ出る。グラップルも含む)で、サーバーへRPCで頼んで1回足す
  * ・オフライン(NetworkManagerが動いていない)のテストシーンでも単体で動く(playerNumberは既定値の0になる)
  */
 // ========================================
@@ -38,6 +41,8 @@ public class CS_PlayerResultDataHolder : NetworkBehaviour
     private readonly NetworkVariable<CS_ResultData.Score> _score = new NetworkVariable<CS_ResultData.Score>();
 
     private CS_Player _player;
+    private CS_PlayerAmbush _ambush;
+    private CS_PlayerHide _hide;
     private CS_ResultData _resultData;
     private CS_UIScoreModel _scoreModel;
 
@@ -47,6 +52,12 @@ public class CS_PlayerResultDataHolder : NetworkBehaviour
     private void Awake()
     {
         _player = GetComponent<CS_Player>();
+
+        // 奇襲の成功回数・SAの使用回数を数える(リザルトの称号に使う)
+        _ambush = GetComponent<CS_PlayerAmbush>();
+        _hide = GetComponent<CS_PlayerHide>();
+        if (_ambush != null) _ambush.onAmbush += HandleAmbush;
+        if (_hide != null) _hide.onFlyBegin += HandleFlyBegin;
     }
 
     private void OnEnable()
@@ -83,6 +94,8 @@ public class CS_PlayerResultDataHolder : NetworkBehaviour
 
     public override void OnDestroy()
     {
+        if (_ambush != null) _ambush.onAmbush -= HandleAmbush;
+        if (_hide != null) _hide.onFlyBegin -= HandleFlyBegin;
         ReleaseScoreModel();
         base.OnDestroy();
     }
@@ -138,16 +151,54 @@ public class CS_PlayerResultDataHolder : NetworkBehaviour
         Add(defeatPlayerScore: point, defeatPlayerCount: 1);
     }
 
+    // 奇襲が成功した時(点数には入らない。リザルトの称号に使う)
+    public void AddSurpriseAttack()
+    {
+        Add(surpriseAttackCount: 1);
+    }
+
+    // SAを使った時(グラップルを含む。点数には入らない。リザルトの称号に使う)
+    public void AddSaUse()
+    {
+        Add(saUseCount: 1);
+    }
+
     // 悪人撃破・警察に見つかった時の、遊び方に合わせた点数(ソロではスコアを廃止したので0。回数は数える。Issue #485)
     public static int GetModeScore(int point)
     {
         return CS_GameModeStore.isSolo ? 0 : point;
     }
 
+    // 奇襲が決まった時(サーバー、またはオフラインでだけ届く)。巻き込んで倒した悪人(onAmbushSplash)は数えない
+    private void HandleAmbush(CS_VillainHealth villain)
+    {
+        AddSurpriseAttack();
+    }
+
+    // SAで飛び始めた時(本人の手元でだけ届く)。数えるのはサーバーなので、クライアントからはRPCで頼む
+    private void HandleFlyBegin(CS_SAPoint point)
+    {
+        if (this.IsServerOrOffline())
+        {
+            AddSaUse();
+            return;
+        }
+
+        if (IsSpawned && IsOwner) AddSaUseRpc();
+    }
+
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+    private void AddSaUseRpc()
+    {
+        AddSaUse();
+    }
+
     // 今のScoreに足した新しいScoreを作って入れ直す(structなので、入れ直さないと同期されない)
+    // 奇襲・SAの回数も必ず引き継ぐ(省略すると0に戻るため)
     private void Add(
         int defeatVillainScore = 0, int foundByPoliceScore = 0, int crimeCompletedScore = 0, int defeatPlayerScore = 0,
-        int defeatVillainCount = 0, int foundByPoliceCount = 0, int crimeCompletedCount = 0, int defeatPlayerCount = 0)
+        int defeatVillainCount = 0, int foundByPoliceCount = 0, int crimeCompletedCount = 0, int defeatPlayerCount = 0,
+        int surpriseAttackCount = 0, int saUseCount = 0)
     {
         if (!this.IsServerOrOffline()) return;
 
@@ -160,7 +211,9 @@ public class CS_PlayerResultDataHolder : NetworkBehaviour
             current.defeatVillainCount + defeatVillainCount,
             current.foundByPoliceCount + foundByPoliceCount,
             current.crimeCompletedCount + crimeCompletedCount,
-            current.defeatPlayerCount + defeatPlayerCount);
+            current.defeatPlayerCount + defeatPlayerCount,
+            current.surpriseAttackCount + surpriseAttackCount,
+            current.saUseCount + saUseCount);
 
         // オフライン時はNetworkVariableの変更通知が届かないため、ここで直接反映する
         if (IsSpawned) return;

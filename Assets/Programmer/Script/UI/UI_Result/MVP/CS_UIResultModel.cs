@@ -99,7 +99,7 @@ public class CS_UIResultModel : CS_BaseModel
 
     /// <summary>
     /// エリアごとのクリアタイムから、ランクとタイムのまとめを作る
-    /// ・エリアごとのランク : しきい値と比べて決める(未クリアは C)
+    /// ・エリアごとのランク : 制限時間のうち残した時間の割合を、しきい値と比べて決める(未クリアは C)
     /// ・総合ランク         : エリアごとのランクの点数の合計(未クリアのエリアも C = 0点として含める)
     /// ・総合タイム         : エリアごとの秒数の合計(未クリアのエリアも含める)
     /// エリアごとのタイムが無ければ null
@@ -121,9 +121,9 @@ public class CS_UIResultModel : CS_BaseModel
 
             CSE_ResultRank rank = CS_ResultRankCalculator.EvaluateArea(
                 _rankSettings,
-                i,
                 time.isCleared,
-                time.seconds
+                time.seconds,
+                time.timeLimit
             );
 
             rows.Add(new CS_SoloAreaRow(i + 1, time.isCleared, time.seconds, rank));

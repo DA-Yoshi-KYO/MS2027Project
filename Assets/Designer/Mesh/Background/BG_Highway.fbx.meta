@@ -7,8 +7,18 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: M_BG_Highway_Asphalt
+    second: {fileID: 2100000, guid: d040b7122d68eba42b59b80a4d580b91, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_BG_Highway_Concrete
+    second: {fileID: 2100000, guid: ce754cc159e9ab34f88a5d1790326102, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: openPBR_shader1
-    second: {fileID: 2100000, guid: 9f42363e6799f4f458c80b23d4a94e6c, type: 2}
+    second: {fileID: 2100000, guid: e65538c4a1239b04d8a77a25ed7beb27, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

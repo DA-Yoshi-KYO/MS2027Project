@@ -4,8 +4,8 @@ using Unity.Netcode;
 using UnityEngine;
 
 /*
- * パリー(ブリンクのオートカウンター)を行うクラス
- * 攻撃が当たる直前にダッシュ(ブリンク)ボタンを押していれば、その攻撃を無効にして自動で反撃する
+ * パリー(ブリンクで攻撃をかわす)を行うクラス
+ * 攻撃が当たる直前にダッシュ(ブリンク)ボタンを押していれば、その攻撃を無効にして、少しの間無敵になる(反撃はしない)
  *
  * 制作者：　秋野翔太
  */
@@ -14,25 +14,21 @@ using UnityEngine;
 /*
  * メモ
  * ・仕様書「プレイヤー」のブリンク
- *   敵の攻撃に合わせていいタイミング(判定緩め)でブリンクボタンを押すと自動で反撃が行われる。
- *   この反撃を決めると警察すらスタンさせることができ、逃げることができる
+ *   敵の攻撃に合わせていいタイミング(判定緩め)でブリンクボタンを押すと、一定時間無敵フレームが発生し、警察の攻撃を回避できる
+ *   (以前は自動で反撃(ダメージ・ノックバック・警察と他プレイヤーのスタン)していたが、仕様変更でなくした。Issue #644)
  * ・誰でも簡単にできるよう、「攻撃が当たる瞬間」に判定する
  *   1. 操作している本人の手元でブリンクが始まった時(CS_Player.onDashStarted)に、サーバーへ知らせる(押した時刻を覚える)
  *   2. 攻撃が当たる瞬間(CS_PlayerHealth.TakeDamage)に、直前_parryWindow秒以内にブリンクを押していればパリー成功
  *      → その攻撃のダメージは無効になる(TryParryHitがtrueを返す)
- *   3. 成功すると、自分は少しの間無敵になり、攻撃してきた相手に反撃する。全員へ成功を知らせる
+ *   3. 成功すると、自分は_invincibleTime秒(既定0.6秒)無敵になる。全員へ成功を知らせる
  *      (onParried。演出はCS_PlayerParryEffect)
  *   悪人・他のプレイヤー・警察のどれの攻撃でも、同じ「当たる直前に押す」でパリーできる
  *   (悪人の溜め中など、早めに押しても受付時間内なら成功する。1回押すとパリーは1回だけ)
- * ・反撃する相手
+ * ・攻撃してきた相手(演出で相手の攻撃モーションを遅くするために、onParriedで渡す。反撃はしない)
  *   ダメージと一緒に攻撃者が渡される攻撃(他のプレイヤー・警察)はその相手
  *   攻撃者が渡されない攻撃(悪人)は、近くで攻撃判定を出している悪人を探す
  *   (CS_VillainCombatが公開している攻撃の段階・判定の中心を読むだけ。悪人のコードは変えていない)
- * ・反撃
- *   他のプレイヤー: _playerStunTime秒スタンさせる(CS_PlayerStun。攻撃も中断される)。_counterDamageのダメージも与える
- *   悪人: ノックバックさせて行動を止める(攻撃もキャンセルされる)。_counterDamageのダメージも与える
- *   警察: IStunnableを持っていればStun(_policeStunTime)を呼ぶ(警察側の対応が必要。CS_IStunnable.cs参照)
- *   反撃する相手が見つからない時も、ダメージの無効・無敵・演出は入る
+ *   相手が見つからない時も、ダメージの無効・無敵・演出は入る
  * ・自分の攻撃(爆弾など)で自分が受けたダメージはパリーしない
  * ・オンラインでは、ブリンクを押したことがサーバーに届くまでに少しかかるため、受付を長め(既定1秒。データ表「ブリンクのカウンター時間」)にしている
  * ・オフライン(NetworkManagerが動いていない)のテストシーンでも単体で動く
@@ -45,28 +41,21 @@ public class CS_PlayerParry : NetworkBehaviour
 {
     [Header("受付")]
     [SerializeField][Min(0f)] private float _parryWindow = 1f;       // 攻撃が当たる何秒前までにブリンクを押していれば成功か
-    [SerializeField][Min(0f)] private float _searchRadius = 4f;      // 反撃する悪人を探す範囲(m)
-    [SerializeField] private LayerMask _searchLayers = ~0;          // 反撃する悪人を探すレイヤー
+    [SerializeField][Min(0f)] private float _searchRadius = 4f;      // 攻撃してきた悪人を探す範囲(m。演出用)
+    [SerializeField] private LayerMask _searchLayers = ~0;          // 攻撃してきた悪人を探すレイヤー
 
     [Header("成功した時")]
     [SerializeField][Min(0f)] private float _invincibleTime = 0.6f;  // 無敵になる時間(秒)
-    [SerializeField][Min(0f)] private float _counterDamage = 1f;     // 反撃のダメージ(CS_PlayerStats.attackPowerを掛ける)
-    [SerializeField][Min(0f)] private float _counterKnockbackPower = 2f;   // 悪人を下がらせる強さ(1で通常攻撃と同じ)
-    [SerializeField][Min(0f)] private float _policeStunTime = 2f;    // 警察をスタンさせる時間(秒)
-    [SerializeField][Min(0f)] private float _playerStunTime = 1f;    // 他のプレイヤーをスタンさせる時間(秒)
 
     private const int _bufferSize = 32;
 
     private CS_Player _player;
     private CS_PlayerHealth _health;
-    private CS_PlayerStats _stats;
-    private CS_PlayerScoring _scoring;
     private readonly Collider[] _buffer = new Collider[_bufferSize];
     private Coroutine _invincibleCoroutine;
     private double _lastAttemptTime = double.MinValue;   // 最後にブリンクを押した時刻(サーバー、またはオフラインのみ)
-    private bool _hasWarnedNoStun;
 
-    // パリーに成功した時に、全クライアントで発生する(引数は反撃した相手。見つからなければnull。演出用)
+    // パリーに成功した時に、全クライアントで発生する(引数は攻撃してきた相手。見つからなければnull。演出用)
     public event Action<GameObject> onParried;
 
     public float parryWindow => _parryWindow;   // 受付時間(秒)
@@ -75,8 +64,6 @@ public class CS_PlayerParry : NetworkBehaviour
     {
         _player = GetComponent<CS_Player>();
         _health = GetComponent<CS_PlayerHealth>();
-        _stats = GetComponent<CS_PlayerStats>();
-        _scoring = GetComponent<CS_PlayerScoring>();
     }
 
     private void OnEnable()
@@ -139,7 +126,6 @@ public class CS_PlayerParry : NetworkBehaviour
 
         GameObject target = attacker != null ? attacker : FindNearbyAttackingVillain();
         StartInvincible();
-        if (target != null) Counter(target);
         NotifyParried(target);
         return true;
     }
@@ -195,58 +181,6 @@ public class CS_PlayerParry : NetworkBehaviour
     }
 
     // ========================================
-    // 反撃
-    // ========================================
-
-    // 相手に反撃する(プレイヤー: スタン + ダメージ / 悪人: ノックバック + ダメージ / 警察: スタン)
-    private void Counter(GameObject target)
-    {
-        CS_PlayerHealth player = target.GetComponentInParent<CS_PlayerHealth>();
-        if (player != null)
-        {
-            if (player.TryGetComponent(out IStunnable playerStun)) playerStun.Stun(_playerStunTime);
-            DealCounterDamage(player);
-            return;
-        }
-
-        CS_VillainHealth villain = target.GetComponentInParent<CS_VillainHealth>();
-        if (villain != null)
-        {
-            DealCounterDamage(villain);
-            CS_AttackHitDetector.TryKnockback(villain, transform.position, _counterKnockbackPower);
-            return;
-        }
-
-        IStunnable stunnable = target.GetComponentInParent<IStunnable>();
-        if (stunnable != null)
-        {
-            stunnable.Stun(_policeStunTime);
-            return;
-        }
-
-        if (!_hasWarnedNoStun)
-        {
-            _hasWarnedNoStun = true;
-            Debug.LogWarning($"CS_PlayerParry: {target.name} はIStunnableを実装していないため、スタンさせられません(警察側の対応待ち)", target);
-        }
-    }
-
-    // 反撃のダメージを与える。スコア(CS_PlayerScoring)があればそれを通し、倒したらスコアに入るようにする
-    private void DealCounterDamage(IDamageable target)
-    {
-        if (_counterDamage <= 0f) return;
-
-        float damage = _counterDamage * _stats.currentAttackPower;
-        if (_scoring != null)
-        {
-            _scoring.DealDamage(target, damage);
-            return;
-        }
-
-        target.TakeDamage(damage, gameObject);
-    }
-
-    // ========================================
     // 無敵
     // ========================================
 
@@ -286,7 +220,7 @@ public class CS_PlayerParry : NetworkBehaviour
         return Vector3.Distance(a, b);
     }
 
-    // 選択中に、反撃する悪人を探す範囲をシーンビューへ表示する(調整用)
+    // 選択中に、攻撃してきた悪人を探す範囲をシーンビューへ表示する(調整用)
     private void OnDrawGizmosSelected()
     {
         Gizmos.color = new Color(1f, 0.6f, 0.1f, 0.6f);

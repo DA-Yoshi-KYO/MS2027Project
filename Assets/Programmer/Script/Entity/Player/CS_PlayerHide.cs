@@ -342,14 +342,16 @@ public class CS_PlayerHide : NetworkBehaviour
             // 近すぎるSAポイントへは飛ばない(プレイヤーの位置から立つ位置までの距離。SAヒントUIと同じ測り方)
             if ((point.standPosition - transform.position).sqrMagnitude < _minimumSADistance * _minimumSADistance) continue;
 
-            Vector3 target = point.standPosition + Vector3.up * _pointHeight;
+            // 立つ位置が見えている必要のない種類(タワーからの降下)は、強調UIの位置が画面に映っていればよい
+            bool needsSight = point.needsSightToStandPoint;
+            Vector3 target = needsSight ? point.standPosition + Vector3.up * _pointHeight : point.markerTransform.position;
             if (!IsOnScreen(viewCamera, target)) continue;
 
             float angle = Vector3.Angle(cameraForward, target - viewCamera.transform.position);
             if (angle >= bestAngle) continue;
 
             // 壁などに隠れて、隠れられる箱が十分に見えていないハイドポイントには飛べない
-            if (!IsVisibleEnough(sightPosition, point, target)) continue;
+            if (needsSight && !IsVisibleEnough(sightPosition, point, target)) continue;
 
             best = point;
             bestAngle = angle;
@@ -421,7 +423,9 @@ public class CS_PlayerHide : NetworkBehaviour
 
         Vector3 toPoint = GetArrivePosition(_point) - _rigidbody.position;
         float distance = toPoint.magnitude;
-        if (distance <= _arriveDistance)
+        // 放さない種類は、次の物理フレームで届く距離まで来たら着いたとみなす(速いSAで、着く位置を行き過ぎて往復しないように)
+        float arriveDistance = _point.releaseDistanceRate > 0f ? _arriveDistance : Mathf.Max(_arriveDistance, _flySpeedNow * Time.fixedDeltaTime);
+        if (distance <= arriveDistance)
         {
             // 放す設定のあるSAポイント(グラップル)は、着いた時も5割で放した時と同じように、速度を残して放す(位置は合わせない)
             if (_point.releaseDistanceRate > 0f) ReleaseWithVelocity(distance);

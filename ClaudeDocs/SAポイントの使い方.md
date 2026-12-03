@@ -6,6 +6,7 @@ SAポイントの共通部分は `CS_SAPoint`(基底クラス)にあり、種類
 |:--|:--|:--|
 | ハイドポイント | `CS_HidePoint` | 物陰・高所など。飛んで来た後、隠れられる箱(HideBox)の中にいる間は隠れている扱い |
 | 信号機 | `CS_TrafficLightSAPoint` | 信号機の上など。飛ぶだけ(隠れている扱いにはならない) |
+| 上に乗る物 | `CS_PerchSAPoint` | 街灯の上など、信号機以外の飛び乗って立つ物。動きは信号機と同じ(飛ぶだけ) |
 | グラップル | `CS_GrappleSAPoint` | ロープで的へ引っ張られる(鳴潮の鉤縄が参考)。飛び始めの距離の5割(既定)まで引っ張られるか、着いたら、早い方で自動で放して、勢いを残したまま自由落下する(着地はさせない)。飛ぶだけ(隠れている扱いにはならない) |
 
 # ✍️ 置き方(共通)
@@ -23,6 +24,45 @@ SAポイントの共通部分は `CS_SAPoint`(基底クラス)にあり、種類
 # 🚦 信号機のプレハブ
 `Assets/Programmer/Prefab/Field/FieldElement/TrafficLight/TrafficLight.prefab`
 Cubeで作った仮の見た目です(柱 + 頭)。モデルができたら、`Pole`・`Head` を差し替えてください(`StandPoint` は頭の上、高さ8m)。
+
+# 💡 街灯のプレハブ
+`Assets/Programmer/Prefab/Field/FieldElement/StreetLight/StreetLight.prefab`
+SAで飛び乗って、頭の上に立てる街灯です(`CS_PerchSAPoint`)。沢山置く前提で、軽く描けるように作っています。
+
+| 子オブジェクト | 内容 |
+|:--|:--|
+| `Model` | 街灯のモデル(高さ8m)。メッシュは `StreetLights.fbx` の `Object3`、マテリアルは `MT_StreetLight`(HDRP/Lit) |
+| `Glow` | 頭の下の光る円盤(`MT_StreetLightGlow`。HDRP/Unlit、明るさ4倍)。影は落とさない |
+| `Collider` | 当たり判定。柱の CapsuleCollider と、頭の BoxCollider(この上に立つ)。MeshCollider は使わない |
+| `StandPoint` | 頭の上(高さ7.9m) |
+| `SAReachBox` | 20×10×20(信号機と同じ) |
+
+* 素材は `Assets/Programmer/PlaceholderAsset/StreetLights/` にあります。元は Asset Store の「Street Lights Pack」で、FBXには10種類入っていますが、使っているのは `Object3` だけです(インポートのScaleは 0.161792 = 高さ8m。Read/Write はオフ)
+* 灯りは Light を付けず、光るマテリアルだけです(レイトレGIで周りが少し照らされます)
+
+## 描画とカリング(沢山置くための設定)
+| 設定 | 内容 |
+|:--|:--|
+| まとめて描く | 全部の街灯が同じメッシュ・マテリアルなので、GPU Resident Drawer がまとめて描く。建物のような結合はしない(1本ずつ画面外を省けるように)。色を変えたい時もマテリアルを増やさず、`MaterialPropertyBlock` も使わない(まとめ描きが崩れるため) |
+| 遠くで消す | ルートの `LODGroup`(LODは1段だけ)。画面の高さの4%より小さくなったら描かない(縦の画角60°なら約170m先) |
+| レイトレ | `Model`・`Glow` の Ray Tracing Mode は `Static`(動かないので、毎フレーム作り直さない) |
+| 影 | `Model` だけ落とす。遠くの影は、HDRPの影の最大距離で切れる |
+
+* Mesh LOD(自動で作る簡略版)は使っていません。LODGroup と一緒に使うのは Unity が推奨していないためです。モデルが軽い(911ポリゴン)ので、遠くで消す方を選びました
+
+## 負荷の計測(2026-12-02)
+MainScene に計測用に500本を置き(10m以上離して、道の高さだけ)、同じ再生の中で3秒ごとに切り替えて比べました(6周。エディタ、RTX 3060 Ti)。
+
+| 状態 | 街の中(道に立つ) GPU中央値 | タワーの上 GPU中央値 |
+|:--|--:|--:|
+| 街灯なし | 46.6ms | 18.3ms |
+| 500本(今の設定) | 47.8ms | 17.9ms |
+| 500本・レイトレの対象外 | 46.5ms | 18.1ms |
+| 500本・遠くで消さない | 47.9ms | 17.9ms |
+
+* どの状態も差は約1ms以内で、ばらつきと区別できませんでした。500本なら、街灯の描画の負荷はほぼ無いと見てよいです
+* CPUの平均も、状態によって上下が揃わず(ばらつき±5ms程度)、差は読み取れませんでした
+* 街の中が重い(GPU約47ms)のは、街灯なしでも同じです(レイトレと建物の分)
 
 # 🪝 グラップル
 `Assets/Programmer/Prefab/Field/FieldElement/GrapplePoint/GrapplePoint.prefab`
@@ -197,14 +237,14 @@ SAの案内表示です。どちらも**自分の画面だけ**に出ます(通�
   * `MainScene` など、`UICanvas` に `GrappleArrow`・`SAPath` が入った本番シーンでの動き(`MainScene` には、グラップルの的も動くSAポイントも無いので、何も出ません)
 
 # 🆕 新しい種類を足す時
-1. `CS_SAPoint` を継承したクラスを作る(`CS_TrafficLightSAPoint` が最小の例)。
+1. `CS_SAPoint` を継承したクラスを作る(`CS_PerchSAPoint` が最小の例)。上に乗って立つだけの物なら、新しく作らずに `CS_PerchSAPoint` を使う。
 2. 隠れられる箱を持たせたい時だけ、`hasHideBox`・`Contains`・`GetHideBoxPoint` を上書きする(`CS_HidePoint` を参照)。
 3. プレハブを作り、`StandPoint` と `SAReachBox` を子に置いて、スクリプトに割り当てる。
 `CS_PlayerHide`・ハイドマーカーUIは、`CS_SAPoint` の一覧を見ているため、変更は要りません。
 
 # 🧪 テストシーン
 `Assets/Programmer/Scene/Test/ObjectTest/SATest.unity`
-プレイヤー・床・ビル代わりの箱・信号機3つ・ハイドポイント1つ・UICanvas を置いています(ネットワークなしで動かす想定)。
+プレイヤー・床・ビル代わりの箱・信号機3つ・ハイドポイント1つ・街灯1本(`StreetLight`。左へ12m・前へ2m)・UICanvas を置いています(ネットワークなしで動かす想定)。
 グラップルの的を、距離の違う位置に2つ置いています(足場は置いていません。飛ぶだけで着地はしません)。
 * `GrapplePoint_1`(遠い的。原点から前へ30m・高さ14m): 5割で放す。放した後は勢いを残して自由落下する
 * `GrapplePoint_2`(近い的。右へ8m・前へ4m・高さ8m): 5割で放す(遠い的と同じ挙動)

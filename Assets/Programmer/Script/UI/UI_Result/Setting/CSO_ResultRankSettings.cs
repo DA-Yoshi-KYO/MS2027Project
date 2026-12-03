@@ -5,18 +5,16 @@
  * ------------------------------------------------
  * 2026-11-28 | 初回作成
  * 2026-11-29 | 総合ランクの点数の境目を追加
+ * 2026-12-02 | エリアのランクを、残り時間の割合で決めるように変更(吉田京志郎)
  * ================================================ */
 
-using System;
-using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// ランクのしきい値(エリアごとのクリアタイムと、総合の点数)を入れておく ScriptableObject
-/// ・エリアごとに「何秒以内ならS / A / B」を決められる。それより遅ければC
+/// ランクのしきい値(エリアごとの残り時間の割合と、総合の点数)を入れておく ScriptableObject
+/// ・エリアは「制限時間のうち何割を残してクリアしたか」で S / A / B を決める(全エリア共通)。それより少なければC
+///   仕様書「ゲームループ」各エリアのクリア報酬: 50%以上残せばS、40%ならA、30%ならB、それ以下ならC
 /// ・総合は「エリアの点数の合計が何点以上ならS / A / B」を決められる。それより低ければC
-/// ・エリアは「並んでいる順番(0から)」で指定する。エリアの順番と、下のリストの順番を合わせる
-/// ・リストにないエリア番号は、_defaultThreshold を使う
 /// ・Project 右クリック > Create > Result > Result Rank Settings
 ///   → DB_ResultRankSettings ができる
 /// </summary>
@@ -24,60 +22,24 @@ using UnityEngine;
 public sealed class CSO_ResultRankSettings : ScriptableObject
 {
     // =========================================================
-    // エリア1つ分のしきい値
-    // =========================================================
-
-    /// <summary>
-    /// エリア1つ分の、ランクのしきい値(秒)。
-    /// クリアタイムが sSeconds 以下ならS、aSeconds 以下ならA、bSeconds 以下ならB、それより遅ければC。
-    /// </summary>
-    [Serializable]
-    public sealed class AreaThreshold
-    {
-        [Tooltip("Inspectorで見分けるための名前(コードでは使わない)")]
-        [SerializeField]
-        private string _label = "Area";
-
-        [Tooltip("この秒数以内でクリアしたらS")]
-        [Min(0f)]
-        [SerializeField]
-        private float _sSeconds = 60f;
-
-        [Tooltip("この秒数以内でクリアしたらA")]
-        [Min(0f)]
-        [SerializeField]
-        private float _aSeconds = 90f;
-
-        [Tooltip("この秒数以内でクリアしたらB。これより遅ければC")]
-        [Min(0f)]
-        [SerializeField]
-        private float _bSeconds = 120f;
-
-        public string label => _label;
-        public float sSeconds => _sSeconds;
-        public float aSeconds => _aSeconds;
-        public float bSeconds => _bSeconds;
-
-        /// <summary>S ≦ A ≦ B の順になるように直す(Sのしきい値が一番短くなければ矛盾するため)</summary>
-        public void Sanitize()
-        {
-            _sSeconds = Mathf.Max(0f, _sSeconds);
-            _aSeconds = Mathf.Max(_sSeconds, _aSeconds);
-            _bSeconds = Mathf.Max(_aSeconds, _bSeconds);
-        }
-    }
-
-    // =========================================================
     // Inspector
     // =========================================================
 
-    [Header("エリアごとのしきい値(エリアの並び順と同じ順番にする)")]
+    [Header("エリアのランク(制限時間のうち残した時間の割合。全エリア共通)")]
+    [Tooltip("残した時間の割合がこれ以上ならS(0.5 = 50%)")]
+    [Range(0f, 1f)]
     [SerializeField]
-    private List<AreaThreshold> _areaThresholds = new List<AreaThreshold>();
+    private float _sRemainingRate = 0.5f;
 
-    [Header("リストにないエリアに使うしきい値")]
+    [Tooltip("残した時間の割合がこれ以上ならA(0.4 = 40%)")]
+    [Range(0f, 1f)]
     [SerializeField]
-    private AreaThreshold _defaultThreshold = new AreaThreshold();
+    private float _aRemainingRate = 0.4f;
+
+    [Tooltip("残した時間の割合がこれ以上ならB(0.3 = 30%)。これより少なければC")]
+    [Range(0f, 1f)]
+    [SerializeField]
+    private float _bRemainingRate = 0.3f;
 
     [Header("総合ランクの点数の境目(エリアの点数 S=3、A=2、B=1、C=0 の合計)")]
     [Tooltip("合計点がこれ以上なら総合S")]
@@ -99,6 +61,15 @@ public sealed class CSO_ResultRankSettings : ScriptableObject
     // 取得
     // =========================================================
 
+    /// <summary>エリアSに必要な、残した時間の割合(0〜1)</summary>
+    public float sRemainingRate => _sRemainingRate;
+
+    /// <summary>エリアAに必要な、残した時間の割合(0〜1)</summary>
+    public float aRemainingRate => _aRemainingRate;
+
+    /// <summary>エリアBに必要な、残した時間の割合(0〜1)</summary>
+    public float bRemainingRate => _bRemainingRate;
+
     /// <summary>総合Sに必要な合計点</summary>
     public int overallSPoints => _overallSPoints;
 
@@ -108,34 +79,16 @@ public sealed class CSO_ResultRankSettings : ScriptableObject
     /// <summary>総合Bに必要な合計点</summary>
     public int overallBPoints => _overallBPoints;
 
-    /// <summary>
-    /// 指定したエリア番号のしきい値を返す。
-    /// リストにない番号(範囲外・空の要素)なら、既定のしきい値を返す。
-    /// </summary>
-    public AreaThreshold GetThreshold(int areaIndex)
-    {
-        if (areaIndex >= 0 &&
-            areaIndex < _areaThresholds.Count &&
-            _areaThresholds[areaIndex] != null)
-        {
-            return _areaThresholds[areaIndex];
-        }
-
-        return _defaultThreshold;
-    }
-
     // =========================================================
     // Inspector値の補正
     // =========================================================
 
     private void OnValidate()
     {
-        _defaultThreshold?.Sanitize();
-
-        for (int i = 0; i < _areaThresholds.Count; i++)
-        {
-            _areaThresholds[i]?.Sanitize();
-        }
+        // エリアの割合は S ≧ A ≧ B の順になるように直す(Sが一番多く残さないと矛盾するため)
+        _sRemainingRate = Mathf.Clamp01(_sRemainingRate);
+        _aRemainingRate = Mathf.Clamp(_aRemainingRate, 0f, _sRemainingRate);
+        _bRemainingRate = Mathf.Clamp(_bRemainingRate, 0f, _aRemainingRate);
 
         // 総合の点数は S ≧ A ≧ B ≧ 0 の順になるように直す
         _overallSPoints = Mathf.Max(0, _overallSPoints);

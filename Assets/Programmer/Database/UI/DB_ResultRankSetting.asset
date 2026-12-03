@@ -12,21 +12,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f7fb5d18676ce204090ec600d6e65045, type: 3}
   m_Name: DB_ResultRankSetting
   m_EditorClassIdentifier: Assembly-CSharp::CSO_ResultRankSettings
-  _areaThresholds:
-  - _label: 
-    _sSeconds: 60
-    _aSeconds: 90
-    _bSeconds: 120
-  - _label: 
-    _sSeconds: 60
-    _aSeconds: 90
-    _bSeconds: 120
-  - _label: 
-    _sSeconds: 60
-    _aSeconds: 90
-    _bSeconds: 120
-  _defaultThreshold:
-    _label: Area
-    _sSeconds: 60
-    _aSeconds: 90
-    _bSeconds: 120
+  _sRemainingRate: 0.5
+  _aRemainingRate: 0.4
+  _bRemainingRate: 0.3

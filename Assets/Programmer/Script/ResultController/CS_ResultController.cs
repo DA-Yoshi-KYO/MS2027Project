@@ -271,9 +271,9 @@ public class CS_ResultController : MonoBehaviour
                 0.8f,
                 new List<CS_SoloAreaTime>
                 {
-                    new CS_SoloAreaTime(true, 45f),
-                    new CS_SoloAreaTime(true, 85f),
-                    new CS_SoloAreaTime(false, 120f),
+                    new CS_SoloAreaTime(true, 45f, 120f),
+                    new CS_SoloAreaTime(true, 85f, 120f),
+                    new CS_SoloAreaTime(false, 120f, 120f),
                 }
             ));
         }

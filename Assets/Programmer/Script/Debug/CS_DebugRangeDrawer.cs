@@ -86,7 +86,7 @@ public class CS_DebugRangeDrawer : MonoBehaviour
 
     [SerializeField]
     [Tooltip("表示するか")]
-    private bool _isVisible = true;
+    private bool _isVisible = false;
 
     [SerializeField]
     [Tooltip("表示のON/OFFを切り替えるキー")]

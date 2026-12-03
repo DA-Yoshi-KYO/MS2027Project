@@ -3,7 +3,7 @@
     "name": "GrpMesh",
     "type": "Character",
     "scene": "C:/MS27/MS2027Project/Artist/Maya_Project/scenes/Chr_Giro_14.mb",
-    "exportedAt": "2026-11-29 06:54:14",
+    "exportedAt": "2026-11-30 16:37:26",
     "units": "FBX: centimetres, Y up (Maya). Transforms below: Unity metres",
     "fbx": "Mesh/Character/GrpMesh.fbx",
     "materialFolder": "Material/Character",
@@ -2714,6 +2714,56 @@
             },
             "mesh": "",
             "materials": [],
+            "mayaPath": ""
+        },
+        {
+            "name": "Mesh_Weapon",
+            "parent": 0,
+            "position": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "rotation": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0,
+                "w": 1.0
+            },
+            "scale": {
+                "x": 1.0,
+                "y": 1.0,
+                "z": 1.0
+            },
+            "mesh": "Mesh_Weapon",
+            "materials": [
+                10
+            ],
+            "mayaPath": "|Grp_Mesh|Mesh_Weapon|Mesh_WeaponShape"
+        },
+        {
+            "name": "Mesh_Weapon_Outline",
+            "parent": 117,
+            "position": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "rotation": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0,
+                "w": 1.0
+            },
+            "scale": {
+                "x": 1.0,
+                "y": 1.0,
+                "z": 1.0
+            },
+            "mesh": "Mesh_Weapon_Outline",
+            "materials": [
+                11
+            ],
             "mayaPath": ""
         }
     ],
@@ -6908,6 +6958,645 @@
                 }
             ],
             "textures": [
+                {
+                    "prop": "_OutlineWidthMask",
+                    "file": "",
+                    "textureName": "UnityWhite",
+                    "source": "",
+                    "normal": false,
+                    "linear": false,
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0
+                    },
+                    "offset": {
+                        "x": 0.0,
+                        "y": 0.0
+                    }
+                }
+            ],
+            "outlineWidth": 0.0024999999441206457
+        },
+        {
+            "name": "M_Lam_Weapon",
+            "asset": "MT_Character_MLamWeapon",
+            "shader": "Shader Graphs/SHG_NTE_Metal",
+            "maya": true,
+            "mayaSettings": "{\"version\":1,\"name\":\"M_Lam_Weapon\",\"shader\":\"Shader Graphs/SHG_NTE_Metal\",\"floats\":[{\"prop\":\"_CelBrightness\",\"value\":3.780134677886963},{\"prop\":\"_NTESaturation\",\"value\":2.753425359725952},{\"prop\":\"_CelShadowSoftness\",\"value\":0.34794554114341738},{\"prop\":\"_CelRimStrength\",\"value\":0.0},{\"prop\":\"_CelSpecStrength\",\"value\":5.0},{\"prop\":\"_CelShadowThreshold\",\"value\":0.8244297504425049},{\"prop\":\"_CelRimWidth\",\"value\":0.8114160895347595}],\"colors\":[{\"prop\":\"_CelSpecColor\",\"value\":{\"x\":1.0,\"y\":0.47619062662124636,\"z\":0.47619062662124636,\"w\":1.0}},{\"prop\":\"_ShadowColor\",\"value\":{\"x\":0.1619046926498413,\"y\":0.0,\"z\":0.0,\"w\":1.0}},{\"prop\":\"_CelRimColor\",\"value\":{\"x\":1.0,\"y\":1.0,\"z\":1.0,\"w\":1.0}}],\"vectors\":[],\"textures\":[]}",
+            "renderQueue": 2450,
+            "keywords": [
+                "_ALPHATEST_ON",
+                "_DOUBLESIDED_ON"
+            ],
+            "floats": [
+                {
+                    "prop": "_CelBrightness",
+                    "value": 3.780134677886963
+                },
+                {
+                    "prop": "_NTESaturation",
+                    "value": 2.753425359725952
+                },
+                {
+                    "prop": "_DeepShadowStrength",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_CelShadowThreshold",
+                    "value": 0.8244297504425049
+                },
+                {
+                    "prop": "_CelShadowSoftness",
+                    "value": 0.34794554114341738
+                },
+                {
+                    "prop": "_CelShadowSaturation",
+                    "value": 0.5
+                },
+                {
+                    "prop": "_CelCastShadowStrength",
+                    "value": 0.699999988079071
+                },
+                {
+                    "prop": "_LightSharpness",
+                    "value": 0.6000000238418579
+                },
+                {
+                    "prop": "_CelRimStrength",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_CelRimWidth",
+                    "value": 0.8114160895347595
+                },
+                {
+                    "prop": "_CelSpecStrength",
+                    "value": 5.0
+                },
+                {
+                    "prop": "_CelSpecSize",
+                    "value": 0.5
+                },
+                {
+                    "prop": "_SkyLight",
+                    "value": 0.20000000298023225
+                },
+                {
+                    "prop": "_BottomShade",
+                    "value": 0.30000001192092898
+                },
+                {
+                    "prop": "_BackFaceShade",
+                    "value": 0.6000000238418579
+                },
+                {
+                    "prop": "_DetailScale",
+                    "value": 600.0
+                },
+                {
+                    "prop": "_DetailStrength",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_FabricSheen",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_LightDirectionGiven",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_RenderQueueType",
+                    "value": 1.0
+                },
+                {
+                    "prop": "_AddPrecomputedVelocity",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_DepthOffsetEnable",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_ConservativeDepthOffsetEnable",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_TransparentWritingMotionVec",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_AlphaCutoffEnable",
+                    "value": 1.0
+                },
+                {
+                    "prop": "_TransparentSortPriority",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_UseShadowThreshold",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_DoubleSidedEnable",
+                    "value": 1.0
+                },
+                {
+                    "prop": "_DoubleSidedNormalMode",
+                    "value": 1.0
+                },
+                {
+                    "prop": "_DoubleSidedGIMode",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_TransparentDepthPrepassEnable",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_TransparentDepthPostpassEnable",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_PerPixelSorting",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_SurfaceType",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_BlendMode",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_SrcBlend",
+                    "value": 1.0
+                },
+                {
+                    "prop": "_DstBlend",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_DstBlend2",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_AlphaSrcBlend",
+                    "value": 1.0
+                },
+                {
+                    "prop": "_AlphaDstBlend",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_ZWrite",
+                    "value": 1.0
+                },
+                {
+                    "prop": "_TransparentZWrite",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_CullMode",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_EnableFogOnTransparent",
+                    "value": 1.0
+                },
+                {
+                    "prop": "_CullModeForward",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_TransparentCullMode",
+                    "value": 2.0
+                },
+                {
+                    "prop": "_OpaqueCullMode",
+                    "value": 2.0
+                },
+                {
+                    "prop": "_ZTestDepthEqualForOpaque",
+                    "value": 3.0
+                },
+                {
+                    "prop": "_ZTestTransparent",
+                    "value": 4.0
+                },
+                {
+                    "prop": "_TransparentBackfaceEnable",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_ShadowMatteFilter",
+                    "value": 2.313824024293138e-41
+                },
+                {
+                    "prop": "_EnableBlendModePreserveSpecularLighting",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_ExcludeFromTUAndAA",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_StencilRef",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_StencilWriteMask",
+                    "value": 6.0
+                },
+                {
+                    "prop": "_StencilRefDepth",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_StencilWriteMaskDepth",
+                    "value": 9.0
+                },
+                {
+                    "prop": "_StencilRefMV",
+                    "value": 32.0
+                },
+                {
+                    "prop": "_StencilWriteMaskMV",
+                    "value": 43.0
+                },
+                {
+                    "prop": "_StencilRefDistortionVec",
+                    "value": 4.0
+                },
+                {
+                    "prop": "_StencilWriteMaskDistortionVec",
+                    "value": 4.0
+                }
+            ],
+            "ints": [],
+            "colors": [
+                {
+                    "prop": "_BaseColor",
+                    "value": {
+                        "r": 1.0,
+                        "g": 1.0,
+                        "b": 1.0,
+                        "a": 1.0
+                    }
+                },
+                {
+                    "prop": "_DeepShadowColor",
+                    "value": {
+                        "r": 0.5499998927116394,
+                        "g": 0.15999993681907655,
+                        "b": 0.15999993681907655,
+                        "a": 1.0
+                    }
+                },
+                {
+                    "prop": "_EyeHighlightColor",
+                    "value": {
+                        "r": 1.0,
+                        "g": 1.0,
+                        "b": 1.0,
+                        "a": 1.0
+                    }
+                },
+                {
+                    "prop": "_ShadowColor",
+                    "value": {
+                        "r": 0.16190466284751893,
+                        "g": 0.0,
+                        "b": 0.0,
+                        "a": 1.0
+                    }
+                },
+                {
+                    "prop": "_CelRimColor",
+                    "value": {
+                        "r": 1.0,
+                        "g": 1.0,
+                        "b": 1.0,
+                        "a": 1.0
+                    }
+                },
+                {
+                    "prop": "_CelSpecColor",
+                    "value": {
+                        "r": 1.0,
+                        "g": 0.47619056701660159,
+                        "b": 0.47619056701660159,
+                        "a": 1.0
+                    }
+                },
+                {
+                    "prop": "_EmissionColor",
+                    "value": {
+                        "r": 1.0,
+                        "g": 1.0,
+                        "b": 1.0,
+                        "a": 1.0
+                    }
+                }
+            ],
+            "vectors": [
+                {
+                    "prop": "_MainLightDirection",
+                    "value": {
+                        "x": 0.0,
+                        "y": 1.0,
+                        "z": 0.0,
+                        "w": 0.0
+                    }
+                },
+                {
+                    "prop": "_DoubleSidedConstants",
+                    "value": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": -1.0,
+                        "w": 0.0
+                    }
+                }
+            ],
+            "textures": [
+                {
+                    "prop": "_BaseMap",
+                    "file": "Texture/Character/T_Giro_Weapon_BC.png",
+                    "textureName": "T_Giro_Weapon_BC.png",
+                    "source": "C:/MS27/MS2027Project/Artist/Maya_Project/sourceimages/Character/Tex_Giro/T_Giro_Weapon_BC.png",
+                    "normal": false,
+                    "linear": false,
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0
+                    },
+                    "offset": {
+                        "x": 0.0,
+                        "y": 0.0
+                    }
+                }
+            ],
+            "outlineWidth": 0.0
+        },
+        {
+            "name": "Outline_M_Lam_Weapon",
+            "asset": "MT_Character_OutlineMLamWeapon",
+            "shader": "Shader Graphs/SHG_Outline",
+            "maya": false,
+            "mayaSettings": "",
+            "renderQueue": 2450,
+            "keywords": [
+                "_ALPHATEST_ON",
+                "_DISABLE_SSR_TRANSPARENT",
+                "_DOUBLESIDED_ON",
+                "_NORMALMAP_TANGENT_SPACE"
+            ],
+            "floats": [
+                {
+                    "prop": "_OutlineWidth",
+                    "value": 0.25
+                },
+                {
+                    "prop": "_OutlineTexBlend",
+                    "value": 0.800000011920929
+                },
+                {
+                    "prop": "_OutlineTexDarken",
+                    "value": 0.550000011920929
+                },
+                {
+                    "prop": "_OutlineDepthPush",
+                    "value": 4.0
+                },
+                {
+                    "prop": "_OutlineMaxPixels",
+                    "value": 3.0
+                },
+                {
+                    "prop": "_RenderQueueType",
+                    "value": 1.0
+                },
+                {
+                    "prop": "_AddPrecomputedVelocity",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_DepthOffsetEnable",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_ConservativeDepthOffsetEnable",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_TransparentWritingMotionVec",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_AlphaCutoffEnable",
+                    "value": 1.0
+                },
+                {
+                    "prop": "_TransparentSortPriority",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_UseShadowThreshold",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_DoubleSidedEnable",
+                    "value": 1.0
+                },
+                {
+                    "prop": "_DoubleSidedNormalMode",
+                    "value": 1.0
+                },
+                {
+                    "prop": "_DoubleSidedGIMode",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_TransparentDepthPrepassEnable",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_TransparentDepthPostpassEnable",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_PerPixelSorting",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_SurfaceType",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_BlendMode",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_SrcBlend",
+                    "value": 1.0
+                },
+                {
+                    "prop": "_DstBlend",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_DstBlend2",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_AlphaSrcBlend",
+                    "value": 1.0
+                },
+                {
+                    "prop": "_AlphaDstBlend",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_ZWrite",
+                    "value": 1.0
+                },
+                {
+                    "prop": "_TransparentZWrite",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_CullMode",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_EnableFogOnTransparent",
+                    "value": 1.0
+                },
+                {
+                    "prop": "_CullModeForward",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_TransparentCullMode",
+                    "value": 2.0
+                },
+                {
+                    "prop": "_OpaqueCullMode",
+                    "value": 2.0
+                },
+                {
+                    "prop": "_ZTestDepthEqualForOpaque",
+                    "value": 3.0
+                },
+                {
+                    "prop": "_ZTestTransparent",
+                    "value": 4.0
+                },
+                {
+                    "prop": "_TransparentBackfaceEnable",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_EnableBlendModePreserveSpecularLighting",
+                    "value": 1.0
+                },
+                {
+                    "prop": "_ExcludeFromTUAndAA",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_StencilRef",
+                    "value": 0.0
+                },
+                {
+                    "prop": "_StencilWriteMask",
+                    "value": 6.0
+                },
+                {
+                    "prop": "_StencilRefDepth",
+                    "value": 1.0
+                },
+                {
+                    "prop": "_StencilWriteMaskDepth",
+                    "value": 9.0
+                },
+                {
+                    "prop": "_StencilRefMV",
+                    "value": 33.0
+                },
+                {
+                    "prop": "_StencilWriteMaskMV",
+                    "value": 43.0
+                },
+                {
+                    "prop": "_StencilRefDistortionVec",
+                    "value": 4.0
+                },
+                {
+                    "prop": "_StencilWriteMaskDistortionVec",
+                    "value": 4.0
+                }
+            ],
+            "ints": [],
+            "colors": [
+                {
+                    "prop": "_OutlineColor",
+                    "value": {
+                        "r": 0.0,
+                        "g": 0.0,
+                        "b": 0.0,
+                        "a": 1.0
+                    }
+                },
+                {
+                    "prop": "_OutlineTint",
+                    "value": {
+                        "r": 1.0,
+                        "g": 1.0,
+                        "b": 1.0,
+                        "a": 1.0
+                    }
+                },
+                {
+                    "prop": "_EmissionColor",
+                    "value": {
+                        "r": 1.0,
+                        "g": 1.0,
+                        "b": 1.0,
+                        "a": 1.0
+                    }
+                }
+            ],
+            "vectors": [
+                {
+                    "prop": "_DoubleSidedConstants",
+                    "value": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": -1.0,
+                        "w": 0.0
+                    }
+                }
+            ],
+            "textures": [
+                {
+                    "prop": "_BaseMap",
+                    "file": "Texture/Character/T_Giro_Weapon_BC.png",
+                    "textureName": "T_Giro_Weapon_BC.png",
+                    "source": "C:/MS27/MS2027Project/Artist/Maya_Project/sourceimages/Character/Tex_Giro/T_Giro_Weapon_BC.png",
+                    "normal": false,
+                    "linear": false,
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0
+                    },
+                    "offset": {
+                        "x": 0.0,
+                        "y": 0.0
+                    }
+                },
                 {
                     "prop": "_OutlineWidthMask",
                     "file": "",

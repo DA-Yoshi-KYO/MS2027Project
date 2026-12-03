@@ -22,6 +22,8 @@ using UnityEngine;
  *   シーンビューでは、このSAポイントか子(SAReachBox・StandPointなど)を選んでいる時に箱をギズモで描く
  * ・種類ごとの違いは、このクラスを継承して作る(例: 隠れられる箱を持つCS_HidePoint、飛ぶだけのCS_TrafficLightSAPoint)
  *   隠れられる箱を持つ種類は、Contains・hasHideBox・GetHideBoxPointを上書きする(持たない種類は何もしなくてよい)
+ *   強調UIを立つ位置以外に出したい種類はmarkerTransformを、立つ位置が見えなくても飛ばせたい種類はneedsSightToStandPointを上書きする
+ *   (タワーからの降下CS_TowerDescentSAPoint: 着く位置ははるか下なので、強調UIは屋上の壁際に出し、見えているかは見ない)
  * ・有効な間は一覧(activePoints)に登録する。1つのSAポイントに何人でも入れる
  * ・ネットワークの同期はしない(全員のフィールドに同じ位置で置かれている前提)
  */
@@ -50,6 +52,13 @@ public abstract class CS_SAPoint : MonoBehaviour
     public virtual float releaseHorizontalDistance => -1f; // 放した後に飛ぶ水平距離(m)。引っ張る速さに関係なく一定にする。負なら使わず、放した瞬間の速度をそのまま残す(releaseDragが0以下の時も使わない)
     public virtual float releaseUpSpeed => 0f;      // 放した時の上向きの速度(m/秒)。releaseHorizontalDistanceが0以上の時だけ使う(引っ張る速さに関係なく一定)
     public virtual float releaseDrag => 0f;        // 放した後の水平の勢いの減速率(毎秒e^(-減速率)の割合で弱める)。0なら減速せず、着地まで続く
+
+    // ========================================
+    // 強調UI・見えているかの判定(変えたい種類だけ上書きする。既定は今までと同じ)
+    // ========================================
+
+    public virtual Transform markerTransform => standTransform;   // 強調UI(SAのボタン)を出す位置。既定は立つ位置
+    public virtual bool needsSightToStandPoint => true;          // 立つ位置が画面に映っていて、壁に隠れていない時だけ飛べるか(タワーからの降下のように、見えない遠くへ飛ぶ種類はfalse)
 
     // ========================================
     // 隠れられる箱(持つ種類だけ上書きする)

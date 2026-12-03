@@ -62,7 +62,7 @@ public class CS_PlayerAIGuide : MonoBehaviour
     [SerializeField][Min(0f)] private float _firstDelay = 1.5f;       // ゲームが始まってから①を出すまで(秒)
     [SerializeField][Min(1f)] private float _storyInterval = 7f;      // ①〜④の間隔(秒。仕様: 5〜10秒刻み)
     [SerializeField][TextArea] private string _startLine1 = "警備に見つからないように、まずは生活エリアの犯罪を防いで！";
-    [SerializeField][TextArea] private string _startLine2 = "悪人を探し出すには、私のスキャン機能を活用してね！";
+    [SerializeField][TextArea] private string _startLine2 = "悪人を見つけたよ！ついてきて！";
     [SerializeField][TextArea] private string _startLine3 = "ステルスアクションを使えば、バレずにかっこいい移動ができるね！";
     [SerializeField][TextArea] private string _startLine4 = "悪人の頭上や背中側から、ド派手に奇襲を決めちゃえ！";
 

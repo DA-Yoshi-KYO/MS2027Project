@@ -49,7 +49,7 @@ public class CS_PlayerHideMarkerUI : MonoBehaviour
         if (_markerModel == null) BindMarkerUI();
 
         CS_SAPoint candidate = _hide.currentCandidate;
-        _markerModel.SetTarget(candidate != null ? candidate.standTransform : null);
+        _markerModel.SetTarget(candidate != null ? candidate.markerTransform : null);   // 強調UIはSAポイントが決めた位置に出す(既定は立つ位置。タワーからの降下は屋上の壁際)
     }
 
     // ハイドマーカーのModelを作って公開する

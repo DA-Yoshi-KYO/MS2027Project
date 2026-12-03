@@ -2784,13 +2784,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 5605954305242218552}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -1.1909397, y: 0.9, z: -0.0034697559}
+  m_LocalRotation: {x: 0.5539059, y: 0.4461022, z: 0.4315332, w: 0.55494165}
+  m_LocalPosition: {x: -1.1699357, y: 0.5225048, z: 0.00053030904}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 6362724421420153416}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: -179.99997, z: 90}
 --- !u!1773428102 &561346304043014488
 ParentConstraint:
   m_ObjectHideFlags: 0
@@ -2801,12 +2801,12 @@ ParentConstraint:
   m_Enabled: 1
   serializedVersion: 2
   m_Weight: 1
-  m_TranslationAtRest: {x: -1.1909397, y: 0.9, z: -0.0034697559}
-  m_RotationAtRest: {x: 0, y: 0, z: 0}
+  m_TranslationAtRest: {x: -1.1699362, y: 0.5225049, z: 0.0005303016}
+  m_RotationAtRest: {x: 13.282662, y: 90.6852, z: 89.179634}
   m_TranslationOffsets:
-  - {x: 0.4404939, y: 0, z: 0}
+  - {x: 0.06299886, y: 0.021003842, z: -0.0040000523}
   m_RotationOffsets:
-  - {x: 0, y: 179.99998, z: 90.000015}
+  - {x: -76.70002, y: -87.10038, z: 86.20021}
   m_AffectTranslationX: 1
   m_AffectTranslationY: 1
   m_AffectTranslationZ: 1
@@ -2814,7 +2814,7 @@ ParentConstraint:
   m_AffectRotationY: 1
   m_AffectRotationZ: 1
   m_Active: 1
-  m_IsLocked: 0
+  m_IsLocked: 1
   m_Sources:
   - sourceTransform: {fileID: 4455556689060753342}
     weight: 1

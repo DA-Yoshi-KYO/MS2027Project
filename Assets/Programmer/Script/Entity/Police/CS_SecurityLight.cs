@@ -8,6 +8,7 @@
  * 2026-12-04 | ライトの大きさに応じて、モデルの大きさと追跡の速さが変わるようにした
  * 2026-12-04 | 照らしている様子の表示をCS_SecurityLightBeamに任せ、点灯の状態などを公開した
  * 2026-12-04 | 大きいライトほど、モデルが高く飛ぶようにした
+ * 2026-12-04 | 追跡の同期と光の表示を、防犯カメラと共通にした
  * ================================================ */
 
 using System.Collections.Generic;
@@ -25,10 +26,10 @@ using UnityEngine;
 /// ・ライトが大きいほど、モデルが大きくなって高く飛び、追跡は遅くなる
 /// ・点灯・消灯を繰り返す設定にできる(消えている間は、照らされない。タイミングよく通り抜けるギミックに使う。追跡中は点いたまま)
 /// 普段の位置と点灯は同期された時刻から計算するので、全員の画面で同じ動きになる(NetworkObjectは不要)
-/// 追跡の開始・終了は、サーバーが決めて全員へ知らせる(CS_SecurityLightSync)
+/// 追跡の開始・終了は、サーバーが決めて全員へ知らせる(CS_SecurityChaseSync)
 /// 照らされたかの判定と点滅は各マシンで行い、警戒状態にするのはサーバー(またはオフライン)だけで行う
 /// </summary>
-public class CS_SecurityLight : MonoBehaviour
+public class CS_SecurityLight : MonoBehaviour, ISecurityChaser, ISecurityBeamSource
 {
     // 当たりを集める際に使い回すバッファ
     private readonly Collider[] _overlapBuffer = new Collider[16];
@@ -53,9 +54,17 @@ public class CS_SecurityLight : MonoBehaviour
     // 今、地面を照らしているか(追跡中は、点いたまま)
     public bool isShining => isChasing || IsLit(GetTime());
 
-    // 照らす円の直径(m)と、床の円盤の高さ(ライトの位置からの高さ)
-    public float diameter => _diameter;
-    public float discHeight => _disc != null ? _disc.localPosition.y : _discHeightOffset;
+    // 光の表示(CS_SecurityBeam)に渡す、円の直径(m)・円の中心(床の円盤の位置)・光が出る所(ドローンの下のレンズ)
+    public float beamDiameter => _diameter;
+    public Vector3 beamFloorCenter => transform.position + Vector3.up * (_disc != null ? _disc.localPosition.y : _discHeightOffset);
+    public Vector3 beamLensPosition => _model != null
+        ? _model.position + Vector3.down * (_lensDrop * _model.lossyScale.y)
+        : transform.position + Vector3.up * _lightHeight;
+    public float beamLensRadius => _model != null ? _lensRadius * _model.lossyScale.y : _lensRadius;
+
+    // モデルが元の大きさの時の、モデルの中心から下のレンズまでの長さと、レンズの半径(m)
+    private const float _lensDrop = 0.31f;
+    private const float _lensRadius = 0.15f;
 
     // 置かれた時の位置と向き(往復の基準)
     private Vector3 _originPosition = Vector3.zero;
@@ -160,7 +169,7 @@ public class CS_SecurityLight : MonoBehaviour
         ApplyDiscShape();
         ApplyModelSize();
 
-        _syncId = CS_SecurityLightSync.GetId(_originPosition);
+        _syncId = CS_SecurityChaseSync.GetId(_originPosition);
         if (_data != null) _chase = new CS_SecurityLightChase(_data, _diameter);
     }
 
@@ -172,14 +181,14 @@ public class CS_SecurityLight : MonoBehaviour
 
     private void OnEnable()
     {
-        CS_SecurityLightSync.Register(_syncId, this);
+        CS_SecurityChaseSync.Register(_syncId, this);
     }
 
     private void OnDisable()
     {
         _chase?.End();
         _isReturning = false;
-        CS_SecurityLightSync.Unregister(_syncId, this);
+        CS_SecurityChaseSync.Unregister(_syncId, this);
     }
 
     /// <summary>
@@ -228,7 +237,7 @@ public class CS_SecurityLight : MonoBehaviour
 
     private void Update()
     {
-        CS_SecurityLightSync.EnsureHandler();
+        CS_SecurityChaseSync.EnsureHandler();
 
         double time = GetTime();
         UpdateMovement(time);
@@ -266,14 +275,14 @@ public class CS_SecurityLight : MonoBehaviour
         if (!_canChase || isChasing || !_chase.CanChase(player)) return;
 
         ApplyChase(player, true);
-        CS_SecurityLightSync.Send(_syncId, player, true);
+        CS_SecurityChaseSync.Send(_syncId, player, true);
     }
 
     private void StopChase()
     {
         CS_PlayerHealth player = _chase.player;
         ApplyChase(player, false);
-        CS_SecurityLightSync.Send(_syncId, player, false);
+        CS_SecurityChaseSync.Send(_syncId, player, false);
     }
 
     /// <summary>

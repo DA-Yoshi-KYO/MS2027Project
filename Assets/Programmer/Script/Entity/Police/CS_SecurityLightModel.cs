@@ -54,12 +54,14 @@ public class CS_SecurityLightModel : MonoBehaviour
     // 色を入れ替える場所(見た目と、そのマテリアルの番号)と、色の番号
     private readonly List<(Renderer renderer, int slot, int color)> _colorSlots = new List<(Renderer, int, int)>();
 
+    private Renderer _propellerRenderer = null;
     private Vector3 _previousPosition = Vector3.zero;
     private bool _isShowingRed = false;
 
     private void Awake()
     {
         CollectColorSlots();
+        if (_propeller != null) _propellerRenderer = _propeller.GetComponentInChildren<Renderer>(true);
         SetFace(false);
         _previousPosition = transform.position;
     }
@@ -70,7 +72,8 @@ public class CS_SecurityLightModel : MonoBehaviour
         if (isRed != _isShowingRed) SetColor(isRed);
 
         SetFace((_blink != null && _blink.isFlashing) || (_light != null && _light.isChasing));
-        if (_propeller != null) _propeller.Rotate(Vector3.up, _propellerSpeed * Time.deltaTime, Space.World);
+        // プロペラは、画面に映っている時だけ回す
+        if (_propeller != null && (_propellerRenderer == null || _propellerRenderer.isVisible)) _propeller.Rotate(Vector3.up, _propellerSpeed * Time.deltaTime, Space.World);
         Turn();
     }
 

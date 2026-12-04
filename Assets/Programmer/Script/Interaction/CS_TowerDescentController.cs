@@ -25,8 +25,7 @@ using UnityEngine;
  *   3. 全エリアが決着したら(次のエリアが無い)、全部無効にする
  *   そのエリアの降下用SAポイントが無い時は、降下待ちにしない
  * ・エリアの制限時間は「降下して着地してから」数え始める仕様(Issue #647)
- *   制限時間はCS_SoloAreaProgression(悪人側)が数えているので、そちらで isDescentPending の間は数えないようにしてもらう
- *   (このクラスは悪人側のコードを変えていない。isDescentPending / onLanded / onDescentStarted を公開している)
+ *   制限時間はCS_SoloAreaProgression(悪人側)が数えていて、isDescentPending の間は数えない(そちらがこのクラスを見ている)
  * ・マルチではソロのフィールドが無効なので、このクラスは動かない
  */
 // ========================================
@@ -47,7 +46,7 @@ public class CS_TowerDescentController : MonoBehaviour
     private float _nextFindTime;
 
     public static CS_TowerDescentController instance => _instance;
-    public bool isDescentPending => _current != null;              // 降下して着地するのを待っている間か(この間はエリアの制限時間を数えない想定)
+    public bool isDescentPending => _current != null;              // 降下して着地するのを待っている間か(この間はエリアの制限時間を数えない)
     public event Action<CS_CrimeArea> onDescentStarted;             // 降下待ちが始まった時(そのエリア)
     public event Action<CS_CrimeArea> onLanded;                     // 降下して着地した時(そのエリア)
 

@@ -4,6 +4,7 @@
  * 制作者：宇留野陸斗
  * ------------------------------------------------
  * 2026-11-16 | 初回作成
+ * 2026-12-04 | 防犯カメラを置けるようにした
  * ================================================ */
 
 using System.Collections.Generic;
@@ -32,6 +33,7 @@ public static class CSED_PlacementState
         Drone,          // 巡回ドローンを置く(クリックで巡回ポイントを足す)
         Laser,          // 防犯レーザーを置く(始点と終点の2クリック)
         Light,          // ストリートライトを置く(クリックするたびに、経路の点を足す)
+        Camera,         // 防犯カメラを置く(壁をクリック。続けて床をクリックすると、視線のルートの点を足す)
         Delete,         // 置いた物を消す
     }
 
@@ -302,6 +304,66 @@ public static class CSED_PlacementState
         set => EditorPrefs.SetFloat(_prefix + "LightDiameter", value);
     }
 
+    // ---- 防犯カメラ ----
+
+    // カメラを、床から決まった高さに取り付けるか(falseなら、クリックした点の高さ)
+    public static bool cameraHeightAuto
+    {
+        get => EditorPrefs.GetBool(_prefix + "CameraHeightAuto", true);
+        set => EditorPrefs.SetBool(_prefix + "CameraHeightAuto", value);
+    }
+
+    public static float cameraHeight
+    {
+        get => EditorPrefs.GetFloat(_prefix + "CameraHeight", 5.0f);
+        set => EditorPrefs.SetFloat(_prefix + "CameraHeight", value);
+    }
+
+    public static float cameraDiameter
+    {
+        get => EditorPrefs.GetFloat(_prefix + "CameraDiameter", 7.0f);
+        set => EditorPrefs.SetFloat(_prefix + "CameraDiameter", value);
+    }
+
+    public static float cameraGazeSpeed
+    {
+        get => EditorPrefs.GetFloat(_prefix + "CameraGazeSpeed", 3.0f);
+        set => EditorPrefs.SetFloat(_prefix + "CameraGazeSpeed", value);
+    }
+
+    // ルートの点を置かない時の、視線が左右に往復する中心の、壁からの距離(m)と、往復する距離(m)
+    public static float cameraGazeForward
+    {
+        get => EditorPrefs.GetFloat(_prefix + "CameraGazeForward", 8.0f);
+        set => EditorPrefs.SetFloat(_prefix + "CameraGazeForward", value);
+    }
+
+    public static float cameraMoveDistance
+    {
+        get => EditorPrefs.GetFloat(_prefix + "CameraMoveDistance", 8.0f);
+        set => EditorPrefs.SetFloat(_prefix + "CameraMoveDistance", value);
+    }
+
+    // 視線を動かせる範囲の、水平の距離(m)と、正面を中心にした角度(度)
+    public static float cameraRangeRadius
+    {
+        get => EditorPrefs.GetFloat(_prefix + "CameraRangeRadius", 18.0f);
+        set => EditorPrefs.SetFloat(_prefix + "CameraRangeRadius", value);
+    }
+
+    public static float cameraRangeAngle
+    {
+        get => EditorPrefs.GetFloat(_prefix + "CameraRangeAngle", 160.0f);
+        set => EditorPrefs.SetFloat(_prefix + "CameraRangeAngle", value);
+    }
+
+    // 視線のルートを、最後から最初へ戻って周回させるか(falseなら、端で折り返して往復する)
+    public static bool cameraLoop
+    {
+        get => EditorPrefs.GetBool(_prefix + "CameraLoop", false);
+        set => EditorPrefs.SetBool(_prefix + "CameraLoop", value);
+    }
+
     // ---- 置く先の親(シーンの一番上から、/ で区切ったパス。無ければ、置く時に作る) ----
 
     // 置く先の親を決める種類(道具ごとに、別の親を設定できる)
@@ -317,6 +379,7 @@ public static class CSED_PlacementState
         Drone,          // 巡回ドローン
         Laser,          // 防犯レーザー
         Light,          // ストリートライト
+        Camera,         // 防犯カメラ
     }
 
     private const string _fieldPath = "Field/Field_Solo1/";
@@ -337,7 +400,8 @@ public static class CSED_PlacementState
             case GroupKind.Police: return _fieldPath + "Police";
             case GroupKind.Drone: return _fieldPath + "SecurityDrones";
             case GroupKind.Laser: return _fieldPath + "SecurityLasers";
-            default: return _fieldPath + "SecurityLights";
+            case GroupKind.Light: return _fieldPath + "SecurityLights";
+            default: return _fieldPath + "SecurityCameras";
         }
     }
 
@@ -393,6 +457,9 @@ public static class CSED_PlacementState
     // 今、経路の点を足している(まだ確定していない)ストリートライト
     public static CS_SecurityLight activeLight;
 
+    // 今、視線のルートの点を足している(まだ確定していない)防犯カメラ
+    public static CS_SecurityCamera activeCamera;
+
     // 置いた直後の、レーザーの棒を回す軸
     public enum LaserAxis
     {
@@ -423,6 +490,7 @@ public static class CSED_PlacementState
         activeSquad = null;
         activeDrone = null;
         activeLight = null;
+        activeCamera = null;
         activeLaser = null;
         hasPendingStart = false;
     }
@@ -430,7 +498,7 @@ public static class CSED_PlacementState
     /// <summary>
     /// 作業中(巡回ポイントを足している・2クリック目を待っている)かを返すメソッド
     /// </summary>
-    public static bool isWorking => activeFollower != null || activeSquad != null || activeDrone != null || activeLight != null || activeLaser != null || hasPendingStart;
+    public static bool isWorking => activeFollower != null || activeSquad != null || activeDrone != null || activeLight != null || activeCamera != null || activeLaser != null || hasPendingStart;
 
     // ---- 置いた物の一覧(プレハブへ反映するために覚えておく。スクリプトを再読み込みすると、空になる) ----
 

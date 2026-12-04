@@ -122,7 +122,6 @@ public class CSED_PlayerTuningWindow : EditorWindow
             new FieldDef("_dotSpacing", "点の間隔(m)", ""),
             new FieldDef("_heightFromGround", "地面からの高さ(m)", "地面や階段から、この高さに点を浮かべる"),
             new FieldDef("_preparePerFrame", "SAポイントを1フレームで調べる数", "SAポイントのつながりの下調べ。大きいほど早く終わるが、そのフレームが重くなる"),
-            new FieldDef("_buildMsPerFrame", "地域分けに1フレームで使う時間(ミリ秒)", "開始時にNavMeshを、歩いてつながる範囲に分ける処理。大きいほど早く終わるが、そのフレームが重くなる"),
         }),
         new Section("移動の手触り", typeof(CS_Player), new[]
         {

@@ -19,7 +19,7 @@ using UnityEngine;
  * ・_updateInterval秒ごとに、今の位置から行き先を選び直して経路を引き直す(追っていたグループを倒したら、次に近いグループへ移る)
  * ・自分の画面だけのもの。自分(isLocalPlayer)のプレイヤーだけで動き、通信はしない
  * ・SAポイントのつながりは、操作できるようになってから毎フレーム少しずつ調べる
- *   NavMeshの地域分け(1フレーム_buildMsPerFrameミリ秒まで)が終わってから、SAポイントを_preparePerFrame個ずつ
+ *   NavMeshの地域分け(別スレッドで計算する)が終わってから、SAポイントを_preparePerFrame個ずつ
  *   調べ終わるまでは、SAポイント経由の道は出ない(歩く道か、歩いて近づける所までの道になる)
  * ・点の大きさ・色はUICanvas側(ScanGuide)のViewで決める
  * ・CS_PlayerScanはこのクラスを知らない(外してもスキャンは動く)
@@ -41,7 +41,6 @@ public class CS_PlayerScanGuide : MonoBehaviour
 
     [Header("SAポイントの下調べ")]
     [SerializeField][Range(1, 32)] private int _preparePerFrame = 4;       // 1フレームで調べるSAポイントの数
-    [SerializeField][Range(0.5f, 10f)] private float _buildMsPerFrame = 2f; // NavMeshの地域分けに、1フレームで使う時間(ミリ秒)
 
     private CS_Player _player;
     private Collider _collider;
@@ -132,8 +131,8 @@ public class CS_PlayerScanGuide : MonoBehaviour
             _route = new CS_ScanGuideRoute(_regions, _graph);
         }
 
-        // 地域分けは数秒かかるので、毎フレーム少しずつ進める(出来るまでは、歩く道だけで案内する)
-        if (!_regions.Step(_buildMsPerFrame * 0.001f)) return;
+        // 地域分けは時間がかかるので、別スレッドで計算する(出来るまでは、歩く道だけで案内する)
+        if (!_regions.CheckReady()) return;
 
         _graph.Prepare(_preparePerFrame);
     }

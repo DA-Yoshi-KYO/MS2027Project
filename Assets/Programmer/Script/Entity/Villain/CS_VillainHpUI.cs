@@ -18,6 +18,7 @@ using UnityEngine;
  *   → サーバー・クライアント・オフラインのどれでも同じように表示できる
  * ・Modelは整数でHPを持つので、小数のHPは切り上げて表示する(HPが残っているのに0と表示されないように)
  * ・HPバーはWorld SpaceのCanvasなので、悪人と一緒に回らないよう毎フレームカメラと同じ向きにする
+ * ・カメラから_visibleDistanceより遠い時・カメラの後ろにいる時は、Canvasを止めて描画しない(悪人の数だけCanvasがあり、重いため)
  */
 // ========================================
 
@@ -28,6 +29,11 @@ public class CS_VillainHpUI : MonoBehaviour
     [Tooltip("カメラの方へ向けるHPバー(直下に置いたVillainHpBarCanvas)")]
     private Transform _hpBar;
 
+    [SerializeField][Min(1f)]
+    [Tooltip("HPバーを描く距離(m)。カメラからこれより遠い悪人のHPバーは描かない")]
+    private float _visibleDistance = 40f;
+
+    private Canvas _hpCanvas;       // HPバーのCanvas(遠い時・カメラの後ろにいる時は止める)
     private CS_VillainHealth _health;
     private CS_UIVillainHpModel _hpModel;
     private int _shownHp = -1;      // 今Modelに渡しているHP(-1 = まだ渡していない)
@@ -41,6 +47,7 @@ public class CS_VillainHpUI : MonoBehaviour
         _hpModel = new CS_UIVillainHpModel(1);
         _hpModel.Bind(transform);
 
+        if (_hpBar != null) _hpCanvas = _hpBar.GetComponent<Canvas>();
         if (_hpBar == null)
         {
             Debug.LogWarning("CS_VillainHpUI: Hp Bar が未設定のため、HPバーをカメラの方へ向けません", this);
@@ -85,6 +92,16 @@ public class CS_VillainHpUI : MonoBehaviour
         Camera mainCamera = Camera.main;
         if (mainCamera == null) return;
 
-        _hpBar.rotation = mainCamera.transform.rotation;
+        Transform view = mainCamera.transform;
+        bool isVisible = IsInView(view);
+        if (_hpCanvas != null && _hpCanvas.enabled != isVisible) _hpCanvas.enabled = isVisible;
+        if (isVisible) _hpBar.rotation = view.rotation;
+    }
+
+    // HPバーが、カメラの前の_visibleDistance以内にあるか
+    private bool IsInView(Transform view)
+    {
+        Vector3 toBar = _hpBar.position - view.position;
+        return toBar.sqrMagnitude <= _visibleDistance * _visibleDistance && Vector3.Dot(view.forward, toBar) > 0f;
     }
 }

@@ -19,6 +19,7 @@ GameObject:
   - component: {fileID: 1322390836251104681}
   - component: {fileID: 1932831348181218083}
   - component: {fileID: 5112860353659841120}
+  - component: {fileID: 5773372680805927288}
   m_Layer: 31
   m_Name: SecurityDrone
   m_TagString: Untagged
@@ -290,6 +291,27 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CS_RayTracingDistanceCull
   _radius: 15
   _checkInterval: 0.5
+--- !u!205 &5773372680805927288
+LODGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4031000000000000001}
+  serializedVersion: 2
+  m_LocalReferencePoint: {x: 0, y: 0.042874962, z: -0.023624286}
+  m_Size: 1.16
+  m_FadeMode: 0
+  m_AnimateCrossFading: 0
+  m_LastLODIsBillboard: 0
+  m_LODs:
+  - screenRelativeHeight: 0.012557373
+    fadeTransitionWidth: 0
+    renderers:
+    - renderer: {fileID: 8498668131625286315}
+    - renderer: {fileID: 7711079927889606266}
+    - renderer: {fileID: 3617879282615134173}
+  m_Enabled: 1
 --- !u!1001 &9212166849579713308
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -410,7 +432,7 @@ Animator:
   m_Enabled: 1
   m_Avatar: {fileID: 0}
   m_Controller: {fileID: 9100000, guid: 3a38f4cc7cf867540b5b31757f429db0, type: 2}
-  m_CullingMode: 0
+  m_CullingMode: 1
   m_UpdateMode: 0
   m_ApplyRootMotion: 0
   m_LinearVelocityBlending: 0

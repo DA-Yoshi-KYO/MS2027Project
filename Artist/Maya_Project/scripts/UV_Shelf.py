@@ -2,13 +2,17 @@
 """
 UV Quick Dock (horizontal shelf, icon + overlay label)
 - 横一列のシェルフ型 / アイコン + ラベル重ね表示
-- 「＋」ボタン: UVエディタのメニューから追加 / 空ボタン追加
+- 「＋」: UVエディタのメニューから追加 / 空ボタン追加
+- 「⚙」: 書き出し / 読み込み / 表示設定(アイコンサイズ・間隔)
 - Script Editorから中ボタンドラッグ&ドロップでも登録(ドロップ位置に挿入)
 - 右クリック: 編集 / アイコン変更 / 削除
+- 実行したコマンドはGキー(Repeat Last)で繰り返し可能
 """
+import base64
 import json
 import os
 import re
+import shutil
 import maya.cmds as cmds
 import maya.mel as mel
 import maya.OpenMayaUI as omui
@@ -23,13 +27,70 @@ except ImportError:
 WS_NAME = "uvQuickDockWorkspaceControl"
 PREF_DIR = cmds.internalVar(userPrefDir=True)
 USER_JSON = os.path.join(PREF_DIR, "uv_quick_dock_actions.json")
+SETTINGS_JSON = os.path.join(PREF_DIR, "uv_quick_dock_settings.json")
 ICON_DIR = os.path.join(PREF_DIR, "icons", "uv_quick_dock")
-ICON_SIZE = 50
-BTN_W = 46          # ボタン幅(ラベルが入る幅)
-BTN_H = 40          # ボタン高さ
-LABEL_PX = 9        # ラベルの文字サイズ(px)
-SPACING = 4
 PICKER_MAX = 600
+
+EXPORT_FORMAT = "uv_quick_dock"
+EXPORT_VERSION = 1
+ICON_EXTS = (".png", ".jpg", ".jpeg", ".svg", ".ico")
+ICON_FILE_MAX = 2 * 1024 * 1024  # 取り込むアイコン1枚あたりの上限
+
+# ----------------------------------------------------------------------
+# 表示設定
+# ----------------------------------------------------------------------
+ICON_MIN, ICON_MAX = 16, 64
+SPACING_MIN, SPACING_MAX = 0, 24
+DEFAULT_SETTINGS = {"icon_size": 28, "spacing": 4}
+SETTINGS = dict(DEFAULT_SETTINGS)
+
+
+def _clamp(v, lo, hi, default):
+    try:
+        return max(lo, min(hi, int(v)))
+    except (TypeError, ValueError):
+        return default
+
+
+def sanitize_settings(d):
+    d = d if isinstance(d, dict) else {}
+    return {"icon_size": _clamp(d.get("icon_size"), ICON_MIN, ICON_MAX,
+                                DEFAULT_SETTINGS["icon_size"]),
+            "spacing": _clamp(d.get("spacing"), SPACING_MIN, SPACING_MAX,
+                              DEFAULT_SETTINGS["spacing"])}
+
+
+def load_settings():
+    try:
+        with open(SETTINGS_JSON, "r", encoding="utf-8") as f:
+            SETTINGS.update(sanitize_settings(json.load(f)))
+    except Exception:
+        pass
+
+
+def save_settings():
+    with open(SETTINGS_JSON, "w", encoding="utf-8") as f:
+        json.dump(SETTINGS, f, ensure_ascii=False, indent=2)
+
+
+def icon_size():
+    return SETTINGS["icon_size"]
+
+
+def spacing():
+    return SETTINGS["spacing"]
+
+
+def btn_h():
+    return icon_size() + 12
+
+
+def btn_w():
+    return max(46, icon_size() + 18)
+
+
+def label_px():
+    return max(8, min(12, icon_size() // 3))
 
 
 def _exec(obj):
@@ -53,14 +114,15 @@ def resolve_icon(spec):
 
 def make_text_icon(label, text=True):
     """アイコン未指定時の代替タイル。ラベルを重ねる場合は文字なし(text=False)"""
-    pm = QtGui.QPixmap(ICON_SIZE, ICON_SIZE)
+    sz = icon_size()
+    pm = QtGui.QPixmap(sz, sz)
     pm.fill(QtGui.QColor(80, 90, 105))
     if text:
         p = QtGui.QPainter(pm)
         p.setPen(QtGui.QColor(235, 235, 235))
         f = p.font()
         f.setBold(True)
-        f.setPixelSize(int(ICON_SIZE * 0.45))
+        f.setPixelSize(int(sz * 0.45))
         p.setFont(f)
         p.drawText(pm.rect(), QtCore.Qt.AlignCenter, (label or "?")[:2])
         p.end()
@@ -85,14 +147,14 @@ class ShelfButton(QtWidgets.QToolButton):
             return
         p = QtGui.QPainter(self)
         f = p.font()
-        f.setPixelSize(LABEL_PX)
+        f.setPixelSize(label_px())
         f.setBold(True)
         p.setFont(f)
         fm = QtGui.QFontMetrics(f)
         text = fm.elidedText(self._short, QtCore.Qt.ElideRight, self.width() - 4)
         x = (self.width() - fm.horizontalAdvance(text)) // 2
         y = self.height() - fm.descent() - 3
-        p.setPen(QtGui.QColor(0, 0, 0, 230))  # 縁取りで視認性を確保
+        p.setPen(QtGui.QColor(0, 0, 0, 230))
         for dx, dy in ((1, 1), (-1, 1), (1, -1), (-1, -1), (0, 1), (1, 0)):
             p.drawText(QtCore.QPoint(x + dx, y + dy), text)
         p.setPen(QtGui.QColor(255, 255, 255))
@@ -173,16 +235,27 @@ def action(label, tip="", icon="", short=None):
 
 
 # ---- 組み込みボタンを足したい場合はここに @action で追加 ----------------
+# (@action で登録したボタンは、書き出し・Gキー繰り返しの対象外)
 
 
 # ----------------------------------------------------------------------
-# JSON保存
+# JSON保存 / 実行
 # ----------------------------------------------------------------------
 def _run_code(lang, code):
     if lang == "MEL":
         mel.eval(code)
     else:
         exec(code, {"cmds": cmds, "mel": mel, "__name__": "__uv_custom__"})
+
+
+def _to_repeat_string(lang, code):
+    """repeatLast に渡すMEL文字列を作る。Pythonは python("...") で包む"""
+    if lang == "MEL":
+        return code
+    body = "from maya import cmds, mel\n" + code
+    esc = (body.replace("\\", "\\\\").replace('"', '\\"')
+               .replace("\r", "").replace("\n", "\\n"))
+    return 'python("{}")'.format(esc)
 
 
 def _load_custom():
@@ -200,18 +273,9 @@ def _save_custom(items):
     with open(USER_JSON, "w", encoding="utf-8") as f:
         json.dump(items, f, ensure_ascii=False, indent=2)
 
-def _to_repeat_string(lang, code):
-    """repeatLast に渡すMEL文字列を作る。Pythonは python("...") で包む"""
-    if lang == "MEL":
-        return code
-    body = "from maya import cmds, mel\n" + code
-    esc = (body.replace("\\", "\\\\").replace('"', '\\"')
-               .replace("\r", "").replace("\n", "\\n"))
-    return 'python("{}")'.format(esc)
 
 def _guess_lang(code):
-    """ドロップ登録用の簡易判定。名前だけ('polyMapCut;'等)はMEL、
-    Pythonとして構文が通ればPython、通らなければMEL"""
+    """名前だけ('polyMapCut;'等)はMEL、Pythonとして構文が通ればPython、通らなければMEL"""
     if re.fullmatch(r"\s*[A-Za-z_]\w*\s*;?\s*", code):
         return "MEL"
     try:
@@ -227,6 +291,112 @@ def _default_label(code):
         if line and not line.startswith(("#", "//")):
             return line[:16]
     return "?"
+
+
+# ----------------------------------------------------------------------
+# 書き出し / 読み込み
+# ----------------------------------------------------------------------
+def _icon_file(spec):
+    """アイコン指定が実ファイルならそのパスを返す(内蔵 ':/' は空)"""
+    if not spec or spec.startswith(":"):
+        return ""
+    if os.path.isfile(spec):
+        return spec
+    p = os.path.join(ICON_DIR, spec)
+    return p if os.path.isfile(p) else ""
+
+
+def build_export(items):
+    """登録ボタン+表示設定を、他PCへ渡せる辞書にする。
+    画像ファイルのアイコンはbase64で埋め込み、内蔵(':/')は名前のまま"""
+    buttons = []
+    for d in items:
+        e = dict(d)
+        f = _icon_file(d.get("icon", ""))
+        if f:
+            try:
+                with open(f, "rb") as fp:
+                    data = fp.read()
+                name = os.path.basename(f)
+                e["icon"] = name
+                e["icon_data"] = {"name": name,
+                                  "b64": base64.b64encode(data).decode("ascii")}
+            except Exception as ex:
+                cmds.warning("アイコンの埋め込みに失敗: {} ({})".format(f, ex))
+        buttons.append(e)
+    return {"format": EXPORT_FORMAT, "version": EXPORT_VERSION,
+            "settings": dict(SETTINGS), "buttons": buttons}
+
+
+def parse_import(path):
+    """ファイルを検証して (buttons, settings or None) を返す。コードは実行しない"""
+    with open(path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    if not isinstance(data, dict) or data.get("format") != EXPORT_FORMAT:
+        raise ValueError("UV Quick Dock の書き出しファイルではありません")
+    raw = data.get("buttons")
+    if not isinstance(raw, list):
+        raise ValueError("buttons がありません")
+    buttons = []
+    for b in raw:
+        if not isinstance(b, dict) or not isinstance(b.get("code"), str) \
+                or not b["code"].strip():
+            continue
+        lang = b.get("lang") if b.get("lang") in ("Python", "MEL") \
+            else _guess_lang(b["code"])
+        label = b.get("label") if isinstance(b.get("label"), str) and b["label"] \
+            else _default_label(b["code"])
+        item = {"label": label, "icon": str(b.get("icon", "") or ""),
+                "lang": lang, "code": b["code"]}
+        if isinstance(b.get("short"), str):
+            item["short"] = b["short"]
+        if isinstance(b.get("icon_data"), dict):
+            item["icon_data"] = b["icon_data"]
+        buttons.append(item)
+    settings = sanitize_settings(data["settings"]) \
+        if isinstance(data.get("settings"), dict) else None
+    return buttons, settings
+
+
+def _store_icon(name, b64):
+    """埋め込みアイコンをICON_DIRへ保存し、保存したファイル名を返す(失敗時は空)"""
+    try:
+        name = str(name).replace("\\", "/").split("/")[-1]
+        name = re.sub(r"[^\w.\-]", "_", name)
+        stem, ext = os.path.splitext(name)
+        if ext.lower() not in ICON_EXTS or not stem:
+            return ""
+        data = base64.b64decode(b64)
+        if not data or len(data) > ICON_FILE_MAX:
+            return ""
+        if not os.path.isdir(ICON_DIR):
+            os.makedirs(ICON_DIR)
+        cand, n = name, 1
+        while os.path.exists(os.path.join(ICON_DIR, cand)):
+            with open(os.path.join(ICON_DIR, cand), "rb") as fp:
+                if fp.read() == data:     # 同一内容なら再利用
+                    return cand
+            cand = "{}_{}{}".format(stem, n, ext)
+            n += 1
+        with open(os.path.join(ICON_DIR, cand), "wb") as fp:
+            fp.write(data)
+        return cand
+    except Exception:
+        return ""
+
+
+def materialize_icons(buttons):
+    """埋め込みアイコンを保存し、iconをICON_DIR内のファイル名に差し替える"""
+    out = []
+    for b in buttons:
+        b = dict(b)
+        data = b.pop("icon_data", None)
+        if data:
+            saved = _store_icon(data.get("name", ""), data.get("b64", ""))
+            if saved:
+                b["icon"] = saved
+        out.append(b)
+    return out
 
 
 # ----------------------------------------------------------------------
@@ -380,7 +550,7 @@ class MenuImportDialog(QtWidgets.QDialog):
 
 
 # ----------------------------------------------------------------------
-# 編集ダイアログ
+# 編集 / 設定ダイアログ
 # ----------------------------------------------------------------------
 class EditDialog(QtWidgets.QDialog):
     def __init__(self, data, parent=None):
@@ -404,7 +574,7 @@ class EditDialog(QtWidgets.QDialog):
         browse = QtWidgets.QPushButton("ファイル")
         browse.clicked.connect(self._browse)
         self.preview = QtWidgets.QLabel()
-        self.preview.setFixedSize(ICON_SIZE + 8, ICON_SIZE + 8)
+        self.preview.setFixedSize(icon_size() + 8, icon_size() + 8)
         self.icon.textChanged.connect(self._update_preview)
         self.short.textChanged.connect(self._update_preview)
         row = QtWidgets.QHBoxLayout()
@@ -443,7 +613,8 @@ class EditDialog(QtWidgets.QDialog):
         ic = resolve_icon(self.icon.text().strip())
         if ic.isNull():
             ic = make_text_icon(self.label.text(), text=not self.short.text().strip())
-        self.preview.setPixmap(ic.pixmap(ICON_SIZE, ICON_SIZE))
+        sz = icon_size()
+        self.preview.setPixmap(ic.pixmap(sz, sz))
 
     def data(self):
         return {"label": self.label.text().strip(),
@@ -451,6 +622,38 @@ class EditDialog(QtWidgets.QDialog):
                 "icon": self.icon.text().strip(),
                 "lang": self.lang.currentText(),
                 "code": self.code.toPlainText()}
+
+
+class SettingsDialog(QtWidgets.QDialog):
+    def __init__(self, parent=None):
+        super(SettingsDialog, self).__init__(parent)
+        self.setWindowTitle("表示設定")
+        lay = QtWidgets.QFormLayout(self)
+        self.size = QtWidgets.QSpinBox()
+        self.size.setRange(ICON_MIN, ICON_MAX)
+        self.size.setSuffix(" px")
+        self.size.setValue(icon_size())
+        self.space = QtWidgets.QSpinBox()
+        self.space.setRange(SPACING_MIN, SPACING_MAX)
+        self.space.setSuffix(" px")
+        self.space.setValue(spacing())
+        lay.addRow("アイコンサイズ", self.size)
+        lay.addRow("アイコンの間隔", self.space)
+        reset = QtWidgets.QPushButton("初期値に戻す")
+        reset.clicked.connect(self._reset)
+        lay.addRow(reset)
+        bb = QtWidgets.QDialogButtonBox(
+            QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        lay.addRow(bb)
+
+    def _reset(self):
+        self.size.setValue(DEFAULT_SETTINGS["icon_size"])
+        self.space.setValue(DEFAULT_SETTINGS["spacing"])
+
+    def values(self):
+        return {"icon_size": self.size.value(), "spacing": self.space.value()}
 
 
 # ----------------------------------------------------------------------
@@ -464,23 +667,37 @@ class UVQuickDock(QtWidgets.QWidget):
 
         outer = QtWidgets.QVBoxLayout(self)
         outer.setContentsMargins(2, 2, 2, 2)
-        head = QtWidgets.QHBoxLayout()
-        head.setSpacing(SPACING)
-        outer.addLayout(head)
+        self.head = QtWidgets.QHBoxLayout()
+        outer.addLayout(self.head)
         outer.addStretch()
 
-        add = QtWidgets.QToolButton()
-        add.setText("＋")
-        add.setFixedSize(BTN_H, BTN_H)
-        add.setToolTip("ボタンを追加")
-        add.setPopupMode(QtWidgets.QToolButton.InstantPopup)
-        menu = QtWidgets.QMenu(add)
-        menu.addAction("UVエディタのメニューから追加...").triggered.connect(
+        # ＋ (追加)
+        self.add_btn = QtWidgets.QToolButton()
+        self.add_btn.setText("＋")
+        self.add_btn.setToolTip("ボタンを追加")
+        self.add_btn.setPopupMode(QtWidgets.QToolButton.InstantPopup)
+        m_add = QtWidgets.QMenu(self.add_btn)
+        m_add.addAction("UVエディタのメニューから追加...").triggered.connect(
             self.add_from_menu)
-        menu.addAction("空のボタンを追加 (コード直接入力)...").triggered.connect(
+        m_add.addAction("空のボタンを追加 (コード直接入力)...").triggered.connect(
             self.add_empty)
-        add.setMenu(menu)
-        head.addWidget(add, 0, QtCore.Qt.AlignTop)
+        self.add_btn.setMenu(m_add)
+
+        # ⚙ (書き出し/読み込み/設定)
+        self.gear_btn = QtWidgets.QToolButton()
+        self.gear_btn.setText("⚙")
+        self.gear_btn.setToolTip("書き出し / 読み込み / 表示設定")
+        self.gear_btn.setPopupMode(QtWidgets.QToolButton.InstantPopup)
+        m_gear = QtWidgets.QMenu(self.gear_btn)
+        m_gear.addAction("設定を書き出し...").triggered.connect(self.export_config)
+        m_gear.addAction("設定を読み込み...").triggered.connect(self.import_config)
+        m_gear.addSeparator()
+        m_gear.addAction("表示設定 (サイズ・間隔)...").triggered.connect(
+            self.edit_settings)
+        self.gear_btn.setMenu(m_gear)
+
+        self.head.addWidget(self.add_btn, 0, QtCore.Qt.AlignTop)
+        self.head.addWidget(self.gear_btn, 0, QtCore.Qt.AlignTop)
 
         self.scroll = QtWidgets.QScrollArea()
         self.scroll.setWidgetResizable(True)
@@ -488,16 +705,23 @@ class UVQuickDock(QtWidgets.QWidget):
         self.scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
         self.scroll.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
         self.scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
-        self.scroll.setFixedHeight(BTN_H + 10)
-        head.addWidget(self.scroll, 1)
+        self.head.addWidget(self.scroll, 1)
 
         self.area = QtWidgets.QWidget()
         self.row = QtWidgets.QHBoxLayout(self.area)
         self.row.setContentsMargins(2, 2, 2, 2)
-        self.row.setSpacing(SPACING)
         self.scroll.setWidget(self.area)
         self.setToolTip("Script Editorのテキストを中ボタンドラッグでここへ")
 
+        self.apply_metrics()
+
+    # ---- サイズ・間隔の反映 ----
+    def apply_metrics(self):
+        for b in (self.add_btn, self.gear_btn):
+            b.setFixedSize(btn_h(), btn_h())
+        self.head.setSpacing(spacing())
+        self.row.setSpacing(spacing())
+        self.scroll.setFixedHeight(btn_h() + 18)
         self.rebuild()
 
     def _all_actions(self):
@@ -521,6 +745,7 @@ class UVQuickDock(QtWidgets.QWidget):
         while self.row.count():
             self.row.takeAt(0)
 
+        sz = icon_size()
         for a in self._all_actions():
             short = a["short"]
             ic = resolve_icon(a["icon"])
@@ -528,9 +753,9 @@ class UVQuickDock(QtWidgets.QWidget):
                 ic = make_text_icon(a["label"], text=not short)
             b = ShelfButton(short)
             b.setIcon(ic)
-            b.setIconSize(QtCore.QSize(ICON_SIZE, ICON_SIZE))
+            b.setIconSize(QtCore.QSize(sz, sz))
             b.setToolButtonStyle(QtCore.Qt.ToolButtonIconOnly)
-            b.setFixedSize(BTN_W, BTN_H)
+            b.setFixedSize(btn_w(), btn_h())
             b.setToolTip(a["label"] + ("\n" + a["tip"] if a["tip"] else ""))
             b.clicked.connect(lambda _=False, a=a: self.run(a))
             if a["custom"]:
@@ -577,6 +802,82 @@ class UVQuickDock(QtWidgets.QWidget):
                 items.append(d)
                 _save_custom(items)
                 self.rebuild()
+
+    # ---- 表示設定 ----
+    def edit_settings(self):
+        dlg = SettingsDialog(self)
+        if _exec(dlg):
+            SETTINGS.update(sanitize_settings(dlg.values()))
+            save_settings()
+            self.apply_metrics()
+            try:  # ドック高さの更新を試みる(フラグの有無は未確認)
+                cmds.workspaceControl(WS_NAME, e=True, resizeHeight=btn_h() + 30)
+            except Exception:
+                pass
+
+    # ---- 書き出し / 読み込み ----
+    def export_config(self):
+        items = _load_custom()
+        if not items:
+            QtWidgets.QMessageBox.information(self, "書き出し", "登録されたボタンがありません。")
+            return
+        path, _ = QtWidgets.QFileDialog.getSaveFileName(
+            self, "設定を書き出し", "uv_quick_dock_export.json", "UV Quick Dock (*.json)")
+        if not path:
+            return
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(build_export(items), f, ensure_ascii=False, indent=2)
+            print("[UV Quick Dock] 書き出しました: {} ({}個)".format(path, len(items)))
+        except Exception as e:
+            cmds.warning("書き出しに失敗: {}".format(e))
+
+    def import_config(self):
+        path, _ = QtWidgets.QFileDialog.getOpenFileName(
+            self, "設定を読み込み", "", "UV Quick Dock (*.json)")
+        if not path:
+            return
+        try:
+            buttons, settings = parse_import(path)
+        except Exception as e:
+            QtWidgets.QMessageBox.warning(self, "読み込み失敗", str(e))
+            return
+        if not buttons:
+            QtWidgets.QMessageBox.information(self, "読み込み", "有効なボタンがありません。")
+            return
+
+        box = QtWidgets.QMessageBox(self)
+        box.setIcon(QtWidgets.QMessageBox.Warning)
+        box.setWindowTitle("読み込み確認")
+        box.setText("{}個のボタンを読み込みます。\n"
+                    "ボタンを押すと、ファイル内のコードがそのまま実行されます。"
+                    "信頼できる相手のファイルだけ読み込んでください。\n"
+                    "(下の「詳細」でコードを確認できます)".format(len(buttons)))
+        box.setDetailedText("\n\n".join(
+            "[{}] ({})\n{}".format(b["label"], b["lang"], b["code"]) for b in buttons))
+        b_add = box.addButton("追加", QtWidgets.QMessageBox.AcceptRole)
+        b_rep = box.addButton("置換 (現在のボタンを入れ替え)",
+                              QtWidgets.QMessageBox.DestructiveRole)
+        box.addButton("キャンセル", QtWidgets.QMessageBox.RejectRole)
+        _exec(box)
+        clicked = box.clickedButton()
+        if clicked not in (b_add, b_rep):
+            return
+
+        new = materialize_icons(buttons)
+        if clicked is b_rep:
+            if os.path.exists(USER_JSON):  # 置換前に退避
+                shutil.copyfile(USER_JSON, USER_JSON + ".bak")
+            items = new
+            if settings:
+                SETTINGS.update(settings)
+                save_settings()
+        else:
+            items = _load_custom() + new
+        _save_custom(items)
+        self.apply_metrics()
+        print("[UV Quick Dock] 読み込みました: {}個 ({})".format(
+            len(new), "置換" if clicked is b_rep else "追加"))
 
     # ---- 右クリック ----
     def custom_menu(self, a, btn, pos):
@@ -651,6 +952,7 @@ def find_uv_editor_control():
 
 
 def show():
+    load_settings()
     if not os.path.isdir(ICON_DIR):
         os.makedirs(ICON_DIR)
 
@@ -670,7 +972,7 @@ def show():
         print("UVエディタのworkspaceControlが見つかりません:")
         print(cmds.lsUI(type="workspaceControl"))
 
-    height = BTN_H + 30
+    height = btn_h() + 30
     try:
         cmds.workspaceControl(WS_NAME, initialHeight=height,
                               heightProperty="fixed", **kwargs)

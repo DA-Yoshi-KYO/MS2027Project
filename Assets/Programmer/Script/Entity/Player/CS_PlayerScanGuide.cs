@@ -23,6 +23,7 @@ using UnityEngine;
  *   調べ終わるまでは、SAポイント経由の道は出ない(歩く道か、歩いて近づける所までの道になる)
  * ・点の大きさ・色はUICanvas側(ScanGuide)のViewで決める
  * ・CS_PlayerScanはこのクラスを知らない(外してもスキャンは動く)
+ * ・今出している点の位置はguideDotsで取れる(AIガイドが点線に沿って先を飛ぶのに使う。Issue #649)
  */
 // ========================================
 
@@ -51,6 +52,8 @@ public class CS_PlayerScanGuide : MonoBehaviour
     private float _updateRemaining;     // 次に経路を引き直すまでの時間(秒)
 
     private readonly List<Vector3> _dots = new List<Vector3>();   // Modelへ渡す点(使い回す)
+
+    public IReadOnlyList<Vector3> guideDots => _dots;   // 今出している点の位置(ワールド。自分のプレイヤーから行き先へ順に並ぶ。消えている時は空)
 
     private void Awake()
     {
@@ -109,6 +112,7 @@ public class CS_PlayerScanGuide : MonoBehaviour
 
     private void UnbindGuideUI()
     {
+        _dots.Clear();
         if (_guideModel == null) return;
 
         _guideModel.Dispose();
@@ -138,6 +142,7 @@ public class CS_PlayerScanGuide : MonoBehaviour
     private void HideGuide()
     {
         _updateRemaining = 0f;
+        _dots.Clear();
         _guideModel.Hide();
     }
 

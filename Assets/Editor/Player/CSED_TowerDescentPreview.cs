@@ -1,4 +1,6 @@
 using UnityEditor;
+using UnityEditor.Animations;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Splines;
 
@@ -20,7 +22,17 @@ using UnityEngine.Splines;
  * ・軌道の上の位置はCS_PlayerTowerDescentFlight.EvaluateFootPosition、カメラはCS_PlayerTowerDescentCamera.TryGetPoseを使う
  *   (ゲームと同じ計算。値はPlayer.prefabに付いているものを毎回読むので、Inspectorで変えるとすぐ反映される)
  *   飛び始めの位置は軌道の始まりとして計算する(ゲームでは屋上のどこから飛んだかで、始めの少しだけ変わる)
+ * ・「カメラを動かす」をオンにすると、シーンビューは自由に動かせるままにして、その時間の降下カメラの位置・見る所にハンドルを出す
+ *   ドラッグすると、Player.prefabのCS_PlayerTowerDescentCameraの_cameraOffset・_lookOffsetを書き換える(SerializedObjectで書くのでCtrl+Zで戻せる)
+ *   カメラは着地点の高さ + Ground Clearanceより下へは行かないので、そこより下へ動かしたカメラは、ハンドルの位置と映る位置がずれる
+ * ・進む方は、ゲームと同じくCS_PlayerTowerDescentFlight.GetTravelDirection(飛び始めから着地点への水平の向き。途中で変わらない)
+ * ・固定カメラ(降下ポイントのfixedCamera。子の「DescentCamera」)がある時は、カメラ視点をその固定カメラからの絵にする
+ *   通り過ぎる時は、ゲームと同じ計算(CS_PlayerTowerDescentCamera.FindPassRate。軌道を細かく区切って一番近づく時)で求める。その後の揺れも同じ関数(GetShake)で出す
+ *   「カメラを動かす」の時は、固定カメラの映る範囲の枠だけ出す(固定カメラはいつもの移動・回転ツールで動かす)
+ *   「固定カメラを作る」で、今のプレビューのカメラの位置・向きに「DescentCamera」を子として作る(Undoで消せる)
+ * ・再生は「ループ」で最後から始めに戻って繰り返す。速さは0.5x・1x・2xから選ぶ(どちらもUnityを再起動するまで覚えておく)
  * ・複製はHideAndDontSave(Hierarchyに出ず、シーン・Prefabに保存されない)
+ * ・モーションはAnimatorのFallingの状態のSpeed・Cycle Offsetに合わせる(今はSpeed 0で、Cycle Offsetのポーズで止まる)
  * ・モーションはAnimationModeで姿勢を写すだけ(Animatorは動かさない)。オフにするとAnimationModeを止める
  */
 // ========================================
@@ -30,16 +42,22 @@ public static class CSED_TowerDescentPreview
 {
     private const string _playerPrefabPath = "Assets/Programmer/Prefab/Entity/Player/Player.prefab";
     private const string _fallingClipName = "Falling";
-    private const float _directionStep = 0.01f;     // 進む方を求める時に前後を見る、軌道の進み具合の幅
+    private const float _frustumLength = 1.5f;      // 「カメラを動かす」で出す、映る範囲の枠の長さ(m)
+    private const float _fixedFrustumLength = 4f;   // 固定カメラの映る範囲の枠の長さ(m)
 
     private static CS_TowerDescentSAPoint _point;   // プレビューしている降下用SAポイント
     private static bool _isPreviewing;
     private static float _timeRate;                  // 飛んだ時間の割合(0〜1)
     private static bool _isPlaying;                  // 再生ボタンで時間を進めているか
+    private static bool _isEditingCamera;            // 「カメラを動かす」: シーンビューを自由にして、カメラの位置・見る所のハンドルを出しているか
+    private static bool _isLooping;                  // 最後まで行ったら始めに戻って繰り返すか(プレビューを閉じても覚えておく)
+    private static float _playSpeed = 1f;            // 再生の速さ(倍。プレビューを閉じても覚えておく)
+    private static readonly float[] _playSpeeds = { 0.5f, 1f, 2f };
     private static double _lastTime;
 
     private static GameObject _model;                // プレビュー用のモデルの複製
     private static AnimationClip _fallingClip;
+    private static AnimatorState _fallingState;      // AnimatorのFallingの状態(SpeedとCycle Offsetをゲームと同じに使う。Speed 0ならポーズで止まる)
     private static Vector3 _modelOffset;             // プレイヤーの位置(体の中心)から見たモデルの位置
     private static Quaternion _modelRotation = Quaternion.identity;   // プレイヤーから見たモデルの向き
     private static float _footOffset;                // プレイヤーの位置から足元までの高さ
@@ -86,7 +104,7 @@ public static class CSED_TowerDescentPreview
         if (_point == null) return;
 
         Handles.BeginGUI();
-        GUILayout.BeginArea(new Rect(10f, sceneView.position.height - 150f, 300f, 120f), "降下のプレビュー", GUI.skin.window);
+        GUILayout.BeginArea(new Rect(10f, sceneView.position.height - 238f, 300f, 208f), "降下のプレビュー", GUI.skin.window);
 
         if (_point.descentPath == null)
         {
@@ -94,6 +112,8 @@ public static class CSED_TowerDescentPreview
         }
         else
         {
+            DrawFixedCameraRow(sceneView);
+
             bool previewing = GUILayout.Toggle(_isPreviewing, "カメラ視点");
             if (previewing != _isPreviewing)
             {
@@ -113,6 +133,20 @@ public static class CSED_TowerDescentPreview
                 }
                 GUILayout.Label(_timeRate.ToString("0.00"), GUILayout.Width(34f));
                 GUILayout.EndHorizontal();
+
+                // ループ・速さ
+                GUILayout.BeginHorizontal();
+                _isLooping = GUILayout.Toggle(_isLooping, "ループ", GUILayout.Width(60f));
+                foreach (float speed in _playSpeeds)
+                {
+                    bool selected = Mathf.Approximately(_playSpeed, speed);
+                    if (GUILayout.Toggle(selected, $"{speed:0.#}x", EditorStyles.miniButton, GUILayout.Width(40f)) && !selected) _playSpeed = speed;
+                }
+                GUILayout.EndHorizontal();
+
+                bool editing = GUILayout.Toggle(_isEditingCamera, "カメラを動かす(ハンドルで位置・見る所を変える)");
+                if (editing != _isEditingCamera) SetEditingCamera(sceneView, editing);
+
                 GUILayout.Label(_isPreviewing ? GetStatusText() : "オンにすると、降下カメラから見た絵になります");
             }
         }
@@ -121,6 +155,53 @@ public static class CSED_TowerDescentPreview
         Handles.EndGUI();
 
         if (_isPreviewing) UpdatePreview(sceneView);
+        else DrawFixedCameraFrustum();
+    }
+
+    // 固定カメラの行: 無ければ「固定カメラを作る」、あれば「選ぶ」
+    private static void DrawFixedCameraRow(SceneView sceneView)
+    {
+        Transform fixedCamera = _point.fixedCamera;
+        GUILayout.BeginHorizontal();
+        if (fixedCamera == null)
+        {
+            GUILayout.Label("カメラ: 付いて落ちる");
+            if (GUILayout.Button("固定カメラを作る", GUILayout.Width(110f))) CreateFixedCamera(sceneView);
+        }
+        else
+        {
+            GUILayout.Label($"カメラ: 固定({fixedCamera.name})");
+            if (GUILayout.Button("選ぶ", GUILayout.Width(50f))) Selection.activeGameObject = fixedCamera.gameObject;
+        }
+        GUILayout.EndHorizontal();
+    }
+
+    // 今のプレビューのカメラ(カメラ視点でなければシーンビューのカメラ)の位置・向きに、固定カメラを子として作る
+    private static void CreateFixedCamera(SceneView sceneView)
+    {
+        Transform cameraTransform = sceneView.camera != null ? sceneView.camera.transform : null;
+        Vector3 position = cameraTransform != null ? cameraTransform.position : _point.transform.position;
+        Quaternion rotation = cameraTransform != null ? cameraTransform.rotation : _point.transform.rotation;
+
+        GameObject cameraObject = new GameObject(CS_TowerDescentSAPoint.fixedCameraName);
+        StageUtility.PlaceGameObjectInCurrentStage(cameraObject);   // Prefabモードなら、その中に作る
+        Undo.RegisterCreatedObjectUndo(cameraObject, "固定カメラを作る");
+        Undo.SetTransformParent(cameraObject.transform, _point.transform, "固定カメラを作る");
+        cameraObject.transform.SetPositionAndRotation(position, rotation);
+
+        SerializedObject serialized = new SerializedObject(_point);
+        serialized.FindProperty("_fixedCamera").objectReferenceValue = cameraObject.transform;
+        serialized.ApplyModifiedProperties();
+    }
+
+    // 固定カメラの映る範囲の枠(置いた向きのまま)
+    private static void DrawFixedCameraFrustum()
+    {
+        Transform fixedCamera = _point.fixedCamera;
+        if (fixedCamera == null || !TryGetPlayerParts(out _, out CS_PlayerTowerDescentCamera camera)) return;
+
+        DrawFrustum(fixedCamera.position, fixedCamera.rotation, camera.fieldOfView, _fixedFrustumLength);
+        Handles.Label(fixedCamera.position, " 固定カメラ");
     }
 
     private static void TogglePlay()
@@ -136,7 +217,16 @@ public static class CSED_TowerDescentPreview
 
         Vector3 foot = GetFoot(flight, _timeRate);
         float height = foot.y - _point.standPosition.y;
-        string state = height <= camera.returnHeight ? "(ここからいつものカメラへ戻る)" : "";
+        string state;
+        if (_point.fixedCamera != null)
+        {
+            float sincePass = GetSincePass(flight, camera, _timeRate);
+            state = sincePass < 0f ? "" : sincePass >= camera.fixedReturnDelay ? "(戻り始める)" : "(通り過ぎた・揺れ)";
+        }
+        else
+        {
+            state = height <= camera.returnHeight ? "(ここからいつものカメラへ戻る)" : "";
+        }
         return $"{_timeRate * flight.duration:0.00}秒 / 地面から{height:0.0}m {state}";
     }
 
@@ -156,16 +246,26 @@ public static class CSED_TowerDescentPreview
         EditorApplication.update += OnEditorUpdate;
     }
 
+    // 「カメラを動かす」の切り替え。オンでシーンビューを元の位置へ戻して自由にし、オフで今の位置を覚えてからカメラ視点へ戻す
+    private static void SetEditingCamera(SceneView sceneView, bool editing)
+    {
+        _isEditingCamera = editing;
+        if (editing) RestoreView();
+        else SaveView(sceneView);
+    }
+
     private static void StopPreview()
     {
         EditorApplication.update -= OnEditorUpdate;
         _isPlaying = false;
+        bool wasEditing = _isEditingCamera;
+        _isEditingCamera = false;
 
         if (_model != null) Object.DestroyImmediate(_model);
         _model = null;
         if (AnimationMode.InAnimationMode()) AnimationMode.StopAnimationMode();
 
-        if (_isPreviewing) RestoreView();
+        if (_isPreviewing && !wasEditing) RestoreView();
         _isPreviewing = false;
     }
 
@@ -175,9 +275,15 @@ public static class CSED_TowerDescentPreview
         if (!TryGetPlayerParts(out CS_PlayerTowerDescentFlight flight, out _)) return;
 
         double now = EditorApplication.timeSinceStartup;
-        _timeRate = Mathf.Clamp01(_timeRate + (float)(now - _lastTime) / Mathf.Max(0.01f, flight.duration));
+        float next = _timeRate + (float)(now - _lastTime) * _playSpeed / Mathf.Max(0.01f, flight.duration);
         _lastTime = now;
-        if (_timeRate >= 1f) _isPlaying = false;
+        if (next < 1f) _timeRate = next;
+        else if (_isLooping) _timeRate = next % 1f;   // 最後まで行ったら始めに戻る
+        else
+        {
+            _timeRate = 1f;
+            _isPlaying = false;
+        }
         SceneView.RepaintAll();
     }
 
@@ -191,7 +297,24 @@ public static class CSED_TowerDescentPreview
 
         PlaceModel(foot, direction);
 
-        if (!camera.TryGetPose(foot, direction, _point.standPosition.y, out Vector3 cameraPosition, out Quaternion cameraRotation)) return;
+        Transform fixedCamera = _point.fixedCamera;
+        if (_isEditingCamera)
+        {
+            if (fixedCamera != null) DrawFixedCameraFrustum();
+            else DrawCameraHandles(camera, foot, direction);
+            return;
+        }
+
+        Vector3 cameraPosition;
+        Quaternion cameraRotation;
+        if (fixedCamera != null)
+        {
+            camera.TryGetFixedPose(fixedCamera, foot, direction, GetSincePass(flight, camera, _timeRate), out cameraPosition, out cameraRotation);
+        }
+        else if (!camera.TryGetPose(foot, direction, _point.standPosition.y, out cameraPosition, out cameraRotation))
+        {
+            return;
+        }
 
         sceneView.orthographic = false;
         SceneView.CameraSettings settings = sceneView.cameraSettings;
@@ -211,18 +334,78 @@ public static class CSED_TowerDescentPreview
         return CS_PlayerTowerDescentFlight.EvaluateFootPosition(path, _point.standPosition, start, flight.EvaluateProgress(timeRate), flight.startBlend);
     }
 
-    // 進む方(水平)。止まっている所では着地点の方
+    // 進む方(水平)。ゲームと同じく、飛び始め(軌道の始まり)から着地点への向きで、途中で変わらない
     private static Vector3 GetTravelDirection(CS_PlayerTowerDescentFlight flight, float timeRate)
     {
-        SplineContainer path = _point.descentPath;
-        Vector3 start = path.EvaluatePosition(0f);
-        float t = flight.EvaluateProgress(timeRate);
-        Vector3 before = CS_PlayerTowerDescentFlight.EvaluateFootPosition(path, _point.standPosition, start, Mathf.Clamp01(t - _directionStep), flight.startBlend);
-        Vector3 after = CS_PlayerTowerDescentFlight.EvaluateFootPosition(path, _point.standPosition, start, Mathf.Clamp01(t + _directionStep), flight.startBlend);
+        Vector3 start = _point.descentPath.EvaluatePosition(0f);
+        return CS_PlayerTowerDescentFlight.GetTravelDirection(start, _point.standPosition, _point.transform.forward);
+    }
 
-        Vector3 horizontal = Vector3.ProjectOnPlane(after - before, Vector3.up);
-        if (horizontal.sqrMagnitude < 0.0001f) horizontal = Vector3.ProjectOnPlane(_point.standPosition - start, Vector3.up);
-        return horizontal.sqrMagnitude > 0.0001f ? horizontal.normalized : Vector3.forward;
+    // 固定カメラ: timeRateの時の、通り過ぎてからの時間(秒。負なら通り過ぎていない)。ゲームと同じ計算(FindPassRate)で求める
+    private static float GetSincePass(CS_PlayerTowerDescentFlight flight, CS_PlayerTowerDescentCamera camera, float timeRate)
+    {
+        Transform fixedCamera = _point.fixedCamera;
+        if (fixedCamera == null) return -1f;
+
+        float passRate = camera.FindPassRate(rate => GetFoot(flight, rate), fixedCamera.position, GetTravelDirection(flight, 0f));
+        return timeRate >= passRate ? (timeRate - passRate) * flight.duration : -1f;
+    }
+
+    // ========================================
+    // カメラを動かす(ハンドル)
+    // ========================================
+
+    // 降下カメラの位置・見る所にハンドルを出し、動かしたらPlayer.prefabの値を書き換える
+    private static void DrawCameraHandles(CS_PlayerTowerDescentCamera camera, Vector3 foot, Vector3 direction)
+    {
+        Quaternion frame = CS_PlayerTowerDescentCamera.GetFrame(direction);
+        Vector3 cameraPosition = foot + frame * camera.cameraOffset;
+        Vector3 lookPosition = foot + frame * camera.lookOffset;
+
+        // 映る範囲の枠(実際の位置・向き。地面より下へは行かないので、ハンドルとずれることがある)
+        if (camera.TryGetPose(foot, direction, _point.standPosition.y, out Vector3 posePosition, out Quaternion poseRotation))
+        {
+            DrawFrustum(posePosition, poseRotation, camera.fieldOfView, _frustumLength);
+        }
+
+        Handles.color = Color.yellow;
+        Handles.DrawDottedLine(cameraPosition, lookPosition, 4f);
+        Handles.SphereHandleCap(0, lookPosition, Quaternion.identity, HandleUtility.GetHandleSize(lookPosition) * 0.15f, EventType.Repaint);
+        Handles.Label(cameraPosition, " カメラ");
+        Handles.Label(lookPosition, " 見る所");
+
+        EditorGUI.BeginChangeCheck();
+        Vector3 newCamera = Handles.PositionHandle(cameraPosition, frame);
+        Vector3 newLook = Handles.PositionHandle(lookPosition, frame);
+        if (!EditorGUI.EndChangeCheck()) return;
+
+        Quaternion inverse = Quaternion.Inverse(frame);
+        SerializedObject serialized = new SerializedObject(camera);
+        serialized.FindProperty("_cameraOffset").vector3Value = inverse * (newCamera - foot);
+        serialized.FindProperty("_lookOffset").vector3Value = inverse * (newLook - foot);
+        serialized.ApplyModifiedProperties();
+    }
+
+    // 映る範囲の枠(四角すい)を描く
+    private static void DrawFrustum(Vector3 position, Quaternion rotation, float fieldOfView, float length)
+    {
+        float aspect = SceneView.lastActiveSceneView != null && SceneView.lastActiveSceneView.camera != null ? SceneView.lastActiveSceneView.camera.aspect : 16f / 9f;
+        float halfHeight = Mathf.Tan(fieldOfView * 0.5f * Mathf.Deg2Rad) * length;
+        float halfWidth = halfHeight * aspect;
+
+        Vector3 center = position + rotation * Vector3.forward * length;
+        Vector3 right = rotation * Vector3.right * halfWidth;
+        Vector3 up = rotation * Vector3.up * halfHeight;
+        Vector3[] corners = { center + up - right, center + up + right, center - up + right, center - up - right };
+
+        Handles.color = Color.cyan;
+        for (int i = 0; i < corners.Length; i++)
+        {
+            Handles.DrawLine(position, corners[i]);
+            Handles.DrawLine(corners[i], corners[(i + 1) % corners.Length]);
+        }
+        // 画面の上の辺を太くする(どちらが上か分かるように)
+        Handles.DrawLine(corners[0], corners[1], 3f);
     }
 
     // ========================================
@@ -239,10 +422,13 @@ public static class CSED_TowerDescentPreview
         _modelOffset = prefab.transform.InverseTransformPoint(source.transform.position);
         _modelRotation = Quaternion.Inverse(prefab.transform.rotation) * source.transform.rotation;
         _fallingClip = FindClip(source.runtimeAnimatorController, _fallingClipName);
+        _fallingState = FindState(source.runtimeAnimatorController as AnimatorController, _fallingClipName);
 
         _model = Object.Instantiate(source.gameObject);
         _model.name = "TowerDescentPreviewModel";
         foreach (Transform child in _model.GetComponentsInChildren<Transform>(true)) child.gameObject.hideFlags = HideFlags.HideAndDontSave;
+        // 今開いている所(Prefabモードならその中)に置く。シーンに置くと、Prefabモードのシーンビューには映らない(保存はされない)
+        StageUtility.PlaceGameObjectInCurrentStage(_model);
 
         if (_fallingClip != null && !AnimationMode.InAnimationMode()) AnimationMode.StartAnimationMode();
     }
@@ -254,7 +440,11 @@ public static class CSED_TowerDescentPreview
         // モーションの姿勢を写してから、位置・向きを決める(モーションがルートを動かしても、置く位置は変わらない)
         if (_fallingClip != null && AnimationMode.InAnimationMode())
         {
-            float time = _timeRate * GetFlightDuration() % Mathf.Max(0.01f, _fallingClip.length);
+            // ゲームと同じく、Fallingの状態のCycle Offsetから始めてSpeed倍で進める(Speed 0ならCycle Offsetのポーズで止まる)
+            float length = Mathf.Max(0.01f, _fallingClip.length);
+            float speed = _fallingState != null ? _fallingState.speed : 1f;
+            float offset = _fallingState != null ? _fallingState.cycleOffset : 0f;
+            float time = Mathf.Repeat(offset * length + _timeRate * GetFlightDuration() * speed, length);
             AnimationMode.BeginSampling();
             AnimationMode.SampleAnimationClip(_model, _fallingClip, time);
             AnimationMode.EndSampling();
@@ -268,6 +458,20 @@ public static class CSED_TowerDescentPreview
     private static float GetFlightDuration()
     {
         return TryGetPlayerParts(out CS_PlayerTowerDescentFlight flight, out _) ? flight.duration : 1f;
+    }
+
+    private static AnimatorState FindState(AnimatorController controller, string stateName)
+    {
+        if (controller == null) return null;
+
+        foreach (AnimatorControllerLayer layer in controller.layers)
+        {
+            foreach (ChildAnimatorState child in layer.stateMachine.states)
+            {
+                if (child.state != null && child.state.name == stateName) return child.state;
+            }
+        }
+        return null;
     }
 
     private static AnimationClip FindClip(RuntimeAnimatorController controller, string clipName)

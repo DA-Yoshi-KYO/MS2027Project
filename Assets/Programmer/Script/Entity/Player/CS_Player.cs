@@ -166,6 +166,7 @@ public class CS_Player : NetworkBehaviour
     private float _lookScale = 1f;        // 視点の回転量の倍率(1で普段どおり)
     private float _lookSmoothTime;        // 視点の回転に付ける慣性の時間(秒。0で慣性なし)
     private Vector2 _smoothedLook;        // 慣性を付けた、1フレームの回転量
+    private bool _isLookLocked;           // 視点の操作を止めているか(タワーから降下している間。CS_PlayerTowerDescentFlightがSetLookLockedで切り替える)
 
     // 視点を向ける先(演出用。連続奇襲のスローの間、CS_PlayerAmbushEffectがSetLookTargetで次の奇襲対象を指定する)
     private Transform _lookTarget;        // 向ける先(nullなら向けない)
@@ -569,6 +570,13 @@ public class CS_Player : NetworkBehaviour
     public void ClearAimFacing()
     {
         _hasAimFacing = false;
+    }
+
+    // 視点の操作(マウス・スティック)を止める・戻す(CS_PlayerTowerDescentFlightが使う)。止めている間は視点を回さず、慣性の残りも消す
+    public void SetLookLocked(bool locked)
+    {
+        _isLookLocked = locked;
+        _smoothedLook = Vector2.zero;
     }
 
     // 運ばれている状態にする・戻す(CS_PlayerTowerCarryが使う)。運ばれている間は移動・攻撃・ジャンプ・ダッシュをしない
@@ -1002,6 +1010,13 @@ public class CS_Player : NetworkBehaviour
         }
 
         _moveInput = _moveAction.ReadValue<Vector2>();
+
+        // 視点の操作を止めている間は、視点を回さない(降下のカメラから戻った時に、向きがずれないように)
+        if (_isLookLocked)
+        {
+            _smoothedLook = Vector2.zero;
+            return;
+        }
 
         // マウスは「1フレームの移動量」なのでdeltaTimeを掛けない
         // スティックは「傾き」なので速度として扱いdeltaTimeを掛ける

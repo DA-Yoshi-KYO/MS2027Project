@@ -4,6 +4,7 @@
  * 制作者：宇留野陸斗
  * ------------------------------------------------
  * 2026-12-04 | 初回作成
+ * 2026-12-04 | 床のすき間を通った時に、視線がカメラの高さへ飛んで、がくがくするのを直した
  * ================================================ */
 
 using System.Collections.Generic;
@@ -119,7 +120,7 @@ public class CS_SecurityCamera : MonoBehaviour, ISecurityChaser, ISecurityBeamSo
     {
         BuildRoute();
         _syncId = CS_SecurityChaseSync.GetId(transform.position);
-        _gazePoint = GetPatrolPoint(GetTime());
+        _gazePoint = GetPatrolPoint(GetTime(), GetHomeFloorY());
     }
 
     private void OnEnable()
@@ -167,11 +168,11 @@ public class CS_SecurityCamera : MonoBehaviour, ISecurityChaser, ISecurityBeamSo
         {
             // 見失ったかは、サーバー(またはオフライン)だけが決めて、全員へ知らせる
             if (!CS_PoliceSquad.IsNetworkClientOnly() && IsLost(Time.deltaTime)) StopChase();
-            else if (_target != null) _gazePoint = OnFloor(_target.transform.position, _target.transform.position.y + 0.5f);
+            else if (_target != null) _gazePoint = OnFloor(_target.transform.position, _target.transform.position.y + 0.5f, _target.transform.position.y);
             return;
         }
 
-        Vector3 patrol = GetPatrolPoint(GetTime());
+        Vector3 patrol = GetPatrolPoint(GetTime(), _gazePoint.y);
         if (_isReturning)
         {
             _gazePoint = Vector3.MoveTowards(_gazePoint, patrol, _data.returnSpeed * Time.deltaTime);
@@ -287,17 +288,24 @@ public class CS_SecurityCamera : MonoBehaviour, ISecurityChaser, ISecurityBeamSo
         return forward.sqrMagnitude > 0.0001f ? forward.normalized : Vector3.forward;
     }
 
-    // 指定の高さから下を調べて、床の上の位置にする(床が無ければ、その高さのまま)
-    private static Vector3 OnFloor(Vector3 position, float fromY)
+    // 指定の高さから下を調べて、床の上の位置にする(床が見つからなければ、fallbackYの高さにする)
+    private static Vector3 OnFloor(Vector3 position, float fromY, float fallbackY)
     {
         Vector3 origin = new Vector3(position.x, fromY, position.z);
         bool isHit = Physics.Raycast(origin, Vector3.down, out RaycastHit hit, _floorSearchDepth,
             CS_PoliceLayers.obstacleLayers, QueryTriggerInteraction.Ignore);
-        return isHit ? hit.point : position;
+        return isHit ? hit.point : new Vector3(position.x, fallbackY, position.z);
+    }
+
+    // カメラの少し前の床の高さ(まだ視線の位置が無い時の、床の高さに使う)
+    private float GetHomeFloorY()
+    {
+        return OnFloor(transform.position + GetFlatForward() * 0.5f, transform.position.y, transform.position.y).y;
     }
 
     // 時刻から、普段の視線の位置を求める(範囲の中に収めて、床の上にする)
-    private Vector3 GetPatrolPoint(double time)
+    // 床の当たり判定のすき間などで床が見つからない時は、fallbackY(直前の床の高さ)を保つ
+    private Vector3 GetPatrolPoint(double time, float fallbackY)
     {
         Vector3 point;
         if (_route != null)
@@ -311,7 +319,7 @@ public class CS_SecurityCamera : MonoBehaviour, ISecurityChaser, ISecurityBeamSo
             float offset = _moveDistance > 0.0f ? Mathf.PingPong((float)(time * _gazeSpeed), _moveDistance) - _moveDistance * 0.5f : 0.0f;
             point = transform.position + GetFlatForward() * _gazeForward + direction.normalized * offset;
         }
-        return OnFloor(ClampToRange(point), transform.position.y);
+        return OnFloor(ClampToRange(point), transform.position.y, fallbackY);
     }
 
     // ルートの上の位置を求める(周回なら最後から最初へ戻り、往復なら端で折り返す)
@@ -358,8 +366,8 @@ public class CS_SecurityCamera : MonoBehaviour, ISecurityChaser, ISecurityBeamSo
     // 視線を動かせる範囲(扇形)と、視線の動きをSceneビューに表示する
     private void OnDrawGizmosSelected()
     {
-        Vector3 floor = OnFloor(transform.position + GetFlatForward() * 0.5f, transform.position.y);
-        Vector3 origin = new Vector3(transform.position.x, floor.y + 0.1f, transform.position.z);
+        float floorY = GetHomeFloorY();
+        Vector3 origin = new Vector3(transform.position.x, floorY + 0.1f, transform.position.z);
 
         Gizmos.color = new Color(0.3f, 0.7f, 1.0f, 0.9f);
         const int steps = 32;
@@ -378,7 +386,7 @@ public class CS_SecurityCamera : MonoBehaviour, ISecurityChaser, ISecurityBeamSo
         float length = _route != null ? _routeDistances[_routeDistances.Length - 1] : _moveDistance;
         for (int i = 0; i <= 8; i++)
         {
-            Vector3 point = GetPatrolPoint(_gazeSpeed > 0.0f ? length * i / 8.0f / _gazeSpeed : 0.0f);
+            Vector3 point = GetPatrolPoint(_gazeSpeed > 0.0f ? length * i / 8.0f / _gazeSpeed : 0.0f, floorY);
             Gizmos.DrawWireSphere(point, 0.2f);
             if (i == 0 || i == 8) Gizmos.DrawWireSphere(point, _diameter * 0.5f);
         }

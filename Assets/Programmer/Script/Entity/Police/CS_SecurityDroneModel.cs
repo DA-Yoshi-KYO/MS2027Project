@@ -38,6 +38,7 @@ public class CS_SecurityDroneModel : MonoBehaviour
     private Quaternion[] _fanBaseRotations = null;
     private float _fanAngle = 0.0f;
     private float _currentFanSpeed = 0.0f;
+    private Material[] _bodyMaterials = null;   // 本体のマテリアル
 
     [Header("＝＝＝ 顔 ＝＝＝")]
     [SerializeField]
@@ -96,6 +97,10 @@ public class CS_SecurityDroneModel : MonoBehaviour
     {
         CSE_SecurityDroneState state = _drone.state;
         UpdateFace(state);
+
+        // 画面に映っていない時は、飾りの動きを止める(見た目だけのものなので、止めても困らない)
+        if (_bodyRenderer != null && !_bodyRenderer.isVisible) return;
+
         UpdateSiren(state);
         UpdateFans(state);
     }
@@ -132,7 +137,9 @@ public class CS_SecurityDroneModel : MonoBehaviour
     // サイレンの1色を、点ける(マテリアル本来の色)・消す(光を消して暗くする)
     private void SetSirenLit(int materialIndex, bool isLit)
     {
-        Material[] materials = _bodyRenderer.sharedMaterials;
+        // sharedMaterialsは呼ぶたびに配列を作るので、最初の1回だけ取る
+        if (_bodyMaterials == null) _bodyMaterials = _bodyRenderer.sharedMaterials;
+        Material[] materials = _bodyMaterials;
         if (materialIndex >= materials.Length || materials[materialIndex] == null) return;
 
         if (isLit)

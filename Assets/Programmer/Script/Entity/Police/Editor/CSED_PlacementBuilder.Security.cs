@@ -4,6 +4,7 @@
  * 制作者：宇留野陸斗
  * ------------------------------------------------
  * 2026-11-16 | 初回作成
+ * 2026-12-04 | 防犯カメラを置けるようにした
  * ================================================ */
 
 using System.Collections.Generic;
@@ -12,7 +13,7 @@ using UnityEngine;
 using UnityEngine.AI;
 
 /// <summary>
-/// 配置ツールの、敵(悪人の出現点)・警察のグループ・巡回ドローン・防犯レーザー・ストリートライトを、作る・探す処理
+/// 配置ツールの、敵(悪人の出現点)・警察のグループ・巡回ドローン・防犯レーザー・ストリートライト・防犯カメラを、作る・探す処理
 /// 作りは、配置ツール(CSED_FieldMultiLayoutGenerator)が置く物と同じ
 /// </summary>
 public static partial class CSED_PlacementBuilder
@@ -23,6 +24,7 @@ public static partial class CSED_PlacementBuilder
     private const string _dronePrefabPath = _prefabFolder + "Security/SecurityDroneSpawner.prefab";
     private const string _laserPrefabPath = _prefabFolder + "Security/SecurityLaser.prefab";
     private const string _lightPrefabPath = _prefabFolder + "Security/SecurityLight.prefab";
+    private const string _cameraPrefabPath = _prefabFolder + "Security/SecurityCamera.prefab";
 
     // ---- 大きさ(配置ツールと同じ値) ----
     private const float _laserHeight = 1.0f;                 // レーザーの高さ(足元から。m)
@@ -32,14 +34,17 @@ public static partial class CSED_PlacementBuilder
     private const float _lightMaxDistance = 100.0f;          // ストリートライトが往復する距離の上限(m)
     private const float _widthProbe = 30.0f;                 // 通路の幅を測る時に、左右へ光線を飛ばす距離(m)
     private const float _snapRadius = 3.0f;                  // 警察の巡回ポイントを、歩ける場所へ合わせる半径(m)
+    private const float _wallProbe = 0.5f;                   // 防犯カメラの取り付け先を調べる時の、壁から離れる距離(m)
+    private const float _floorProbe = 60.0f;                 // 防犯カメラの下の床を調べる距離(m)
 
     /// <summary>
-    /// 置いた物の根になる物(警察のグループ・巡回ドローン・レーザー・ライト・悪人の出現点)かを判定するメソッド
+    /// 置いた物の根になる物(警察のグループ・巡回ドローン・レーザー・ライト・悪人の出現点・防犯カメラ)かを判定するメソッド
     /// </summary>
     private static bool IsSecurityRoot(Transform t)
     {
         return t.GetComponent<CS_PoliceSquad>() != null || t.GetComponent<CS_SecurityDroneSpawner>() != null || t.GetComponent<CS_SecurityLaser>() != null
-            || t.GetComponent<CS_SecurityLight>() != null || t.GetComponent<CS_VillainSpawnPoint>() != null;
+            || t.GetComponent<CS_SecurityLight>() != null || t.GetComponent<CS_VillainSpawnPoint>() != null
+            || t.GetComponent<CS_SecurityCamera>() != null;
     }
 
     private static T LoadPrefab<T>(string path) where T : Object
@@ -474,6 +479,94 @@ public static partial class CSED_PlacementBuilder
         SerializedObject serialized = new SerializedObject(light);
         serialized.FindProperty("_diameter").floatValue = diameter;
         serialized.ApplyModifiedProperties();
+    }
+
+    // =====================================================================
+    // 防犯カメラ
+    // =====================================================================
+
+    /// <summary>
+    /// クリックした壁の点から、防犯カメラの位置と向き(青い矢印が壁の外側)を求めるメソッド
+    /// 高さが自動なら、下の床から設定の高さにする(その高さに壁が無ければ、クリックした高さのまま)
+    /// </summary>
+    public static void GetCameraPose(Vector3 wallPoint, Vector3 wallNormal, out Vector3 position, out Quaternion rotation)
+    {
+        Vector3 normal = Vector3.ProjectOnPlane(wallNormal, Vector3.up).normalized;
+        position = wallPoint;
+        rotation = Quaternion.LookRotation(normal);
+        if (!CSED_PlacementState.cameraHeightAuto) return;
+
+        PhysicsScene physics = GetPhysicsScene();
+        if (!physics.Raycast(wallPoint + normal * _wallProbe, Vector3.down, out RaycastHit floor, _floorProbe, ~0, QueryTriggerInteraction.Ignore)) return;
+
+        Vector3 raised = new Vector3(wallPoint.x, floor.point.y + CSED_PlacementState.cameraHeight, wallPoint.z);
+        if (physics.Raycast(raised + normal * _wallProbe, -normal, out RaycastHit wall, _wallProbe * 2.0f, ~0, QueryTriggerInteraction.Ignore)) position = wall.point;
+    }
+
+    /// <summary>
+    /// 点が、カメラの視線を動かせる範囲(水平の距離と、正面からの角度)の中かを判定するメソッド
+    /// </summary>
+    public static bool IsInCameraRange(CS_SecurityCamera camera, Vector3 point)
+    {
+        SerializedObject serialized = new SerializedObject(camera);
+        float radius = serialized.FindProperty("_rangeRadius").floatValue;
+        float angle = serialized.FindProperty("_rangeAngle").floatValue;
+        Vector3 offset = Vector3.ProjectOnPlane(point - camera.transform.position, Vector3.up);
+        Vector3 forward = Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up);
+        return offset.magnitude <= radius && Vector3.Angle(forward, offset) <= angle * 0.5f;
+    }
+
+    /// <summary>
+    /// 壁に防犯カメラを置くメソッド。視線の大きさ・速さ・動かせる範囲は、設定の値を入れる
+    /// 視線のルートの点を足さなければ、正面の先を左右に往復する
+    /// </summary>
+    public static CS_SecurityCamera BeginCamera(Vector3 wallPoint, Vector3 wallNormal)
+    {
+        GameObject prefab = LoadPrefab<GameObject>(_cameraPrefabPath);
+        if (prefab == null) return null;
+
+        Transform group = GetGroup(CSED_PlacementState.GroupKind.Camera);
+        string cameraName = NextName(group, "SecurityCamera");
+        GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, group);
+        instance.name = cameraName;
+        GetCameraPose(wallPoint, wallNormal, out Vector3 position, out Quaternion rotation);
+        instance.transform.SetPositionAndRotation(position, rotation);
+
+        CS_SecurityCamera camera = instance.GetComponent<CS_SecurityCamera>();
+        SerializedObject serialized = new SerializedObject(camera);
+        serialized.FindProperty("_gazeForward").floatValue = CSED_PlacementState.cameraGazeForward;
+        serialized.FindProperty("_moveDirection").vector3Value = Vector3.right;
+        serialized.FindProperty("_moveDistance").floatValue = CSED_PlacementState.cameraMoveDistance;
+        serialized.FindProperty("_gazeSpeed").floatValue = CSED_PlacementState.cameraGazeSpeed;
+        serialized.FindProperty("_loopRoute").boolValue = CSED_PlacementState.cameraLoop;
+        serialized.FindProperty("_diameter").floatValue = CSED_PlacementState.cameraDiameter;
+        serialized.FindProperty("_rangeRadius").floatValue = CSED_PlacementState.cameraRangeRadius;
+        serialized.FindProperty("_rangeAngle").floatValue = CSED_PlacementState.cameraRangeAngle;
+        serialized.ApplyModifiedProperties();
+
+        Finish(instance, "防犯カメラを置く");
+        return camera;
+    }
+
+    /// <summary>
+    /// 防犯カメラに、視線のルートの点(床の点)を1つ足すメソッド(子の「RoutePoints」の、さらに子として並べる)
+    /// </summary>
+    public static void AddCameraPoint(CS_SecurityCamera camera, Vector3 floorPoint)
+    {
+        Transform routeRoot = camera.transform.Find(CS_SecurityCamera.routeRootName);
+        if (routeRoot == null)
+        {
+            GameObject root = new GameObject(CS_SecurityCamera.routeRootName);
+            root.transform.SetParent(camera.transform, false);
+            Undo.RegisterCreatedObjectUndo(root, "カメラのルートを作る");
+            routeRoot = root.transform;
+        }
+
+        GameObject point = new GameObject($"RoutePoint_{CountPoints(routeRoot)}");
+        point.transform.SetParent(routeRoot, false);
+        point.transform.position = floorPoint;
+        Undo.RegisterCreatedObjectUndo(point, "カメラの視線の点を足す");
+        EditorUtility.SetDirty(camera);
     }
 
     // =====================================================================

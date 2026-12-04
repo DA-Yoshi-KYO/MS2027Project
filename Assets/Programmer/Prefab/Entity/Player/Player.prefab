@@ -79,6 +79,7 @@ GameObject:
   - component: {fileID: 3300460165887165310}
   - component: {fileID: 1936167833307413430}
   - component: {fileID: 4170533431791597495}
+  - component: {fileID: 7364920185730426911}
   - component: {fileID: 4790209637242720914}
   m_Layer: 31
   m_Name: Player
@@ -910,10 +911,10 @@ MonoBehaviour:
   _aboveHeight: 1.5
   _villainLayers:
     serializedVersion: 2
-    m_Bits: 4294967295
+    m_Bits: 2147483648
   _obstacleLayers:
     serializedVersion: 2
-    m_Bits: 4294967295
+    m_Bits: 2147483647
   _clearRadius: 0.4
   _dashSpeed: 60
   _maxDashTime: 1
@@ -1492,6 +1493,13 @@ MonoBehaviour:
   _bobHeight: 0.08
   _bobSpeed: 0.8
   _turnSpeed: 360
+  _leadDistance: 5
+  _leadHeight: 0.1
+  _leadFollowTime: 0.25
+  _blockMask:
+    serializedVersion: 2
+    m_Bits: 2147483649
+  _bodyRadius: 0.25
   _carryOffset: {x: 0, y: 2.1, z: 0}
 --- !u!114 &3300460165887165310
 MonoBehaviour:
@@ -1523,7 +1531,6 @@ MonoBehaviour:
   _dotSpacing: 1
   _heightFromGround: 0.9
   _preparePerFrame: 4
-  _buildMsPerFrame: 2
 --- !u!114 &4170533431791597495
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1541,6 +1548,18 @@ MonoBehaviour:
   _iconPrefab: {fileID: 6809950262064474974, guid: 2cdaf67fe866f9d47b0afdcd876dccf0, type: 3}
   _iconWorldSize: 0.35
   _iconOffset: {x: 0, y: 0.55, z: 0}
+--- !u!114 &7364920185730426911
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1825699444668748530}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f70ff7c531458e34086bb7b2bf08661d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerAIGuideAlertIcon
 --- !u!114 &4790209637242720914
 MonoBehaviour:
   m_ObjectHideFlags: 0

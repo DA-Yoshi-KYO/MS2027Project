@@ -145,6 +145,8 @@ public class CS_PlayerScanHighlight : MonoBehaviour
 
             foreach (Renderer renderer in renderers)
             {
+                if (renderer == null || !renderer.isVisible) continue;   // 画面の外のものは描き直さない(壁に隠れているだけのものは描く)
+
                 targets.Add(new CS_ScanHighlightPass.Target { renderer = renderer, material = pair.Value, flash = flash });
             }
         }

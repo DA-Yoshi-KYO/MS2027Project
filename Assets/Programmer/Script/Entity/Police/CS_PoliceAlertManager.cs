@@ -11,6 +11,7 @@
  * 2026-11-09 | 警戒状態を、タイマーではなく、警察・巡回ドローンの実際の状態から決めてCS_PlayerAlertへ渡すようにした
  * 2026-11-13 | 復活後の無敵中のプレイヤーは、見つかっても警戒状態にせず、減点もしないようにした(仕様書「リスポーン」: この間は警察に視認されない。Issue #453)
  * 2026-11-28 | 悪人グループとプレイヤーの戦闘に駆け付ける警察を出すようにした(CS_PoliceBattleResponse。Issue #569)
+ * 2026-12-04 | 増援に、出した時点で見つかった場所へ向かう指示を渡すようにした(防犯レーザー・ライトで出た増援が、出てすぐ帰ることがないように)
  * ================================================ */
 
 using System.Collections.Generic;
@@ -30,8 +31,9 @@ using UnityEngine;
 ///   見つかっている間は追跡し、見失ったら周囲を探す(この動きはCS_PoliceBrainが行う)
 ///   見つかった場所が変わったら、付近の警察へ新しい場所を知らせる
 /// ・プレイヤーが警戒状態になった時(警戒状態でなかったプレイヤーが見つかった時)に、そのプレイヤーの近くへ増援の警察を出す
+///   警察に見つかった時も、防犯レーザー・ストリートライトに当たった時も、同じように出す
 ///   同じプレイヤーには、決められた間隔(reinforceCooldown)をあけないと出さない(短く解除される分、出しすぎないようにする)
-///   増援は、プレイヤーから見て、見つけた警察(防犯装置)の反対側に出る(挟む形)。警戒状態の間、そのプレイヤーの現在地を追い、
+///   増援は、プレイヤーから見て、見つけた警察(防犯装置)の反対側に出る(挟む形)。まず見つかった場所へ向かい、警戒状態の間はそのプレイヤーの現在地を追い、
 ///   警戒状態が解除されたら、追う標的も指示も無くなった時に帰還する
 /// ・警察に追跡されている間・巡回ドローンに見られている間・ストリートライトに照らされている間は、決められた秒数ごとに、決められた点数を
 ///   プレイヤーのスコアから引く(ReportExposureで知らせてもらう。途切れたら、数えた時間を捨てる)
@@ -321,16 +323,24 @@ public class CS_PoliceAlertManager : MonoBehaviour
     {
         if (_alertData == null) return;
 
-        if (!_states.TryGetValue(alert, out DispatchState state))
+        bool isNewAlert = !_states.TryGetValue(alert, out DispatchState state);
+        if (isNewAlert)
         {
-            // 警戒状態になった時に、増援を出す(解除されるまで、見つかるたびには出さない。短い間隔では出さない)
             state = new DispatchState(alert);
             _states.Add(alert, state);
-            if (CanSpawnReinforcements(player)) SpawnReinforcements(alert, player, finderPosition);
         }
         state.MarkActive();
+        UpdatePoint(state, player, position);
 
-        // 見つかった場所が大きく動いた時だけ、新しい場所として警察へ知らせ直す
+        // 警戒状態になった時に、増援を出す(解除されるまで、見つかるたびには出さない。短い間隔では出さない)
+        if (isNewAlert && CanSpawnReinforcements(player)) SpawnReinforcements(state, player, finderPosition);
+    }
+
+    /// <summary>
+    /// 見つかった場所を更新するメソッド(大きく動いた時だけ、新しい場所として警察へ知らせ直す)
+    /// </summary>
+    private void UpdatePoint(DispatchState state, CS_PlayerHealth player, Vector3 position)
+    {
         Vector3 offset = state.point != null ? position - state.point.position : Vector3.zero;
         offset.y = 0.0f;
         if (state.point != null && offset.sqrMagnitude <= _repointDistance * _repointDistance) return;
@@ -519,12 +529,12 @@ public class CS_PoliceAlertManager : MonoBehaviour
     /// <summary>
     /// 警戒状態になったプレイヤーから決められた距離の外縁に、増援の警察を出すメソッド
     /// プレイヤーから見て、見つけた警察の反対側(挟む形)に出す。複数いる時は、反対側の向きを中心に、決められた角度の間隔で左右に並べる
-    /// 増援は、警戒状態の間、そのプレイヤーの現在地を追う
+    /// 増援は、まず見つかった場所へ向かい、警戒状態の間はそのプレイヤーの現在地を追う
     /// </summary>
-    /// <param name="alert">プレイヤーの警戒状態</param>
+    /// <param name="state">プレイヤーへの指示の記録(見つかった場所を持っていること)</param>
     /// <param name="player">警戒状態になったプレイヤー</param>
     /// <param name="finderPosition">見つけた警察(防犯装置)の位置(分からなければnull。その時は向きをランダムにする)</param>
-    private void SpawnReinforcements(CS_PlayerAlert alert, CS_PlayerHealth player, Vector3? finderPosition)
+    private void SpawnReinforcements(DispatchState state, CS_PlayerHealth player, Vector3? finderPosition)
     {
         if (!_alertData.hasReinforcement) return;
 
@@ -552,7 +562,12 @@ public class CS_PoliceAlertManager : MonoBehaviour
             Quaternion rotation = toPlayer.sqrMagnitude > 0.01f ? Quaternion.LookRotation(toPlayer) : Quaternion.identity;
 
             CS_PoliceBrain police = CS_PoliceSpawnUtility.Spawn(_alertData.reinforcePolice, position, rotation);
-            police.Setting(new CS_PoliceInformantGroup(player, alert), speedTable, _alertData.reinforceStatus);
+            police.Setting(new CS_PoliceInformantGroup(player, state.alert), speedTable, _alertData.reinforceStatus);
+
+            // 出した時点で指示を渡す。防犯装置で出た時は、追っている警察がいないため、
+            // 指示を受ける前に「追う理由が無い」と判断して帰ってしまうことがないようにする
+            police.RequestRush(state.point);
+            state.dispatched.Add(police);
         }
     }
 

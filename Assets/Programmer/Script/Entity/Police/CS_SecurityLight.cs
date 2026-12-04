@@ -4,6 +4,8 @@
  * 制作者：宇留野陸斗
  * ------------------------------------------------
  * 2026-10-22 | 初回作成
+ * 2026-12-04 | 照らしたプレイヤーがメインストリートにいる限り、追いかけるようにした(仕様書「プレイヤーがライトに照らされた時の処理」)
+ * 2026-12-04 | ライトの大きさに応じて、モデルの大きさと追跡の速さが変わるようにした
  * ================================================ */
 
 using System.Collections.Generic;
@@ -17,8 +19,11 @@ using UnityEngine;
 ///   床が変わる場所を動けば、その時の一番高い床に円が乗る。照らされるのは、その床の上にいるプレイヤー
 ///   屋根がある場所では、屋根が一番高い床になるので、屋根の下にいるプレイヤーは照らされない(屋根の上にいれば照らされる)
 /// ・プレイヤーが照らされると、警察陣営を警戒状態にし、ライトが赤と青で点滅する(その後は元の色に戻る)
-/// ・点灯・消灯を繰り返す設定にできる(消えている間は、照らされない。タイミングよく通り抜けるギミックに使う)
-/// 位置と点灯は同期された時刻から計算するので、全員の画面で同じ動きになる(NetworkObjectは不要)
+/// ・照らしたプレイヤーがメインストリートにいる限り、追いかける(CS_SecurityLightChase)。裏路地やSAで見失ったら、元の動きへ戻る
+/// ・ライトが大きいほど、モデルが大きくなり、追跡は遅くなる
+/// ・点灯・消灯を繰り返す設定にできる(消えている間は、照らされない。タイミングよく通り抜けるギミックに使う。追跡中は点いたまま)
+/// 普段の位置と点灯は同期された時刻から計算するので、全員の画面で同じ動きになる(NetworkObjectは不要)
+/// 追跡の開始・終了は、サーバーが決めて全員へ知らせる(CS_SecurityLightSync)
 /// 照らされたかの判定と点滅は各マシンで行い、警戒状態にするのはサーバー(またはオフライン)だけで行う
 /// </summary>
 public class CS_SecurityLight : MonoBehaviour
@@ -28,6 +33,20 @@ public class CS_SecurityLight : MonoBehaviour
 
     // プレイヤーごとの、次に照らされ得る時刻(点滅している間は、照らされ直さない)
     private readonly Dictionary<CS_PlayerHealth, float> _nextHitTimes = new Dictionary<CS_PlayerHealth, float>();
+
+    // 追跡の処理と、追跡をやめて元の動きへ戻っている最中か
+    private CS_SecurityLightChase _chase = null;
+    private bool _isReturning = false;
+
+    // 追跡をやめた直後の、照らさないプレイヤーと、その期限
+    private CS_PlayerHealth _ignoredPlayer = null;
+    private float _ignoreUntil = 0.0f;
+
+    // 追跡の開始・終了を知らせる時の、このライトの番号
+    private int _syncId = 0;
+
+    // 追跡中か
+    public bool isChasing => _chase != null && _chase.isChasing;
 
     // 置かれた時の位置と向き(往復の基準)
     private Vector3 _originPosition = Vector3.zero;
@@ -79,6 +98,10 @@ public class CS_SecurityLight : MonoBehaviour
     [Tooltip("複数の点を通る経路で動く時に、最後の点から最初の点へ戻って周回するか(オフなら、最後の点で折り返して往復する)。経路の点は、子の「RoutePoints」の、さらに子に並べる(2つ以上あれば、上の「動く向き・距離」は使わない)")]
     private bool _loopRoute = false;
 
+    [SerializeField]
+    [Tooltip("照らしたプレイヤーを、メインストリートにいる限り追いかけるか")]
+    private bool _canChase = true;
+
     [Header("＝＝＝ ライトの大きさ(置く場所ごとに設定) ＝＝＝")]
     [SerializeField, Min(0.5f)]
     [Tooltip("ライトの大きさ(照らす円の直径。m。ライトごとに変えられる)")]
@@ -101,6 +124,10 @@ public class CS_SecurityLight : MonoBehaviour
     [SerializeField]
     [Tooltip("ライトの見た目(床を照らす円。大きさをライトの大きさに合わせ、照らす床の高さに置く)")]
     private Transform _disc = null;
+
+    [SerializeField]
+    [Tooltip("モデル(ライトの大きさに合わせて、大きさと高さを変える)")]
+    private Transform _model = null;
 
     [SerializeField]
     [Tooltip("ライトの色を変えるクラス")]
@@ -126,6 +153,28 @@ public class CS_SecurityLight : MonoBehaviour
 
         BuildRoute();
         ApplyDiscShape();
+        ApplyModelSize();
+
+        _syncId = CS_SecurityLightSync.GetId(_originPosition);
+        if (_data != null) _chase = new CS_SecurityLightChase(_data, _diameter);
+    }
+
+    private void Start()
+    {
+        // 床の当たり判定がそろってから、置いた場所の床を覚える
+        _chase?.RememberHome(_originPosition);
+    }
+
+    private void OnEnable()
+    {
+        CS_SecurityLightSync.Register(_syncId, this);
+    }
+
+    private void OnDisable()
+    {
+        _chase?.End();
+        _isReturning = false;
+        CS_SecurityLightSync.Unregister(_syncId, this);
     }
 
     /// <summary>
@@ -169,21 +218,89 @@ public class CS_SecurityLight : MonoBehaviour
     private void OnValidate()
     {
         ApplyDiscShape();
+        ApplyModelSize();
     }
 
     private void Update()
     {
+        CS_SecurityLightSync.EnsureHandler();
+
         double time = GetTime();
-        transform.position = GetPosition(time);
+        UpdateMovement(time);
         UpdateFloorHeight();
 
         // 消灯中は、見た目を消す
-        if (_discRenderer != null) _discRenderer.enabled = IsLit(time);
+        if (_discRenderer != null) _discRenderer.enabled = isChasing || IsLit(time);
+    }
+
+    /// <summary>
+    /// ライトを動かすメソッド(追跡中はプレイヤーへ、見失ったら元の動きの位置へ戻り、それ以外は時刻で決まる位置)
+    /// </summary>
+    private void UpdateMovement(double time)
+    {
+        if (isChasing)
+        {
+            // 見失ったかは、サーバー(またはオフライン)だけが決めて、全員へ知らせる
+            if (!CS_PoliceSquad.IsNetworkClientOnly() && _chase.IsLost(Time.deltaTime)) StopChase();
+            else transform.position = _chase.Follow(transform.position, Time.deltaTime);
+            return;
+        }
+
+        Vector3 patrolPosition = GetPosition(time);
+        if (_isReturning)
+        {
+            transform.position = Vector3.MoveTowards(transform.position, patrolPosition, _chase.speed * Time.deltaTime);
+            _isReturning = (transform.position - patrolPosition).sqrMagnitude > 0.01f;
+            return;
+        }
+        transform.position = patrolPosition;
+    }
+
+    /// <summary>
+    /// 照らしたプレイヤーが追跡できる場所にいれば、追跡を始めるメソッド(サーバー、またはオフラインで呼ぶ)
+    /// </summary>
+    private void TryStartChase(CS_PlayerHealth player)
+    {
+        if (!_canChase || isChasing || !_chase.CanChase(player)) return;
+
+        ApplyChase(player, true);
+        CS_SecurityLightSync.Send(_syncId, player, true);
+    }
+
+    private void StopChase()
+    {
+        CS_PlayerHealth player = _chase.player;
+        ApplyChase(player, false);
+        CS_SecurityLightSync.Send(_syncId, player, false);
+    }
+
+    /// <summary>
+    /// 追跡の開始・終了を反映するメソッド(クライアントは、サーバーからの知らせで呼ぶ)
+    /// </summary>
+    /// <param name="player">追いかける(追いかけていた)プレイヤー</param>
+    /// <param name="isStart">追跡を始めるならtrue、やめるならfalse</param>
+    public void ApplyChase(CS_PlayerHealth player, bool isStart)
+    {
+        if (_chase == null) return;
+
+        if (isStart)
+        {
+            if (player == null) return;
+            _chase.Begin(player, _playerBaseStats != null ? _playerBaseStats.dashSpeed : 0.0f);
+            _isReturning = false;
+            return;
+        }
+
+        // 追跡していないのに終了の知らせが来た時は、戻る動きにしない(速さが分からず、戻れなくなるため)
+        _isReturning = _chase.isChasing;
+        _chase.End();
+        _ignoredPlayer = player;
+        _ignoreUntil = Time.time + _data.ignoreDurationAfterLost;
     }
 
     private void FixedUpdate()
     {
-        if (_data == null || !IsLit(GetTime())) return;
+        if (_data == null || (!isChasing && !IsLit(GetTime()))) return;
 
         // ライトの円の上(床の探索範囲)にいるプレイヤーを集める
         float radius = _diameter * 0.5f;
@@ -199,10 +316,15 @@ public class CS_SecurityLight : MonoBehaviour
             CS_PlayerHealth player = _overlapBuffer[i].GetComponentInParent<CS_PlayerHealth>();
             // 「警察に見つからない」効果の間のプレイヤーは、照らされない(減点・警戒状態・点滅もしない)
             if (player == null || player.isDead || CS_PoliceVision.IsHiddenFromPolice(player) || !IsInsideCircle(player.transform.position, radius)) continue;
+            if (player == _ignoredPlayer && Time.time < _ignoreUntil) continue;
             if (!IsStandingOnLitFloor(_overlapBuffer[i].bounds.min.y, player.transform.position)) continue;
 
             // 照らされている間は、毎回、照らされている時間として知らせる(スコアの減点。点滅の間隔とは関係なく数える)
-            if (!CS_PoliceSquad.IsNetworkClientOnly()) CS_PoliceAlertManager.ReportExposure(player);
+            if (!CS_PoliceSquad.IsNetworkClientOnly())
+            {
+                CS_PoliceAlertManager.ReportExposure(player);
+                if (!CS_PoliceVision.IsRespawnInvincible(player)) TryStartChase(player);
+            }
             if (!CanHit(player)) continue;
 
             OnLit(player);
@@ -345,6 +467,21 @@ public class CS_SecurityLight : MonoBehaviour
         _disc.localPosition = Vector3.up * _discHeightOffset;
         _disc.localRotation = Quaternion.identity;
         _disc.localScale = new Vector3(_diameter, 0.01f, _diameter);
+    }
+
+    // モデルの元の大きさでの、中心から下の端までの長さ(m)
+    private const float _modelBottomOffset = 0.33f;
+
+    /// <summary>
+    /// モデルの大きさを、ライトの直径に比例させるメソッド(下の端の高さは、大きさによらず同じにする)
+    /// </summary>
+    private void ApplyModelSize()
+    {
+        if (_model == null || _data == null) return;
+
+        float scale = _diameter / _data.modelBaseDiameter;
+        _model.localScale = Vector3.one * scale;
+        _model.localPosition = Vector3.up * (_data.modelBottomHeight + _modelBottomOffset * scale);
     }
 
     private void OnDrawGizmosSelected()

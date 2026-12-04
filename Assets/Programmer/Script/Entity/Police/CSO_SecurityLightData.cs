@@ -6,6 +6,7 @@
  * 2026-10-22 | 初回作成
  * 2026-12-04 | 照らしたプレイヤーを追いかける設定を追加した
  * 2026-12-04 | ライトの大きさに応じた、追跡の速さとモデルの大きさの設定を追加した
+ * 2026-12-04 | 大きいライトほど、モデルが高く飛ぶようにした
  * ================================================ */
 
 using UnityEngine;
@@ -66,9 +67,25 @@ public class CSO_SecurityLightData : ScriptableObject
     public float modelBaseDiameter => _modelBaseDiameter;
 
     [SerializeField, Min(0f)]
-    [Tooltip("モデルの下の端の、ライトの位置からの高さ(m)。モデルが大きくても、下の端はこの高さになる")]
+    [Tooltip("モデルの下の端の、ライトの位置からの高さ(m)。小さいライトの高さになる")]
     private float _modelBottomHeight = 3.7f;
-    public float modelBottomHeight => _modelBottomHeight;
+
+    [SerializeField, Min(0f)]
+    [Tooltip("この直径(m)より大きいライトは、モデルが高く飛ぶ")]
+    private float _modelRaiseStartDiameter = 10.0f;
+
+    [SerializeField, Min(0f)]
+    [Tooltip("直径が上の値より1m大きいごとに、モデルを高くする量(m)")]
+    private float _modelRaisePerMeter = 0.3f;
+
+    /// <summary>
+    /// ライトの直径に応じた、モデルの下の端の高さ(ライトの位置から。m)を求めるメソッド
+    /// </summary>
+    /// <param name="diameter">ライトの直径(m)</param>
+    public float GetModelBottomHeight(float diameter)
+    {
+        return _modelBottomHeight + Mathf.Max(0.0f, diameter - _modelRaiseStartDiameter) * _modelRaisePerMeter;
+    }
 
     /// <summary>
     /// ライトの直径に応じた、追いかける速さの倍率(プレイヤーのダッシュ速度に対する)を求めるメソッド

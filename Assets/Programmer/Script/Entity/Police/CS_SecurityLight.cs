@@ -6,6 +6,8 @@
  * 2026-10-22 | 初回作成
  * 2026-12-04 | 照らしたプレイヤーがメインストリートにいる限り、追いかけるようにした(仕様書「プレイヤーがライトに照らされた時の処理」)
  * 2026-12-04 | ライトの大きさに応じて、モデルの大きさと追跡の速さが変わるようにした
+ * 2026-12-04 | 照らしている様子の表示をCS_SecurityLightBeamに任せ、点灯の状態などを公開した
+ * 2026-12-04 | 大きいライトほど、モデルが高く飛ぶようにした
  * ================================================ */
 
 using System.Collections.Generic;
@@ -20,7 +22,7 @@ using UnityEngine;
 ///   屋根がある場所では、屋根が一番高い床になるので、屋根の下にいるプレイヤーは照らされない(屋根の上にいれば照らされる)
 /// ・プレイヤーが照らされると、警察陣営を警戒状態にし、ライトが赤と青で点滅する(その後は元の色に戻る)
 /// ・照らしたプレイヤーがメインストリートにいる限り、追いかける(CS_SecurityLightChase)。裏路地やSAで見失ったら、元の動きへ戻る
-/// ・ライトが大きいほど、モデルが大きくなり、追跡は遅くなる
+/// ・ライトが大きいほど、モデルが大きくなって高く飛び、追跡は遅くなる
 /// ・点灯・消灯を繰り返す設定にできる(消えている間は、照らされない。タイミングよく通り抜けるギミックに使う。追跡中は点いたまま)
 /// 普段の位置と点灯は同期された時刻から計算するので、全員の画面で同じ動きになる(NetworkObjectは不要)
 /// 追跡の開始・終了は、サーバーが決めて全員へ知らせる(CS_SecurityLightSync)
@@ -47,6 +49,13 @@ public class CS_SecurityLight : MonoBehaviour
 
     // 追跡中か
     public bool isChasing => _chase != null && _chase.isChasing;
+
+    // 今、地面を照らしているか(追跡中は、点いたまま)
+    public bool isShining => isChasing || IsLit(GetTime());
+
+    // 照らす円の直径(m)と、床の円盤の高さ(ライトの位置からの高さ)
+    public float diameter => _diameter;
+    public float discHeight => _disc != null ? _disc.localPosition.y : _discHeightOffset;
 
     // 置かれた時の位置と向き(往復の基準)
     private Vector3 _originPosition = Vector3.zero;
@@ -132,10 +141,6 @@ public class CS_SecurityLight : MonoBehaviour
     [SerializeField]
     [Tooltip("ライトの色を変えるクラス")]
     private CS_SecurityBlink _blink = null;
-
-    [SerializeField]
-    [Tooltip("ライトの見た目のRenderer(消灯中は消す)")]
-    private Renderer _discRenderer = null;
 
     [Header("＝＝＝ SE ＝＝＝")]
     [SerializeField]
@@ -228,9 +233,6 @@ public class CS_SecurityLight : MonoBehaviour
         double time = GetTime();
         UpdateMovement(time);
         UpdateFloorHeight();
-
-        // 消灯中は、見た目を消す
-        if (_discRenderer != null) _discRenderer.enabled = isChasing || IsLit(time);
     }
 
     /// <summary>
@@ -473,7 +475,7 @@ public class CS_SecurityLight : MonoBehaviour
     private const float _modelBottomOffset = 0.33f;
 
     /// <summary>
-    /// モデルの大きさを、ライトの直径に比例させるメソッド(下の端の高さは、大きさによらず同じにする)
+    /// モデルの大きさを、ライトの直径に比例させ、飛ぶ高さを合わせるメソッド(高さは、モデルの下の端で決める)
     /// </summary>
     private void ApplyModelSize()
     {
@@ -481,7 +483,7 @@ public class CS_SecurityLight : MonoBehaviour
 
         float scale = _diameter / _data.modelBaseDiameter;
         _model.localScale = Vector3.one * scale;
-        _model.localPosition = Vector3.up * (_data.modelBottomHeight + _modelBottomOffset * scale);
+        _model.localPosition = Vector3.up * (_data.GetModelBottomHeight(_diameter) + _modelBottomOffset * scale);
     }
 
     private void OnDrawGizmosSelected()

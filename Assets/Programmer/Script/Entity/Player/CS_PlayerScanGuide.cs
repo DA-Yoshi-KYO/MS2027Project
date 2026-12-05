@@ -14,7 +14,7 @@ using UnityEngine;
  * ・仕様はIssue #566。出す条件はIssue #646の作業で変更(スキャンと関係なく、常に一番近い悪人グループへ出す)
  * ・行き先: 場にいる生きている悪人(逃走中は除く)のうち、一番近い悪人(=そのグループの一番近いメンバー)
  *   選び方はスキャンの「一番近い悪人」と同じ(CS_PlayerScan.FindNearestVillain)。スキャンしたかどうかは見ない
- * ・SAで飛んでいる間・動けない間(倒れている・スタン・タワーへ運ばれている・開始の演出)も消さない
+ * ・SAで飛んでいる間・動けない間(倒れている・スタン・タワーへ運ばれている・開始の演出)も消さない(タワーからの降下の間だけは消す)
  *   消えるのは、悪人が1人もいない時と、経路の計算の用意ができる前(最初に操作できるようになるまで)だけ
  * ・_updateInterval秒ごとに、今の位置から行き先を選び直して経路を引き直す(追っていたグループを倒したら、次に近いグループへ移る)
  * ・自分の画面だけのもの。自分(isLocalPlayer)のプレイヤーだけで動き、通信はしない
@@ -24,6 +24,9 @@ using UnityEngine;
  * ・点の大きさ・色はUICanvas側(ScanGuide)のViewで決める
  * ・CS_PlayerScanはこのクラスを知らない(外してもスキャンは動く)
  * ・今出している点の位置はguideDotsで取れる(AIガイドが点線に沿って先を飛ぶのに使う。Issue #649)
+ * ・ソロでタワーの屋上から降下する時(CS_TowerDescentController)
+ *   降下待ちで屋上にいる間は、悪人ではなく、今の降下用SAポイントのSAのボタンの位置(markerTransform)へ、空中をまっすぐの点線を出す
+ *   SAのボタンを押してから着地するまで(CS_PlayerTowerDescentFlight.isDescending)は出さない。着地したら悪人への点線に戻る
  */
 // ========================================
 
@@ -48,6 +51,7 @@ public class CS_PlayerScanGuide : MonoBehaviour
     private CS_ScanGuideNavRegions _regions;
     private CS_ScanGuideSAGraph _graph;
     private CS_ScanGuideRoute _route;
+    private CS_PlayerTowerDescentFlight _descentFlight;   // タワーからの降下(付いていなければ見ない)
     private float _updateRemaining;     // 次に経路を引き直すまでの時間(秒)
 
     private readonly List<Vector3> _dots = new List<Vector3>();   // Modelへ渡す点(使い回す)
@@ -58,6 +62,7 @@ public class CS_PlayerScanGuide : MonoBehaviour
     {
         _player = GetComponent<CS_Player>();
         _collider = GetComponent<Collider>();
+        _descentFlight = GetComponent<CS_PlayerTowerDescentFlight>();
     }
 
     private void OnDisable()
@@ -81,9 +86,9 @@ public class CS_PlayerScanGuide : MonoBehaviour
         }
 
         PrepareRoute();
-        if (_route == null)
+        if (_route == null || (_descentFlight != null && _descentFlight.isDescending))
         {
-            HideGuide();   // 経路の計算の用意ができるまでは出せない
+            HideGuide();   // 経路の計算の用意ができるまでは出せない。タワーからの降下の間(助走から着地まで)は出さない
             return;
         }
 
@@ -91,6 +96,15 @@ public class CS_PlayerScanGuide : MonoBehaviour
         if (_updateRemaining > 0f) return;
 
         _updateRemaining = _updateInterval;
+
+        // タワーの屋上で降下待ちの間は、降下のSAのボタンへ案内する
+        CS_TowerDescentController descent = CS_TowerDescentController.instance;
+        if (descent != null && descent.isWaitingOnRoof)
+        {
+            _route.BuildStraight(GetFeetPosition(), descent.currentPoint.markerTransform.position, _dotSpacing, _forwardLength, _heightFromGround, _dots);
+            _guideModel.SetDots(_dots);
+            return;
+        }
         CS_VillainHealth target = CS_PlayerScan.FindNearestVillain(transform.position);
         if (target == null)
         {

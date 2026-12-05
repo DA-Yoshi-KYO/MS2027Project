@@ -1,5 +1,8 @@
 ﻿using Unity.Netcode;
 using UnityEngine;
+#if UNITY_EDITOR
+using UnityEngine.InputSystem;
+#endif
 
 /*
  * ゲームのスタート時(自分のプレイヤーが出てきた時)に、カメラをプレイヤーの周りで下から上へ螺旋状に回すクラス
@@ -19,7 +22,7 @@ using UnityEngine;
  *   この間を、ゆっくり動き出してゆっくり止まる(イーズイン・アウト)ように_duration秒で動かす。角度・高さ・距離が一緒に変わるので螺旋になる
  * ・オープニングのムービー(_openingMovie。CS_TimelineMovie。CreateOpeningシーンのOpeningを書き出したもの)があれば、螺旋の前に流す
  *   ムービー → 螺旋 → 操作できる、の順。ムービーの間、プレイヤーのカメラは螺旋の始めの位置で待つ(ムービーのカメラが手前に描くので見えない)
- *   ムービーは飛ばせない(攻撃ボタンの早送りは螺旋だけ)。ゲームを始めるまでの扱い(時間を止める・全員を待つ)はムービーの間も同じ
+ *   ムービーは飛ばせない(攻撃ボタンの早送りは螺旋だけ)。ただしエディタでPlayした時だけ、左クリックでムービーを飛ばして螺旋へ移れる(確かめる時に待たなくてよいように。ビルドには入らない)。ゲームを始めるまでの扱い(時間を止める・全員を待つ)はムービーの間も同じ
  * ・演出中は動けない(CS_Player.canActがfalseになる)。視点の操作も受け付けない(終わりの位置がずれないように)
  * ・ゲームのスタートは演出が終わってから(_pauseGameがオンの時)
  *   ソロ(オフライン): 自分の演出中は、Time.timeScaleを0にしてゲームの時間を止める(タイマー・悪人・警察・NPCなど、ゲームの時間で動くものがすべて止まる)
@@ -159,6 +162,15 @@ public class CS_PlayerIntroCamera : NetworkBehaviour
     private void Update()
     {
         UpdateMatchStart(_pauseGame, _maxHoldTime);
+
+#if UNITY_EDITOR
+        // エディタだけ: 左クリックでオープニングを飛ばして螺旋へ移る(同じクリックで螺旋まで早送りしないよう、このフレームは進めない)
+        if (_opening != null && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+        {
+            StopOpening();
+            return;
+        }
+#endif
 
         if (!_isPlaying || _opening != null) return;   // オープニングの間は螺旋を進めない(飛ばせない)
 

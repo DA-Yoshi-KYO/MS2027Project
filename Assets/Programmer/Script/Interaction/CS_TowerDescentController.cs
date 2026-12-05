@@ -52,6 +52,8 @@ public class CS_TowerDescentController : MonoBehaviour
 
     public static CS_TowerDescentController instance => _instance;
     public bool isDescentPending => _current != null;              // 降下して着地するのを待っている間か(この間はエリアの制限時間を数えない)
+    public CS_TowerDescentSAPoint currentPoint => _current;         // 今の降下待ちの降下用SAポイント(降下待ちでなければnull)
+    public bool isWaitingOnRoof => _current != null && _hasReachedRoof;   // 降下待ちで、プレイヤーが屋上に来ているか(道案内の点線をSAのボタンへ向ける)
     public event Action<CS_CrimeArea> onDescentStarted;             // 降下待ちが始まった時(そのエリア)
     public event Action<CS_CrimeArea> onLanded;                     // 降下して着地した時(そのエリア)
 
@@ -96,7 +98,7 @@ public class CS_TowerDescentController : MonoBehaviour
         // 一度屋上に来てから判定する(エリア攻略の直後は、タワーへ運ばれるまで下のエリアにいるので、そこで着地とみなさないように)
         if (!_hasReachedRoof) _hasReachedRoof = position.y >= roofY - 5f;
         if (!_hasReachedRoof) return;
-        if (IsFlyingDown()) return;   // 軌道に沿って飛んでいる間は判定しない(着いた後に、着地点にいるかで着地にする)
+        if (IsFlyingDown()) return;   // 助走・軌道に沿って飛んでいる間は判定しない(着いた後に、着地点にいるかで着地にする)
 
         bool isAtLanding = (position - _current.standPosition).sqrMagnitude <= _landRadius * _landRadius && !_localPlayer.isHiding;
         bool hasFallen = position.y < roofY - _fallHeight && !_localPlayer.isHiding;
@@ -125,10 +127,10 @@ public class CS_TowerDescentController : MonoBehaviour
         _current.enabled = isFacing;
     }
 
-    // 自分のプレイヤーが、降下の軌道に沿って飛んでいる間か(CS_PlayerTowerDescentFlight)
+    // 自分のプレイヤーが、降下の助走・軌道に沿って飛んでいる間か(CS_PlayerTowerDescentFlight)
     private bool IsFlyingDown()
     {
-        return _localPlayer.TryGetComponent(out CS_PlayerTowerDescentFlight flight) && flight.isFlying;
+        return _localPlayer.TryGetComponent(out CS_PlayerTowerDescentFlight flight) && flight.isDescending;
     }
 
     private void HandleLocalPlayerSet(CS_Player player)

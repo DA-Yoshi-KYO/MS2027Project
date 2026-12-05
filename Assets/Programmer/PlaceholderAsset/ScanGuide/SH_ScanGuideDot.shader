@@ -1,11 +1,11 @@
 // 悪人への道案内の点(空中の点線の1つ分)のシェーダー(仮の見た目。本番の素材ができたら差し替える)
-// 四角いメッシュをカメラへ向けて、丸い点として描く。壁や建物の向こうでも見える
+// 四角いメッシュをカメラへ向けて、丸い点として描く。壁・建物・プレイヤーの後ろにある点は隠れる
 //
 // 制作者：　吉田京志郎
 //
 // メモ
 // ・HDRP用のUnlit。ライトの影響は受けない
-// ・壁越しに見せるため、ZTest Always(深度を見ない)
+// ・普通の深度テスト(ZTest LEqual)。手前に物がある点は描かない
 // ・四角は1辺1(中心が原点)。大きさは_Size(直径、m)。メッシュを置いた位置が点の中心
 // ・色(アルファ)は_Color。大きさ・色はCS_UIScanGuideViewがMaterialPropertyBlockで渡す
 Shader "Custom/SH_ScanGuideDot"
@@ -28,7 +28,7 @@ Shader "Custom/SH_ScanGuideDot"
 
             Blend SrcAlpha OneMinusSrcAlpha
             ZWrite Off
-            ZTest Always
+            ZTest LEqual
             Cull Off
 
             HLSLPROGRAM

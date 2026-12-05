@@ -27,6 +27,7 @@ using UnityEngine.Serialization;
  *     1) パーティクルの名前の最後の「_」より後ろ(例: ..._Weapon → Weapon)を名前に含む、キャラクターのメッシュ
  *     2) 見つからなければ、キャラクターの一番大きいメッシュ(体)
  *     SkinnedMeshRenderer なら Skinned Mesh Renderer、MeshRenderer なら Mesh Renderer になる
+ *     子の ParticleSystem も、Shape がメッシュ系(Mesh / Mesh Renderer / Skinned Mesh Renderer)なら同じメッシュにする
  * ・右クリックメニュー(︙)の Play / Stop でも試せる。デバッグ用に Enter で切り替えるなら CS_AuraDebugKey を付ける
  * ・色・幅・揺らめきは Material(初期値 MT_Aura)で変える。キャラクターごとに別のマテリアルを使える
  * ・オーラの幅は、カメラから1mの距離の時に、マテリアルの Width になる。遠いほど細くなる
@@ -148,9 +149,21 @@ public class CS_Aura : MonoBehaviour
         return largest;
     }
 
+    // 親の ParticleSystem と、子のうち Shape がメッシュ系(Mesh / Mesh Renderer / Skinned Mesh Renderer)の物に入れる
     private static void SetEmitFrom(ParticleSystem ps, Renderer renderer)
     {
         if (renderer == null) return;
+        foreach (var child in ps.GetComponentsInChildren<ParticleSystem>(true))
+        {
+            var type = child.shape.shapeType;
+            if (child == ps || type == ParticleSystemShapeType.Mesh || type == ParticleSystemShapeType.MeshRenderer
+                || type == ParticleSystemShapeType.SkinnedMeshRenderer)
+                SetEmitFromOne(child, renderer);
+        }
+    }
+
+    private static void SetEmitFromOne(ParticleSystem ps, Renderer renderer)
+    {
         var shape = ps.shape;
         if (renderer is SkinnedMeshRenderer skinned)
         {

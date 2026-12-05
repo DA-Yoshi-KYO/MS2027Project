@@ -1583,6 +1583,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f0f1a9bf5268f0947bac886ec5df1312, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerTowerDescentFlight
+  _standTime: 1
+  _runSpeed: 14
+  _runAccelerateTime: 0.4
   _duration: 3
   _progressCurve:
     serializedVersion: 2
@@ -1624,10 +1627,65 @@ MonoBehaviour:
   _cameraOffset: {x: -0.15, y: -1.9, z: 1.8}
   _lookOffset: {x: 0, y: 1, z: 0}
   _screenUp: 0
-  _fieldOfView: 22.8
+  _fieldOfView: 30
   _groundClearance: 1
-  _returnHeight: 5
-  _returnTime: 0.6
+  _useWideShot: 1
+  _wideCameraOffset: {x: 10, y: -20, z: 25}
+  _wideLookOffset: {x: 0, y: 1, z: 0}
+  _wideFieldOfView: 40
+  _slowMotionTime: 2
+  _slowMotionCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 2
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  _zoomInTime: 0.3
+  _handShakeAngle: 0.8
+  _handShakeFrequency: 3
+  _useWideShotFocus: 1
+  _focusRange: 5
+  _farBlurRange: 30
+  _focusFadeInTime: 0.1
+  _focusFadeOutTime: 0.3
+  _focusPriority: 120
+  _buildingMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  _buildingProbeHeight: 3
+  _liftReturnTime: 0.3
+  _runCameraOffset: {x: 0, y: 0.3, z: -3.5}
+  _runLookOffset: {x: 0, y: 1.5, z: 3}
+  _windShakeAngle: 0.5
+  _windShakeFrequency: 25
+  _windSwayAngle: 0.7
+  _windSwayFrequency: 1.5
+  _windRampTime: 1
+  _trackPlayer: 1
+  _shakeAngle: 6
+  _shakeFrequency: 18
+  _shakeTime: 0.6
+  _fixedReturnDelay: 0.8
+  _returnHeight: 115
+  _returnTime: 1
   _activePriority: 100
   _idlePriority: -100
 --- !u!1 &3298430547158640491

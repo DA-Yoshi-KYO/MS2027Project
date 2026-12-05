@@ -57,7 +57,7 @@ using UnityEngine.InputSystem;
  *   段差を下りる(_stepDownHeight): 低い段差を下りた瞬間は、宙に浮かず下の地面へ吸い付く(1物理フレームで下りる)。高い段差は普通に落ちる
  *   段差を登る(_suppressStepBounce): ジャンプしていないのに付いた上向きの勢い(段差の角で押し上げられた分)を消す。走って段差を登った時に跳ねない
  *   ジャンプの猶予: 足場から出て_coyoteTime秒以内なら跳べる。着地前_jumpBufferTime秒以内に押したジャンプは、着地した時に跳ぶ
- *   カメラ: 追う高さだけ_cameraVerticalSmoothTime秒遅らせる(ジャンプ・段差でカクッと動かない)。SAで飛んでいる間・3m以上離れた時はすぐ合わせる
+ *   カメラ: 追う高さだけ_cameraVerticalSmoothTime秒遅らせる(ジャンプ・段差でカクッと動かない)。SAで飛んでいる間・運ばれている間(タワーからの降下も)・3m以上離れた時はすぐ合わせる
  *   接地の状態はFixedUpdateの最初に1回だけ調べる(UpdateGrounded。_isGroundedNow)
  * ・ジャンプ
  *   接地中にジャンプボタンを押すと、CS_PlayerStats.jumpPowerを初速として真上に飛ぶ
@@ -1336,7 +1336,8 @@ public class CS_Player : NetworkBehaviour
     private float SmoothCameraPivotY(float targetY)
     {
         const float teleportDistance = 5f;   // 1フレームでこれ以上動いたら、ワープとみなしてすぐ合わせる
-        bool isFlying = isHiding || (_lungeRemaining > 0f && _isLungeVertical);   // SAで飛んでいる間は、遅らせない(高さが大きく変わるため)
+        // SAで飛んでいる間・運ばれている間(タワーへ運ばれる・タワーからの降下)は、遅らせない(高さが大きく変わるため。速く落ちる間ずっと遅れて、ギロが画面の下へずれる)
+        bool isFlying = isHiding || (_lungeRemaining > 0f && _isLungeVertical) || _isCarried;
         bool isTeleported = _hasCameraPivotY && Mathf.Abs(targetY - _lastCameraTargetY) > teleportDistance;
         _lastCameraTargetY = targetY;
         if (_cameraVerticalSmoothTime <= 0f || isFlying || !_hasCameraPivotY || isTeleported)

@@ -14,14 +14,16 @@ const g = F.g;
 const street = new Float32Array(new Uint8Array(fs.readFileSync(__dirname + "/street.bin")).buffer);
 const streetDist = (x, z) => { const ix = Math.floor((x - g.X0) / g.C), iz = Math.floor((z - g.Z0) / g.C); if (ix < 0 || iz < 0 || ix >= g.NX || iz >= g.NZ) return 0; const d = street[iz * g.NX + ix]; return isFinite(d) ? d : 0; };
 
+const SPREAD = +(process.env.SPREAD || 0.15);
 const TARGET = +(process.argv[2] || 52);
 const MIN_ALLEY = +(process.argv[3] || 0);   // これより道に近いグループは使わない(m。0で制限なし)
-const START = [0, 0];                 // スタート地点(中央の広場)
+const START = [58, -15.5];            // 生活区域への降下の着地点(Field_Solo1 の Descent_生活区域)
 const WALL_OFF = 1.1, SPACING = [2.6, 4.0], RANGE = 15, MIN_BACK = 75;
 const POLICE_MIN = 25;                // 生活区域の外の警察(残すもの)から
 const GROUP_MIN = +(process.env.GROUP_MIN || 26), LINK = 55, MEMBER_SEP = +(process.env.MEMBER_SEP || 12);
-const PATROL_WALL_OFF = 1.3, PATROL_START = 2.5, PATROL_LEN = [3.5, 6], PATROL_SPEED = 1.5, PATROL_STOP_FAR = 2.5, PATROL_STOP_NEAR = 0.5;
-let rnd = 20261202; const rand = () => (rnd = (rnd * 1103515245 + 12345) % 2147483648) / 2147483648;
+const MIN_APART = 2.2;   // 同じグループの2人の間(m)
+const PATROL_WALL_OFF = 1.3, PATROL_START = 2.5, PATROL_LEN = [2.5, 6], PATROL_SPEED = 1.5, PATROL_STOP_FAR = 2.5, PATROL_STOP_NEAR = 0.5;
+let rnd = +(process.env.SEED || 20261202); const rand = () => (rnd = (rnd * 1103515245 + 12345) % 2147483648) / 2147483648;
 const deg = Math.PI / 180;
 const fwd = yaw => [Math.sin(yaw * deg), Math.cos(yaw * deg)];
 const yawOf = (dx, dz) => Math.atan2(dx, dz) / deg;
@@ -146,20 +148,22 @@ function buildGroup(seed, plan) {
     return endIdx === 0 ? [-f[1], f[0]] : [f[1], -f[0]];
   };
   // 入口側の端 = 道に近い方(見張りはそちら)
-  const ends = [0, row.length - 1];
   const entrance = row.length === 1 ? (streetDist(...offsetBy(row[0], outOf(0), 4)) <= streetDist(...offsetBy(row[0], outOf(row.length - 1), 4)) ? 0 : row.length - 1)
     : (streetDist(row[0].x, row[0].z) <= streetDist(row[row.length - 1].x, row[row.length - 1].z) ? 0 : row.length - 1);
   const deep = entrance === 0 ? row.length - 1 : 0;
+  // 端から外への向き。実行役が1人の時は、道に近い向きを入口側、その反対を奥側にする(同じ向きにすると重なる)
+  let outE = outOf(entrance), outD = outOf(deep);
+  if (row.length === 1) { const back = [-outE[0], -outE[1]]; if (streetDist(...offsetBy(row[0], back, 4)) < streetDist(...offsetBy(row[0], outE, 4))) outE = back; outD = [-outE[0], -outE[1]]; }
   let head = null, tail = null;   // 列の前(入口側)・後ろ(奥側)に付く人
   const patrols = [];
   // 巡回: 2人なら両端、1人なら奥側(見張りがいれば奥、いなければ奥)
-  const patrolEnds = patrol === 2 ? [entrance, deep] : patrol === 1 ? [deep] : [];
-  for (const endIdx of patrolEnds) {
-    const p = buildPatrol(row[endIdx], outOf(endIdx));
+  const patrolEnds = patrol === 2 ? ["E", "D"] : patrol === 1 ? ["D"] : [];
+  for (const side of patrolEnds) {
+    const p = buildPatrol(row[side === "E" ? entrance : deep], side === "E" ? outE : outD);
     if (!p) return null;
     const m = { x: p.S[0], z: p.S[1], yaw: p.yaw, t: "patrol", route: [p.S, p.F], len: p.len, samples: p.samples };
     patrols.push(m);
-    if (endIdx === entrance && row.length > 1) head = m; else if (endIdx === entrance && row.length === 1 && patrol === 2 && patrols.length === 1) head = m; else tail = m;
+    if (side === "E") head = m; else tail = m;
   }
   if (patrol === 2 && patrols.length === 2) {
     // 2人はタイミングをそろえる(同じ長さ)
@@ -168,7 +172,7 @@ function buildGroup(seed, plan) {
   }
   if (guard) {
     if (head) return null;
-    const e = row[entrance], o = outOf(entrance), f = fwd(e.yaw);
+    const e = row[entrance], o = outE, f = fwd(e.yaw);
     const gx = e.x + o[0] * 3.6 - f[0] * 0.8, gz = e.z + o[1] * 3.6 - f[1] * 0.8;
     if (!F.isWalk(gx, gz) || F.wallDist(gx, gz) < 0.8 || !F.clearLine([e.x, e.z], [gx, gz], 0.4)) return null;
     head = { x: gx, z: gz, yaw: yawOf(o[0], o[1]), t: "guard" };
@@ -184,6 +188,7 @@ function buildGroup(seed, plan) {
   }
   let fwdOk = true, revOk = true;
   for (const seq of variants) {
+    for (let i = 0; i < seq.length; i++) for (let j = 0; j < i; j++) if (Math.hypot(seq[i].x - seq[j].x, seq[i].z - seq[j].z) < MIN_APART) return null;   // 重ならない
     if (!seq.every((m, i) => i === 0 || canChain(seq[i - 1], m))) fwdOk = false;
     const rev = [...seq].reverse();
     if (!rev.every((m, i) => i === 0 || canChain(rev[i - 1], m))) revOk = false;
@@ -195,7 +200,7 @@ function buildGroup(seed, plan) {
   // 場所の条件
   const pts = [];
   for (const m of members) { pts.push([m.x, m.z]); if (m.route) pts.push(m.route[1]); }
-  for (const p of pts) { if (!inLife(p[0], p[1]) || policeDist(p[0], p[1]) < POLICE_MIN || !hiddenFromPolice(p[0], p[1])) return null; }
+  for (const p of pts) { if (!inLife(p[0], p[1]) || policeDist(p[0], p[1]) < POLICE_MIN || !hiddenFromPolice(p[0], p[1]) || F.nearCrack(p[0], p[1], 0.8)) return null; }
   const cx = members.reduce((a, m) => a + m.x, 0) / members.length, cz = members.reduce((a, m) => a + m.z, 0) / members.length;
   const alley = Math.min(...pts.map(p => streetDist(p[0], p[1])));
   // 路地・建物の間か: 実行役は正面〜背中の幅、巡回(道全体)・見張りは左右の幅が狭い
@@ -231,13 +236,14 @@ for (let x = 60; x <= 300; x += SEED_STEP) for (let z = -305; z <= 170; z += SEE
   }
 }
 for (let i = cands.length - 1; i >= 0; i--) if (cands[i].alley < MIN_ALLEY) cands.splice(i, 1);
+if (process.env.DEBUG) { const b = {}; for (const c of cands) { const k = Math.round(c.c[1] / 30) * 30; b[k] = (b[k] || 0) + 1; } console.log("候補(z帯ごと)", JSON.stringify(b)); }
 for (const c of cands) {
   c.exec = c.m.filter(m => m.t === "exec").length;
   c.guard = c.m.some(m => m.t === "guard");
   c.score = Math.min(c.alley, 10) * 0.6 + (c.both ? 1.5 : 0) + (c.exec >= 2 ? 1 : 0) + c.m.length * 0.9 + (c.guard ? 0.8 : 0) - c.peri * 5;
 }
 // 役割の割合(選びながら合わせる): 巡回ありのグループ 65% / 巡回2人のグループ 30% / 見張りありのグループ 40%
-const want = { patrolAny: 0.65, patrol2: 0.3, guard: 0.4 };
+const want = { patrolAny: 0.8, patrol2: 0.3, guard: 0.4 };
 function mixBonus(c) {
   const n = chosen.length + 1;
   const share = (k, f) => (chosen.filter(f).length + (k ? 1 : 0)) / n;
@@ -261,7 +267,9 @@ while (chosen.length < TARGET) {
     else near = chosen.filter(o => dist2(o.c, c.c) <= link).length;
     if (!near) continue;
     // つながりが多い所(分かれ道)と、スタートに近い所を少し優先
-    const s = c.score + mixBonus(c) + Math.min(near, 3) * 0.5 - dist2(c.c, START) / 400;
+    // 置いたグループから離れている所ほど優先(区域全体に散らす。つながる距離の中で)
+    const apart = chosen.length ? Math.min(...chosen.map(o => dist2(o.c, c.c))) : 0;
+    const s = c.score + mixBonus(c) + Math.min(near, 3) * 0.5 - dist2(c.c, START) / 400 + apart * SPREAD;
     if (!best || s > best.s) best = { c, s };
   }
   if (!best) {

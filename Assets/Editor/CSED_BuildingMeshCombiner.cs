@@ -15,7 +15,7 @@ using UnityEngine.SceneManagement;
 ///
 /// ・シーンやPrefabのファイルは書き換えない(読み込んだシーンにだけ適用される)
 /// ・地区は、子に「Colliders」を持つオブジェクト(CSED_HdaTopOutputBaker が作る地区Prefab)
-/// ・結合した部品は Renderer を無効にする。当たり判定は変えない
+/// ・結合した部品は、描画用のコンポーネントを消す(約4万個残っていると、それだけで重いため)。当たり判定は変えない
 /// </summary>
 public class CSED_BuildingMeshCombiner : IProcessSceneWithReport
 {
@@ -53,10 +53,7 @@ public class CSED_BuildingMeshCombiner : IProcessSceneWithReport
             {
                 CreateCombinedRenderer(pair.Key.district, pair.Key.material, pair.Value);
             }
-            foreach (MeshRenderer source in sources)
-            {
-                source.enabled = false;
-            }
+            RemoveSources(sources);
             double seconds = EditorApplication.timeSinceStartup - startTime;
             Debug.Log($"[BuildingMeshCombiner] {scene.name}: 建物の部品 {sources.Count} 個を {groups.Count} 個に結合しました({seconds:F1}秒)。");
         }
@@ -95,6 +92,67 @@ public class CSED_BuildingMeshCombiner : IProcessSceneWithReport
                 groups.Add(key, group);
             }
             group.instances.Add(new CombineInstance { mesh = mesh, subMeshIndex = i, transform = toDistrict });
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// 結合が終わった部品を消す。1個ずつ消すと遅いので、部品しか入っていない親は、親ごとまとめて消す。
+    /// ほかのコンポーネントや子がある部品は、描画用のコンポーネントだけを消す。
+    /// </summary>
+    private static void RemoveSources(List<MeshRenderer> sources)
+    {
+        // オブジェクトごと消せるもの(Transform・MeshFilter・MeshRendererだけで、子がない部品)
+        var removable = new HashSet<Transform>();
+        foreach (MeshRenderer source in sources)
+        {
+            Transform part = source.transform;
+            if (part.childCount == 0 && part.GetComponents<Component>().Length == 3)
+            {
+                removable.Add(part);
+                continue;
+            }
+            MeshFilter meshFilter = source.GetComponent<MeshFilter>();
+            Object.DestroyImmediate(source);
+            Object.DestroyImmediate(meshFilter);
+        }
+
+        // 子がすべて消せて、自分もTransformだけなら、親も消せるものに加える
+        var checkTargets = new HashSet<Transform>(removable);
+        while (checkTargets.Count > 0)
+        {
+            var parents = new HashSet<Transform>();
+            foreach (Transform target in checkTargets)
+            {
+                if (target.parent != null) parents.Add(target.parent);
+            }
+            parents.RemoveWhere(parent => removable.Contains(parent) || !ContainsOnly(parent, removable));
+            removable.UnionWith(parents);
+            checkTargets = parents;
+        }
+
+        // 一番上のものだけを消せば、中の部品も一緒に消える
+        var roots = new List<GameObject>();
+        foreach (Transform target in removable)
+        {
+            if (!removable.Contains(target.parent)) roots.Add(target.gameObject);
+        }
+        foreach (GameObject root in roots)
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    /// <summary>
+    /// Transformだけのオブジェクトで、子がすべて targets に入っているかを返す。
+    /// </summary>
+    private static bool ContainsOnly(Transform parent, HashSet<Transform> targets)
+    {
+        if (parent.GetComponents<Component>().Length != 1) return false;
+
+        foreach (Transform child in parent)
+        {
+            if (!targets.Contains(child)) return false;
         }
         return true;
     }

@@ -14,3 +14,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CSO_SecurityLightData
   _speedMultiplier: 0.6
   _flashDuration: 2
+  _chaseSpeedMultiplier: 1
+  _smallDiameter: 10
+  _largeDiameter: 20
+  _largeSpeedRate: 0.6667
+  _loseDelay: 0.5
+  _ignoreDurationAfterLost: 3
+  _mainStreetNames:
+  - BG_Road
+  - BG_Sidewalk
+  - Highway_Roaf
+  - Road
+  _modelBaseDiameter: 5
+  _modelBottomHeight: 3.7
+  _modelRaiseStartDiameter: 10
+  _modelRaisePerMeter: 0.3

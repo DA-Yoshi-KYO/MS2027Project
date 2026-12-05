@@ -1199,14 +1199,9 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 1233790017}
+  - {fileID: 2122616582}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!4 &1233790017 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 2748099225014465565, guid: 8af9e3710c466bc4d9b6745f8b61ea74, type: 3}
-  m_PrefabInstance: {fileID: 2122616581}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1305912627
 GameObject:
   m_ObjectHideFlags: 0
@@ -1694,7 +1689,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_TitleMenuController
   _presenter: {fileID: 1099386052}
-  _soloSceneName: MainScene
+  _soloSceneName: LoadingScene
   _multiSceneName: RoomConnection
 --- !u!4 &1618411598
 Transform:
@@ -2134,6 +2129,11 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 8af9e3710c466bc4d9b6745f8b61ea74, type: 3}
+--- !u!4 &2122616582 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1200250526067944974, guid: 8af9e3710c466bc4d9b6745f8b61ea74, type: 3}
+  m_PrefabInstance: {fileID: 2122616581}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

@@ -234,7 +234,7 @@ MonoBehaviour:
     supportWater: 1
     waterSimulationResolution: 128
     supportWaterExclusion: 0
-    supportWaterHorizontalDeformation: 0
+    supportWaterHorizontalDeformation: 1
     supportWaterDecals: 1
     waterDecalAtlasSize: 1024
     maximumWaterDecalCount: 48
@@ -264,7 +264,7 @@ MonoBehaviour:
       m_SchemaId:
         m_Id: With3Levels
     supportDecals: 1
-    supportDecalLayers: 0
+    supportDecalLayers: 1
     supportSurfaceGradient: 0
     decalNormalBufferHP: 0
     supportHighQualityLineRendering: 0
@@ -371,7 +371,7 @@ MonoBehaviour:
       advancedUpscalersByPriority: 00
       advancedUpscalerNames:
       - DLSS
-      DLSSPerfQualitySetting: 2
+      DLSSPerfQualitySetting: 1
       DLSSInjectionPoint: 0
       TAAUInjectionPoint: 0
       STPInjectionPoint: 0

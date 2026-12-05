@@ -41,7 +41,7 @@ using UnityEngine.Splines;
 public class CS_PlayerTowerDescentFlight : MonoBehaviour
 {
     [Header("助走")]
-    [SerializeField][Min(0f)] private float _standTime = 2f;                                  // 走り出す位置に立ってから、走り出すまで(秒)
+    [SerializeField][Min(0f)] private float _standTime = 1f;                                  // 走り出す位置に立ってから、走り出すまで(秒)
     [SerializeField][Min(0.1f)] private float _runSpeed = 14f;                                // 崖へ走る速さ(m/秒)
     [SerializeField][Min(0f)] private float _runAccelerateTime = 0.4f;                        // 走る速さになるまでの時間(秒)
 

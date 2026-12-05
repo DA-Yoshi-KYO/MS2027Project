@@ -8,7 +8,8 @@ const fs = require("fs");
 const crypto = require("crypto");
 const M = require("./fieldmodel.js");
 const plan = JSON.parse(fs.readFileSync(__dirname + "/plan.json", "utf8"));
-const police = JSON.parse(fs.readFileSync(__dirname + "/police.json", "utf8"));
+// --villains を付けると、悪人だけを書き込む(警察は今のまま)
+const police = process.argv.includes("--villains") ? { removed: [], routes: [] } : JSON.parse(fs.readFileSync(__dirname + "/police.json", "utf8"));
 const PATROL_DIR = M.root + "Assets/Programmer/Database/Villain/Patrol/";
 const SPAWN_GUID = "9f7d9a4cb1aaeba47bbf9df04089b09e", SPAWN_TF = "2090143545577697338";
 const PATTERN_SCRIPT = "fa4b329add8b2ab489f636ec9ceceace";

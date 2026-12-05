@@ -79,6 +79,7 @@ public class CS_PlayerVisual : NetworkBehaviour
     private CS_Player _player;
     private CS_PlayerStats _stats;
     private CS_PlayerHealth _health;
+    private CS_PlayerTowerDescentFlight _descentFlight;   // タワーから降下している間は、落下のモーションにする
     private CS_PlayerAttack _attack;
     private CS_PlayerSpecialAttack _special;
     private CS_PlayerRespawn _respawn;
@@ -98,6 +99,7 @@ public class CS_PlayerVisual : NetworkBehaviour
         _player = GetComponent<CS_Player>();
         _stats = GetComponent<CS_PlayerStats>();
         _health = GetComponent<CS_PlayerHealth>();
+        _descentFlight = GetComponent<CS_PlayerTowerDescentFlight>();
         _attack = GetComponent<CS_PlayerAttack>();
         _special = GetComponent<CS_PlayerSpecialAttack>();
         _respawn = GetComponent<CS_PlayerRespawn>();
@@ -155,6 +157,7 @@ public class CS_PlayerVisual : NetworkBehaviour
         UpdateLocomotion(Time.deltaTime);
         SetBool(CS_PlayerAnimatorParams.groundedHash, UpdateVisualGrounded(verticalSpeed, Time.deltaTime));
         SetBool(CS_PlayerAnimatorParams.deadHash, _health.isDead);
+        SetBool(CS_PlayerAnimatorParams.fallingHash, _descentFlight != null && _descentFlight.isFlying);   // 降下は本人の手元だけ(ソロ)
         if (Has(CS_PlayerAnimatorParams.attackSpeedHash)) _animator.SetFloat(CS_PlayerAnimatorParams.attackSpeedHash, _stats.comboSpeedRate);
     }
 

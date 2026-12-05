@@ -4,6 +4,7 @@
  * 制作者：宇留野陸斗
  * ------------------------------------------------
  * 2026-11-16 | 初回作成
+ * 2026-12-04 | 防犯カメラを置けるようにした
  * ================================================ */
 
 using UnityEditor;
@@ -11,7 +12,7 @@ using UnityEngine;
 
 /// <summary>
 /// 配置ツールのウィンドウ。置く物(道具)を選び、置く物ごとの設定を変える
-/// Sceneビューをクリックして、SAObject・ハイドポイント・信号機・グラップル・動くSAポイント・敵(悪人の出現点)・警察・ドローン・レーザー・ライトを置く(CSED_PlacementSceneGUI)
+/// Sceneビューをクリックして、SAObject・ハイドポイント・信号機・グラップル・動くSAポイント・敵(悪人の出現点)・警察・ドローン・レーザー・ライト・防犯カメラを置く(CSED_PlacementSceneGUI)
 /// 開き方: Tools/配置/配置ツールを開く
 /// </summary>
 public class CSED_PlacementWindow : EditorWindow
@@ -33,6 +34,7 @@ public class CSED_PlacementWindow : EditorWindow
         ("巡回ドローン", CSED_PlacementState.Tool.Drone),
         ("防犯レーザー", CSED_PlacementState.Tool.Laser),
         ("ストリートライト", CSED_PlacementState.Tool.Light),
+        ("防犯カメラ", CSED_PlacementState.Tool.Camera),
     };
 
     private Vector2 _scroll;
@@ -159,6 +161,10 @@ public class CSED_PlacementWindow : EditorWindow
                 CSED_PlacementState.lightDiameterAuto = EditorGUILayout.Toggle(new GUIContent("直径を自動", "全区間の道幅の一番狭い所から1mを引いた値(8〜20m)。測れなければ、下の直径"), CSED_PlacementState.lightDiameterAuto);
                 CSED_PlacementState.lightDiameter = Mathf.Max(1.0f, EditorGUILayout.FloatField("直径(m)", CSED_PlacementState.lightDiameter));
                 break;
+            case CSED_PlacementState.Tool.Camera:
+                EditorGUILayout.HelpBox("取り付ける壁をクリックして置きます(青い矢印が壁の外側)。続けて床をクリックすると、視線が通るルートの点を足します(2つ以上。範囲の外は赤く表示されて置けません)。Enter または Esc で確定します。点を足さなければ、正面の先を左右に往復します", MessageType.Info);
+                DrawCameraSettings();
+                break;
             case CSED_PlacementState.Tool.Delete:
                 EditorGUILayout.HelpBox("置いた物をクリックすると消します(Ctrl+Zで戻せます)。SAObjectを消すと、同じ根元のハイドポイントも、ハイドポイントを消すと、同じ根元のSAObjectも、一緒に消えます。警察のグループ・ドローン・悪人の出現点は、見えないので、マウスの近くの物(赤く光る)を消します", MessageType.Info);
                 break;
@@ -231,6 +237,7 @@ public class CSED_PlacementWindow : EditorWindow
             case CSED_PlacementState.Tool.Drone: return new[] { CSED_PlacementState.GroupKind.Drone };
             case CSED_PlacementState.Tool.Laser: return new[] { CSED_PlacementState.GroupKind.Laser };
             case CSED_PlacementState.Tool.Light: return new[] { CSED_PlacementState.GroupKind.Light };
+            case CSED_PlacementState.Tool.Camera: return new[] { CSED_PlacementState.GroupKind.Camera };
             default: return new CSED_PlacementState.GroupKind[0];
         }
     }
@@ -248,7 +255,8 @@ public class CSED_PlacementWindow : EditorWindow
             case CSED_PlacementState.GroupKind.Police: return "警察";
             case CSED_PlacementState.GroupKind.Drone: return "ドローン";
             case CSED_PlacementState.GroupKind.Laser: return "レーザー";
-            default: return "ライト";
+            case CSED_PlacementState.GroupKind.Light: return "ライト";
+            default: return "カメラ";
         }
     }
 
@@ -360,6 +368,38 @@ public class CSED_PlacementWindow : EditorWindow
         if (active != null)
         {
             EditorGUILayout.LabelField($"巡回ポイントを足している: {active.name}(ポイント {CSED_PlacementBuilder.CountPoints(active.transform)}個)");
+            if (GUILayout.Button("確定する(Enter)")) CSED_PlacementSceneGUI.FinishPath();
+        }
+    }
+
+    private static void DrawCameraSettings()
+    {
+        CSED_PlacementState.cameraHeightAuto = EditorGUILayout.Toggle(new GUIContent("高さを揃える", "オンなら、下の床から「取り付ける高さ」の位置に付ける(その高さに壁が無ければ、クリックした高さ)。オフなら、クリックした高さ"), CSED_PlacementState.cameraHeightAuto);
+        using (new EditorGUI.DisabledScope(!CSED_PlacementState.cameraHeightAuto))
+        {
+            CSED_PlacementState.cameraHeight = Mathf.Max(0.5f, EditorGUILayout.FloatField("取り付ける高さ(m)", CSED_PlacementState.cameraHeight));
+        }
+
+        EditorGUILayout.Space();
+        EditorGUILayout.LabelField("視線(次に置くカメラから反映。置いた後は、Inspectorで変える)", EditorStyles.boldLabel);
+        CSED_PlacementState.cameraDiameter = Mathf.Max(0.5f, EditorGUILayout.FloatField(new GUIContent("大きさ(直径 m)", "視線の円の直径(ストリートライトの半分くらい)"), CSED_PlacementState.cameraDiameter));
+        CSED_PlacementState.cameraGazeSpeed = Mathf.Max(0.0f, EditorGUILayout.FloatField("動く速さ(m/秒)", CSED_PlacementState.cameraGazeSpeed));
+        CSED_PlacementState.cameraRangeRadius = Mathf.Max(1.0f, EditorGUILayout.FloatField(new GUIContent("動かせる距離(m)", "壁からの水平の距離の限界。この中にいるプレイヤーを追い続ける"), CSED_PlacementState.cameraRangeRadius));
+        CSED_PlacementState.cameraRangeAngle = EditorGUILayout.Slider(new GUIContent("動かせる角度(度)", "正面を中心にした、左右の角度の限界"), CSED_PlacementState.cameraRangeAngle, 10.0f, 360.0f);
+
+        EditorGUILayout.Space();
+        EditorGUILayout.LabelField("ルートの点を足さない時(左右に往復)", EditorStyles.boldLabel);
+        CSED_PlacementState.cameraGazeForward = Mathf.Max(0.0f, EditorGUILayout.FloatField(new GUIContent("中心までの距離(m)", "壁から、往復の中心までの水平の距離"), CSED_PlacementState.cameraGazeForward));
+        CSED_PlacementState.cameraMoveDistance = Mathf.Max(0.0f, EditorGUILayout.FloatField(new GUIContent("往復する距離(m)", "0なら動かない"), CSED_PlacementState.cameraMoveDistance));
+
+        EditorGUILayout.Space();
+        EditorGUILayout.LabelField("ルートの点を足す時", EditorStyles.boldLabel);
+        CSED_PlacementState.cameraLoop = EditorGUILayout.Toggle(new GUIContent("最後から最初へ戻って周回", "オフなら、最後の点で折り返して往復する。オンなら、最後の点から最初の点へ戻って周回する"), CSED_PlacementState.cameraLoop);
+
+        CS_SecurityCamera active = CSED_PlacementState.activeCamera;
+        if (active != null)
+        {
+            EditorGUILayout.LabelField($"視線の点を足している: {active.name}(点 {CSED_PlacementBuilder.CountPoints(active.transform.Find(CS_SecurityCamera.routeRootName))}個)");
             if (GUILayout.Button("確定する(Enter)")) CSED_PlacementSceneGUI.FinishPath();
         }
     }

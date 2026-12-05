@@ -51,6 +51,18 @@ public class CS_ScanGuideRoute
         PlaceDots(spacing, forwardLength, height, dots);
     }
 
+    // feetからtargetへ、空中をまっすぐ進む点線の点を、dotsに入れる(タワーの屋上で、降下のSAのボタンへ案内する時。最後の点がtargetになる)
+    public void BuildStraight(Vector3 feet, Vector3 target, float spacing, float forwardLength, float height, List<Vector3> dots)
+    {
+        dots.Clear();
+        _line.Clear();
+        _line.Add(feet);
+        _line.Add(target - Vector3.up * height);
+        _airStartIndex = 0;   // 全部空中(地面の高さに合わせない)
+
+        PlaceDots(spacing, forwardLength, height, dots);
+    }
+
     private bool BuildLine(Vector3 feet, Vector3 target)
     {
         _line.Clear();

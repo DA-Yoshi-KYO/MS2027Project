@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /*
- * プレイヤーのスキャン(周囲の悪人グループ・警察・巡回ドローンを、建物越しに一定時間見えるようにする)を行うクラス
+ * プレイヤーのスキャン(周囲の悪人グループ・警察・巡回ドローンを、建物越しに見えるようにする)を行うクラス
  * スキャンボタン(キーボード: Q / コントローラー: LB)で使う
  *
  * 制作者：　秋野翔太
@@ -15,15 +15,18 @@ using UnityEngine;
  * ・仕様は仕様書「スキャン」(Issue #294)。Apexのブラッドハウンドのスキャンのようなもの
  * ・ボタンを押すと、押した位置から円状の波が_expandTime秒(既定1秒)かけて半径radiusまで広がる
  *   範囲は円柱型: 横方向の距離が波の半径以内、かつ高さの差が上下それぞれ_height以内(既定15m)の相手に届く
- *   波が届いた悪人グループ・警察・巡回ドローンを、_revealDuration秒(既定10秒、仕様の仮の値)のあいだ「見えている」状態にする(建物は関係なく届く)
- * ・悪人はグループ単位で見えるようにする(仕様 10/31更新。UIでグループごとに1アイコンを出すため)
- *   グループの誰か1人に波が届いたら、そのグループ全員が見えるようになる
+ *   波が届いた警察・巡回ドローンを、_revealDuration秒(既定10秒)のあいだ「見えている」状態にする(建物は関係なく届く)
+ * ・悪人はグループ単位で扱う(仕様 10/31更新。UIでグループごとに1アイコンを出すため)
+ *   グループの誰か1人に波が届いたら、そのグループを覚える(Issue #646)。グループが全員倒された(いなくなった)ら忘れる
  *   グループはCS_VillainCrime.groupId(サーバーから同期)で見分ける。グループに属さない悪人(-1)は、1人で1グループとして扱う
- *   見えているグループは revealedVillainGroups で取れる(メンバー・中心の位置・犯罪の進行度)
+ * ・覚えている悪人グループのうち、次のどちらかに当たるものを「見えている」状態にする(Issue #646)
+ *   - グループの誰かが、プレイヤーから_keepShowingRadius(既定50m。直線距離)以内にいる
+ *   - 覚えているグループの中で一番近い(一番近いメンバーまでの距離で比べる)
+ *   見えているグループは revealedVillainGroups で取れる(メンバー・中心の位置・犯罪の進行度)。毎フレーム選び直す
  * ・範囲内に悪人がいない時(Issue #564): _revealNearestWhenNoVillainの時、波が広がりきるまでに悪人が1人も届かなければ、
- *   プレイヤーから一番近い悪人(逃走中は除く)を、範囲の外でもグループごと見えるようにする。警察・ドローンがいるかは見ない
- *   こうして見つけたグループはfoundOutOfRangeになる(目印は距離による遅れを付けずに出す)
- * ・警察(CS_PoliceBrain)・巡回ドローン(CS_SecurityDrone)は1人(1機)ずつ。revealedPolice / revealedDrones で取れる
+ *   プレイヤーから一番近い悪人(逃走中は除く)を、範囲の外でもグループごと覚える。警察・ドローンがいるかは見ない
+ *   こうして見つけたグループは、見つけてから_revealDuration秒のあいだfoundOutOfRangeになる(目印は距離による遅れを付けずに出す)
+ * ・警察(CS_PoliceBrain)・巡回ドローン(CS_SecurityDrone)は1人(1機)ずつ。覚えずに、_revealDuration秒で見えなくなる。revealedPolice / revealedDrones で取れる
  *   波が広がりきった後、_fadeTime秒(既定0.3秒)で波が消えるまでは、もう一度使えない(仕様「エフェクトがなくなるまでは再使用できない」)
  * ・モーションは無く、移動しながら使える(移動・攻撃を止めない)
  * ・範囲 = 基本の範囲(_baseRadius、既定30m) + ボーナスの範囲(SetBonusRadius)
@@ -40,7 +43,7 @@ using UnityEngine;
  *   グループに属さない悪人(-1)は、スキャンと同じく1人で1グループとして扱う。間隔の自動スキャンのオン/オフとは別に効く
  *   スキャンした時は、間隔の自動スキャンまでの時間も数え直す
  * ・必殺技の「全員が見える」効果(CS_PlayerCharacter。キース)の間は、全ての悪人グループ・警察・巡回ドローンを見えている状態にし続ける
- *   (効果が終わってから_revealAllLinger秒で見えなくなる)
+ *   (効果が終わってから_revealAllLinger秒で見えなくなる。スキャンで見つけたわけではないので、悪人グループは覚えない)
  */
 // ========================================
 
@@ -55,7 +58,10 @@ public class CS_PlayerScan : MonoBehaviour
     [Header("時間")]
     [SerializeField][Min(0.01f)] private float _expandTime = 1f;    // 波が範囲いっぱいまで広がる時間(秒)
     [SerializeField][Min(0f)] private float _fadeTime = 0.3f;       // 広がりきった後、波が消えるまでの時間(秒)。この間は再使用できない
-    [SerializeField][Min(0f)] private float _revealDuration = 10f;  // 波が届いた悪人が見え続ける時間(秒)
+    [SerializeField][Min(0f)] private float _revealDuration = 10f;  // 波が届いた警察・巡回ドローンが見え続ける時間(秒)。範囲の外から見つけた悪人を、目印をすぐ出す扱いにする時間も兼ねる
+
+    [Header("悪人の記憶")]
+    [SerializeField][Min(0f)] private float _keepShowingRadius = 50f;   // 覚えている悪人グループの誰かがこの距離(m)以内にいれば、見えている状態にし続ける
 
     [Header("自動スキャン")]
     [SerializeField] private bool _autoScanEnabled = true;          // 自動でスキャンするか
@@ -80,18 +86,25 @@ public class CS_PlayerScan : MonoBehaviour
     private bool _hasVillainInWave;     // 今回の波が悪人に届いたか
     private bool _isNearestChecked;     // 今回の波で、一番近い悪人を探すかの判定を済ませたか
 
-    // 範囲の外から見つけた相手(見えている間だけ持つ)
-    private readonly HashSet<int> _outOfRangeGroupIds = new HashSet<int>();
-    private readonly HashSet<CS_VillainHealth> _outOfRangeLoneVillains = new HashSet<CS_VillainHealth>();
+    // スキャンで見つけて覚えている悪人(グループが全員いなくなるまで持つ)
+    private readonly HashSet<int> _rememberedGroupIds = new HashSet<int>();                              // 悪人グループ(グループ番号)
+    private readonly HashSet<CS_VillainHealth> _rememberedLoneVillains = new HashSet<CS_VillainHealth>();  // グループに属さない悪人
 
-    // 見えている相手と、見えなくなる時刻
+    // 範囲の外から見つけた悪人と、その扱いが終わる時刻(目印をすぐ出すため)
+    private readonly Dictionary<int, float> _outOfRangeGroupEndTimes = new Dictionary<int, float>();
+    private readonly Dictionary<CS_VillainHealth, float> _outOfRangeLoneEndTimes = new Dictionary<CS_VillainHealth, float>();
+
+    // 必殺技の「全員が見える」効果で見えている悪人と、見えなくなる時刻
     private readonly Dictionary<int, float> _groupRevealEndTimes = new Dictionary<int, float>();                          // 悪人グループ(グループ番号)
     private readonly Dictionary<CS_VillainHealth, float> _loneVillainRevealEndTimes = new Dictionary<CS_VillainHealth, float>();  // グループに属さない悪人
+
+    // 見えている警察・巡回ドローンと、見えなくなる時刻
     private readonly Dictionary<CS_PoliceBrain, float> _policeRevealEndTimes = new Dictionary<CS_PoliceBrain, float>();
     private readonly Dictionary<CS_SecurityDrone, float> _droneRevealEndTimes = new Dictionary<CS_SecurityDrone, float>();
 
     // 見えている悪人グループの一覧(毎フレーム作り直す。中身は使い回す)
     private readonly List<RevealedVillainGroup> _revealedGroups = new List<RevealedVillainGroup>();
+    private readonly List<RevealedVillainGroup> _candidateGroups = new List<RevealedVillainGroup>();   // 作り直し中の、覚えている・必殺技で見えているグループ
     private readonly List<RevealedVillainGroup> _groupPool = new List<RevealedVillainGroup>();
     private readonly List<int> _expiredGroupIds = new List<int>();
     private readonly Dictionary<int, RevealedVillainGroup> _groupById = new Dictionary<int, RevealedVillainGroup>();   // 作り直し中の、グループ番号→グループ
@@ -103,6 +116,7 @@ public class CS_PlayerScan : MonoBehaviour
     private static readonly Func<CS_VillainHealth, bool> s_isVillainAlive = IsAlive;
     private static readonly Func<CS_PoliceBrain, bool> s_isPoliceAlive = IsAlive;
     private static readonly Func<CS_SecurityDrone, bool> s_isDroneAlive = IsAlive;
+    private static readonly Predicate<CS_VillainHealth> s_isVillainGone = villain => !IsAlive(villain);
 
     public float radius => _baseRadius + _bonusRadius;      // 今の範囲(m)
     public bool isScanning => _isScanning;                  // 波が出ている間か(この間は再使用できない)
@@ -154,13 +168,19 @@ public class CS_PlayerScan : MonoBehaviour
         _bonusRadius = Mathf.Max(0f, value);
     }
 
-    // この悪人が今見えているか(グループの誰かに波が届いていれば、全員見えている)
+    // この悪人が今見えているか(見えているグループのメンバーか)
     public bool IsRevealed(CS_VillainHealth villain)
     {
         if (villain == null) return false;
 
-        int groupId = GetGroupId(villain);
-        return groupId >= 0 ? _groupRevealEndTimes.ContainsKey(groupId) : _loneVillainRevealEndTimes.ContainsKey(villain);
+        foreach (RevealedVillainGroup group in _revealedGroups)
+        {
+            foreach (CS_VillainHealth member in group.members)
+            {
+                if (member == villain) return true;
+            }
+        }
+        return false;
     }
 
     // スキャンボタンを押したら、波が出ていなければスキャンを始める
@@ -235,7 +255,7 @@ public class CS_PlayerScan : MonoBehaviour
         onScanFinished?.Invoke();
     }
 
-    // 波の中(円柱型)にいる悪人グループ・警察・巡回ドローンを見えるようにする(すでに見えている相手は、見える時間を延ばさない)
+    // 波の中(円柱型)にいる悪人グループを覚え、警察・巡回ドローンを見えるようにする(すでに見えている相手は、見える時間を延ばさない)
     private void RevealWithin(float waveRadius)
     {
         float sqrRadius = waveRadius * waveRadius;
@@ -248,10 +268,10 @@ public class CS_PlayerScan : MonoBehaviour
 
             _hasVillainInWave = true;
 
-            // グループの誰かに届いたら、グループごと見えるようにする
+            // グループの誰かに届いたら、グループごと覚える
             int groupId = GetGroupId(villain);
-            if (groupId >= 0) _groupRevealEndTimes.TryAdd(groupId, endTime);
-            else _loneVillainRevealEndTimes.TryAdd(villain, endTime);
+            if (groupId >= 0) _rememberedGroupIds.Add(groupId);
+            else _rememberedLoneVillains.Add(villain);
         }
 
         foreach (CS_PoliceBrain police in CS_NpcWorld.police)
@@ -280,32 +300,31 @@ public class CS_PlayerScan : MonoBehaviour
         if (_revealNearestWhenNoVillain && !_hasVillainInWave) RevealNearestVillain();
     }
 
-    // 一番近い悪人を、範囲の外でもグループごと見えるようにする(すでに見えている相手は、見える時間を延ばさない)
+    // 一番近い悪人を、範囲の外でもグループごと覚える(すでに範囲の外から見つけた扱いの相手は、その時間を延ばさない)
     private void RevealNearestVillain()
     {
-        CS_VillainHealth nearest = FindNearestVillain();
+        CS_VillainHealth nearest = FindNearestVillain(transform.position);
         if (nearest == null) return;
 
         float endTime = Time.time + _revealDuration;
         int groupId = GetGroupId(nearest);
         if (groupId >= 0)
         {
-            _groupRevealEndTimes.TryAdd(groupId, endTime);
-            _outOfRangeGroupIds.Add(groupId);
+            _rememberedGroupIds.Add(groupId);
+            _outOfRangeGroupEndTimes.TryAdd(groupId, endTime);
         }
         else
         {
-            _loneVillainRevealEndTimes.TryAdd(nearest, endTime);
-            _outOfRangeLoneVillains.Add(nearest);
+            _rememberedLoneVillains.Add(nearest);
+            _outOfRangeLoneEndTimes.TryAdd(nearest, endTime);
         }
     }
 
-    // プレイヤーから一番近い、生きていて逃走中でない悪人(いなければnull)
-    private CS_VillainHealth FindNearestVillain()
+    // originから一番近い、生きていて逃走中でない悪人(いなければnull)。道案内(CS_PlayerScanGuide)の行き先にも使う
+    public static CS_VillainHealth FindNearestVillain(Vector3 origin)
     {
         CS_VillainHealth nearest = null;
         float nearestSqrDistance = float.MaxValue;
-        Vector3 origin = transform.position;
 
         foreach (CS_VillainHealth villain in CS_NpcWorld.villains)
         {
@@ -363,33 +382,32 @@ public class CS_PlayerScan : MonoBehaviour
     }
 
     // 見える時間が過ぎた・倒された・消えた相手を外す
-    // (悪人グループは、メンバーが全員いなくなった時もRebuildRevealedGroupsで外す)
+    // (覚えている悪人グループは、メンバーが全員いなくなった時にRebuildRevealedGroupsで忘れる)
     private void UpdateReveals()
     {
         float now = Time.time;
         RemoveExpired(_loneVillainRevealEndTimes, now, s_isVillainAlive, _expiredVillains);
-        foreach (CS_VillainHealth villain in _expiredVillains)
-        {
-            _outOfRangeLoneVillains.Remove(villain);
-        }
+        RemoveExpired(_outOfRangeLoneEndTimes, now, s_isVillainAlive, _expiredVillains);
         RemoveExpired(_policeRevealEndTimes, now, s_isPoliceAlive, _expiredPolice);
         RemoveExpired(_droneRevealEndTimes, now, s_isDroneAlive, _expiredDrones);
+        RemoveExpiredGroups(_groupRevealEndTimes, now);
+        RemoveExpiredGroups(_outOfRangeGroupEndTimes, now);
+    }
+
+    // 時刻が過ぎたグループを外す
+    private void RemoveExpiredGroups(Dictionary<int, float> endTimes, float now)
+    {
+        if (endTimes.Count == 0) return;
 
         _expiredGroupIds.Clear();
-        foreach (KeyValuePair<int, float> pair in _groupRevealEndTimes)
+        foreach (KeyValuePair<int, float> pair in endTimes)
         {
             if (now >= pair.Value) _expiredGroupIds.Add(pair.Key);
         }
-        RemoveExpiredGroups();
-    }
 
-    // _expiredGroupIdsに入れたグループを外す
-    private void RemoveExpiredGroups()
-    {
         foreach (int groupId in _expiredGroupIds)
         {
-            _groupRevealEndTimes.Remove(groupId);
-            _outOfRangeGroupIds.Remove(groupId);
+            endTimes.Remove(groupId);
         }
     }
 
@@ -413,46 +431,125 @@ public class CS_PlayerScan : MonoBehaviour
     }
 
     // 見えている悪人グループの一覧を作り直す(メンバーは動き・減るので毎フレーム集め直す)
+    // 覚えているグループは、_keepShowingRadius以内にいるものと一番近いものだけを残す。必殺技で見えているグループは全部残す
     private void RebuildRevealedGroups()
     {
         _groupPool.AddRange(_revealedGroups);
         _revealedGroups.Clear();
+
+        CollectCandidateGroups();
+        ForgetDefeatedGroups();
+
+        Vector3 origin = transform.position;
+        RevealedVillainGroup nearest = FindNearestRememberedGroup(origin);
+        float sqrKeepRadius = _keepShowingRadius * _keepShowingRadius;
+
+        foreach (RevealedVillainGroup group in _candidateGroups)
+        {
+            bool isShown = IsRevealedBySpecial(group)
+                || (IsRemembered(group) && (group == nearest || GetNearestSqrDistance(group, origin) <= sqrKeepRadius));
+
+            if (isShown) _revealedGroups.Add(group);
+            else _groupPool.Add(group);
+        }
+        _candidateGroups.Clear();
+    }
+
+    // 覚えている・必殺技で見えている悪人を、グループごとに集める(生きているメンバーだけ)
+    private void CollectCandidateGroups()
+    {
         _groupById.Clear();
 
-        if (_groupRevealEndTimes.Count > 0)
+        foreach (CS_VillainHealth villain in CS_NpcWorld.villains)
         {
-            foreach (CS_VillainHealth villain in CS_NpcWorld.villains)
+            if (!IsAlive(villain)) continue;
+
+            int groupId = GetGroupId(villain);
+            if (groupId < 0)
             {
-                if (!IsAlive(villain)) continue;
-
-                int groupId = GetGroupId(villain);
-                if (groupId < 0 || !_groupRevealEndTimes.ContainsKey(groupId)) continue;
-
-                if (!_groupById.TryGetValue(groupId, out RevealedVillainGroup group))
-                {
-                    group = AddRevealedGroup(groupId, _outOfRangeGroupIds.Contains(groupId));
-                    _groupById.Add(groupId, group);
-                }
-                group.AddMember(villain);
+                // グループに属さない悪人は、1人で1グループとして扱う
+                if (_rememberedLoneVillains.Contains(villain) || _loneVillainRevealEndTimes.ContainsKey(villain))
+                    AddCandidateGroup(-1, _outOfRangeLoneEndTimes.ContainsKey(villain)).AddMember(villain);
+                continue;
             }
 
-            // メンバーが全員いなくなったグループは外す
-            _expiredGroupIds.Clear();
-            foreach (int groupId in _groupRevealEndTimes.Keys)
-            {
-                if (!_groupById.ContainsKey(groupId)) _expiredGroupIds.Add(groupId);
-            }
-            RemoveExpiredGroups();
-        }
+            if (!_rememberedGroupIds.Contains(groupId) && !_groupRevealEndTimes.ContainsKey(groupId)) continue;
 
-        // グループに属さない悪人は、1人で1グループとして扱う
-        foreach (CS_VillainHealth villain in _loneVillainRevealEndTimes.Keys)
-        {
-            AddRevealedGroup(-1, _outOfRangeLoneVillains.Contains(villain)).AddMember(villain);
+            if (!_groupById.TryGetValue(groupId, out RevealedVillainGroup group))
+            {
+                group = AddCandidateGroup(groupId, _outOfRangeGroupEndTimes.ContainsKey(groupId));
+                _groupById.Add(groupId, group);
+            }
+            group.AddMember(villain);
         }
     }
 
-    private RevealedVillainGroup AddRevealedGroup(int groupId, bool foundOutOfRange)
+    // 生きているメンバーがいなくなった(全員倒された・消えた)悪人グループを忘れる
+    private void ForgetDefeatedGroups()
+    {
+        _expiredGroupIds.Clear();
+        foreach (int groupId in _rememberedGroupIds)
+        {
+            if (!_groupById.ContainsKey(groupId)) _expiredGroupIds.Add(groupId);
+        }
+
+        foreach (int groupId in _expiredGroupIds)
+        {
+            _rememberedGroupIds.Remove(groupId);
+            _outOfRangeGroupEndTimes.Remove(groupId);
+        }
+
+        _rememberedLoneVillains.RemoveWhere(s_isVillainGone);
+    }
+
+    // 覚えているグループの中で、一番近いメンバーが一番近いグループ(無ければnull)
+    private RevealedVillainGroup FindNearestRememberedGroup(Vector3 origin)
+    {
+        RevealedVillainGroup nearest = null;
+        float nearestSqrDistance = float.MaxValue;
+
+        foreach (RevealedVillainGroup group in _candidateGroups)
+        {
+            if (!IsRemembered(group)) continue;
+
+            float sqrDistance = GetNearestSqrDistance(group, origin);
+            if (sqrDistance >= nearestSqrDistance) continue;
+
+            nearest = group;
+            nearestSqrDistance = sqrDistance;
+        }
+        return nearest;
+    }
+
+    // スキャンで見つけて覚えているグループか
+    private bool IsRemembered(RevealedVillainGroup group)
+    {
+        if (group.groupId >= 0) return _rememberedGroupIds.Contains(group.groupId);
+
+        return group.members.Count > 0 && _rememberedLoneVillains.Contains(group.members[0]);
+    }
+
+    // 必殺技の「全員が見える」効果で見えているグループか
+    private bool IsRevealedBySpecial(RevealedVillainGroup group)
+    {
+        if (group.groupId >= 0) return _groupRevealEndTimes.ContainsKey(group.groupId);
+
+        return group.members.Count > 0 && _loneVillainRevealEndTimes.ContainsKey(group.members[0]);
+    }
+
+    // originから、グループの一番近いメンバーまでの距離の2乗
+    private static float GetNearestSqrDistance(RevealedVillainGroup group, Vector3 origin)
+    {
+        float nearestSqrDistance = float.MaxValue;
+        foreach (CS_VillainHealth member in group.members)
+        {
+            nearestSqrDistance = Mathf.Min(nearestSqrDistance, (member.transform.position - origin).sqrMagnitude);
+        }
+        return nearestSqrDistance;
+    }
+
+    // 作り直し中のグループを1つ用意する(使い終わったものを使い回す)
+    private RevealedVillainGroup AddCandidateGroup(int groupId, bool foundOutOfRange)
     {
         RevealedVillainGroup group;
         if (_groupPool.Count > 0)
@@ -466,7 +563,7 @@ public class CS_PlayerScan : MonoBehaviour
         }
 
         group.Reset(groupId, foundOutOfRange);
-        _revealedGroups.Add(group);
+        _candidateGroups.Add(group);
         return group;
     }
 
@@ -513,7 +610,7 @@ public class CS_PlayerScan : MonoBehaviour
         public int groupId => _groupId;                             // グループの番号(グループに属さない悪人は-1)
         public IReadOnlyList<CS_VillainHealth> members => _members;  // 生きているメンバー
         public float crimeProgress => _crimeProgress;               // 犯罪の進行度(0〜1)
-        public bool foundOutOfRange => _foundOutOfRange;            // 範囲の外から、一番近い悪人として見つけたか
+        public bool foundOutOfRange => _foundOutOfRange;            // 範囲の外から、一番近い悪人として見つけたか(見つけてから_revealDuration秒の間)
 
         // 生きているメンバーの中心の位置
         public Vector3 center

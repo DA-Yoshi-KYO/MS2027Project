@@ -57,7 +57,7 @@ using UnityEngine.InputSystem;
  *   段差を下りる(_stepDownHeight): 低い段差を下りた瞬間は、宙に浮かず下の地面へ吸い付く(1物理フレームで下りる)。高い段差は普通に落ちる
  *   段差を登る(_suppressStepBounce): ジャンプしていないのに付いた上向きの勢い(段差の角で押し上げられた分)を消す。走って段差を登った時に跳ねない
  *   ジャンプの猶予: 足場から出て_coyoteTime秒以内なら跳べる。着地前_jumpBufferTime秒以内に押したジャンプは、着地した時に跳ぶ
- *   カメラ: 追う高さだけ_cameraVerticalSmoothTime秒遅らせる(ジャンプ・段差でカクッと動かない)。SAで飛んでいる間・3m以上離れた時はすぐ合わせる
+ *   カメラ: 追う高さだけ_cameraVerticalSmoothTime秒遅らせる(ジャンプ・段差でカクッと動かない)。SAで飛んでいる間・運ばれている間(タワーからの降下も)・3m以上離れた時はすぐ合わせる
  *   接地の状態はFixedUpdateの最初に1回だけ調べる(UpdateGrounded。_isGroundedNow)
  * ・ジャンプ
  *   接地中にジャンプボタンを押すと、CS_PlayerStats.jumpPowerを初速として真上に飛ぶ
@@ -166,6 +166,7 @@ public class CS_Player : NetworkBehaviour
     private float _lookScale = 1f;        // 視点の回転量の倍率(1で普段どおり)
     private float _lookSmoothTime;        // 視点の回転に付ける慣性の時間(秒。0で慣性なし)
     private Vector2 _smoothedLook;        // 慣性を付けた、1フレームの回転量
+    private bool _isLookLocked;           // 視点の操作を止めているか(タワーから降下している間。CS_PlayerTowerDescentFlightがSetLookLockedで切り替える)
 
     // 視点を向ける先(演出用。連続奇襲のスローの間、CS_PlayerAmbushEffectがSetLookTargetで次の奇襲対象を指定する)
     private Transform _lookTarget;        // 向ける先(nullなら向けない)
@@ -569,6 +570,13 @@ public class CS_Player : NetworkBehaviour
     public void ClearAimFacing()
     {
         _hasAimFacing = false;
+    }
+
+    // 視点の操作(マウス・スティック)を止める・戻す(CS_PlayerTowerDescentFlightが使う)。止めている間は視点を回さず、慣性の残りも消す
+    public void SetLookLocked(bool locked)
+    {
+        _isLookLocked = locked;
+        _smoothedLook = Vector2.zero;
     }
 
     // 運ばれている状態にする・戻す(CS_PlayerTowerCarryが使う)。運ばれている間は移動・攻撃・ジャンプ・ダッシュをしない
@@ -1003,6 +1011,13 @@ public class CS_Player : NetworkBehaviour
 
         _moveInput = _moveAction.ReadValue<Vector2>();
 
+        // 視点の操作を止めている間は、視点を回さない(降下のカメラから戻った時に、向きがずれないように)
+        if (_isLookLocked)
+        {
+            _smoothedLook = Vector2.zero;
+            return;
+        }
+
         // マウスは「1フレームの移動量」なのでdeltaTimeを掛けない
         // スティックは「傾き」なので速度として扱いdeltaTimeを掛ける
         // スティックはスロー(Time.timeScale)の影響を受けない時間で数える(スロー中もマウスと同じく普段の速さで回せる。重さはSetLookWeightで決める)
@@ -1321,7 +1336,8 @@ public class CS_Player : NetworkBehaviour
     private float SmoothCameraPivotY(float targetY)
     {
         const float teleportDistance = 5f;   // 1フレームでこれ以上動いたら、ワープとみなしてすぐ合わせる
-        bool isFlying = isHiding || (_lungeRemaining > 0f && _isLungeVertical);   // SAで飛んでいる間は、遅らせない(高さが大きく変わるため)
+        // SAで飛んでいる間・運ばれている間(タワーへ運ばれる・タワーからの降下)は、遅らせない(高さが大きく変わるため。速く落ちる間ずっと遅れて、ギロが画面の下へずれる)
+        bool isFlying = isHiding || (_lungeRemaining > 0f && _isLungeVertical) || _isCarried;
         bool isTeleported = _hasCameraPivotY && Mathf.Abs(targetY - _lastCameraTargetY) > teleportDistance;
         _lastCameraTargetY = targetY;
         if (_cameraVerticalSmoothTime <= 0f || isFlying || !_hasCameraPivotY || isTeleported)

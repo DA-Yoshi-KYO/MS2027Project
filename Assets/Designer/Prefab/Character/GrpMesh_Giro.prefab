@@ -1567,6 +1567,7 @@ GameObject:
   - component: {fileID: 5387081774920920816}
   - component: {fileID: 8283475502254710911}
   - component: {fileID: 4243260723390176616}
+  - component: {fileID: -7362019263930945930}
   m_Layer: 0
   m_Name: GrpMesh_Giro
   m_TagString: Untagged
@@ -1627,6 +1628,25 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ffe1b55d0d204aaba8261288de3c81d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_ToonShade
+--- !u!114 &-7362019263930945930
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3393995779474389623}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8ae162b7dcaa40788fd2b0def4ea10c6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_Aura
+  _material: {fileID: 2100000, guid: b42daba9a2fa470fb3ee25a52a00e94e, type: 2}
+  _excludeNames:
+  - Outline
+  _fadeTime: 0.5
+  _particles:
+  - {fileID: 4883685502933029186, guid: bb181724245e6bd4f8426bf723f0d427, type: 3}
+  - {fileID: 5847670193553595387, guid: 5ddbc1a9235208f45894f9b2547cb7ee, type: 3}
 --- !u!1 &3438560298045025766
 GameObject:
   m_ObjectHideFlags: 0

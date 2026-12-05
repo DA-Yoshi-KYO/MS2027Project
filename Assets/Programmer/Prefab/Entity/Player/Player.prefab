@@ -79,7 +79,10 @@ GameObject:
   - component: {fileID: 3300460165887165310}
   - component: {fileID: 1936167833307413430}
   - component: {fileID: 4170533431791597495}
+  - component: {fileID: 7364920185730426911}
   - component: {fileID: 4790209637242720914}
+  - component: {fileID: 2584745050257508591}
+  - component: {fileID: 3447263824247158469}
   m_Layer: 31
   m_Name: Player
   m_TagString: PlayerNoTransformation
@@ -718,10 +721,6 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 4294967295
   _invincibleTime: 0.6
-  _counterDamage: 1
-  _counterKnockbackPower: 2
-  _policeStunTime: 2
-  _playerStunTime: 1
 --- !u!114 &2641957380172645918
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -836,6 +835,7 @@ MonoBehaviour:
   _expandTime: 1
   _fadeTime: 0.3
   _revealDuration: 10
+  _keepShowingRadius: 50
   _autoScanEnabled: 1
   _autoScanInterval: 20
   _autoScanOnStart: 1
@@ -910,10 +910,10 @@ MonoBehaviour:
   _aboveHeight: 1.5
   _villainLayers:
     serializedVersion: 2
-    m_Bits: 4294967295
+    m_Bits: 2147483648
   _obstacleLayers:
     serializedVersion: 2
-    m_Bits: 4294967295
+    m_Bits: 2147483647
   _clearRadius: 0.4
   _dashSpeed: 60
   _maxDashTime: 1
@@ -1492,6 +1492,13 @@ MonoBehaviour:
   _bobHeight: 0.08
   _bobSpeed: 0.8
   _turnSpeed: 360
+  _leadDistance: 5
+  _leadHeight: 0.1
+  _leadFollowTime: 0.25
+  _blockMask:
+    serializedVersion: 2
+    m_Bits: 2147483649
+  _bodyRadius: 0.25
   _carryOffset: {x: 0, y: 2.1, z: 0}
 --- !u!114 &3300460165887165310
 MonoBehaviour:
@@ -1523,7 +1530,6 @@ MonoBehaviour:
   _dotSpacing: 1
   _heightFromGround: 0.9
   _preparePerFrame: 4
-  _buildMsPerFrame: 2
 --- !u!114 &4170533431791597495
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1541,6 +1547,18 @@ MonoBehaviour:
   _iconPrefab: {fileID: 6809950262064474974, guid: 2cdaf67fe866f9d47b0afdcd876dccf0, type: 3}
   _iconWorldSize: 0.35
   _iconOffset: {x: 0, y: 0.55, z: 0}
+--- !u!114 &7364920185730426911
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1825699444668748530}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f70ff7c531458e34086bb7b2bf08661d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerAIGuideAlertIcon
 --- !u!114 &4790209637242720914
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1553,6 +1571,123 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8a773d1a62fdaaf4f9ca2d759eadf3d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerSpecialMovie
+--- !u!114 &2584745050257508591
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1825699444668748530}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f0f1a9bf5268f0947bac886ec5df1312, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerTowerDescentFlight
+  _standTime: 1
+  _runSpeed: 14
+  _runAccelerateTime: 0.4
+  _duration: 3
+  _progressCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  _startBlend: 0.2
+--- !u!114 &3447263824247158469
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1825699444668748530}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bdafe10461b799d4f9df2321775a8c72, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerTowerDescentCamera
+  _cameraOffset: {x: -0.15, y: -1.9, z: 1.8}
+  _lookOffset: {x: 0, y: 1, z: 0}
+  _screenUp: 0
+  _fieldOfView: 30
+  _groundClearance: 1
+  _useWideShot: 1
+  _wideCameraOffset: {x: 10, y: -20, z: 25}
+  _wideLookOffset: {x: 0, y: 1, z: 0}
+  _wideFieldOfView: 40
+  _slowMotionTime: 2
+  _slowMotionCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 2
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  _zoomInTime: 0.3
+  _handShakeAngle: 0.8
+  _handShakeFrequency: 3
+  _useWideShotFocus: 1
+  _focusRange: 5
+  _farBlurRange: 30
+  _focusFadeInTime: 0.1
+  _focusFadeOutTime: 0.3
+  _focusPriority: 120
+  _buildingMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  _buildingProbeHeight: 3
+  _liftReturnTime: 0.3
+  _runCameraOffset: {x: 0, y: 0.3, z: -3.5}
+  _runLookOffset: {x: 0, y: 1.5, z: 3}
+  _windShakeAngle: 0.5
+  _windShakeFrequency: 25
+  _windSwayAngle: 0.7
+  _windSwayFrequency: 1.5
+  _windRampTime: 1
+  _trackPlayer: 1
+  _shakeAngle: 6
+  _shakeFrequency: 18
+  _shakeTime: 0.6
+  _fixedReturnDelay: 0.8
+  _returnHeight: 115
+  _returnTime: 1
+  _activePriority: 100
+  _idlePriority: -100
 --- !u!1 &3298430547158640491
 GameObject:
   m_ObjectHideFlags: 0

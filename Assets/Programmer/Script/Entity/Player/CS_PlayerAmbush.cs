@@ -162,7 +162,7 @@ public class CS_PlayerAmbush : NetworkBehaviour
         Strike,   // 着いて、攻撃している
     }
 
-    private const int _searchBufferSize = 32;   // 一度に調べるコライダーの上限
+    private const int _searchBufferSize = 128;   // 一度に調べるコライダーの上限(悪人・警察などが多い場所でも、悪人が漏れないように)
     private const float _minDashStepRate = 1.01f;   // 飛び込みの1回の時間の下限(物理の1ステップの何倍か)
     private const float _landCheckDelay = 0.1f;   // 下へ飛び込み始めてから、着地を見始めるまでの時間(秒)
     private readonly Collider[] _searchBuffer = new Collider[_searchBufferSize];

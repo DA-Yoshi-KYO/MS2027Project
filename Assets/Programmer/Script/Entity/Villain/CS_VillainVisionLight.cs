@@ -124,8 +124,10 @@ public class CS_VillainVisionLight : MonoBehaviour
     private float GetDistanceFade()
     {
         Transform viewer = null;
-        foreach (CS_Player player in CS_Player.activePlayers)
+        // foreachは呼ぶたびにメモリを確保するので、forで回す(悪人の数だけ毎フレーム呼ばれるため)
+        for (int i = 0; i < CS_Player.activePlayers.Count; i++)
         {
+            CS_Player player = CS_Player.activePlayers[i];
             if (player == null || !player.isLocalPlayer) continue;
 
             viewer = player.transform;

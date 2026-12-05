@@ -17,6 +17,7 @@ using UnityEngine.Rendering;
  *   (止まってダッシュボタンを押しているだけの時はかけない)
  *   SAでハイドポイントへ飛んでいる時(CS_PlayerHide.isHiding。着いたら止める)
  *   CS_PlayerHideは付いていなければ見ない
+ *   タワーからの降下で、助走で走っている間と軌道に沿って飛んでいる間(CS_PlayerTowerDescentFlight。立っている間はかけない)
  *   ※ 奇襲の飛び込み中の効果は、専用の演出(CS_PlayerAmbushEffect。VO_AmbushLungeScreenEffect)に移した
  * ・SAは短いので、SetHeldではなく毎フレームPlayして、すぐ最大の強さで出す
  *   (SetHeldだとFade In Timeの途中で終わり、弱い強さから一瞬で消えたように見えるため)
@@ -46,6 +47,7 @@ public class CS_PlayerDashScreenEffect : MonoBehaviour
     private Rigidbody _rigidbody;
     private CS_PlayerScreenEffect _screenEffect;
     private CS_PlayerHide _hide;       // ハイド(付いていなければ見ない)
+    private CS_PlayerTowerDescentFlight _descentFlight;   // タワーからの降下(付いていなければ見ない)
 
     private void Awake()
     {
@@ -53,11 +55,12 @@ public class CS_PlayerDashScreenEffect : MonoBehaviour
         _rigidbody = GetComponent<Rigidbody>();
         _screenEffect = GetComponent<CS_PlayerScreenEffect>();
         _hide = GetComponent<CS_PlayerHide>();
+        _descentFlight = GetComponent<CS_PlayerTowerDescentFlight>();
     }
 
     private void LateUpdate()
     {
-        bool isFast = _player.isDashing || (_player.isSprinting && IsMoving());
+        bool isFast = _player.isDashing || (_player.isSprinting && IsMoving()) || IsDescentMoving();
         _screenEffect.SetHeld(_dashEffect, isFast);
 
         // SAは短い(0.3〜0.6秒)ので、Fade In Timeを待たずに最大の強さで出す
@@ -69,6 +72,12 @@ public class CS_PlayerDashScreenEffect : MonoBehaviour
     {
         if (_screenEffect == null) return;
         _screenEffect.SetHeld(_dashEffect, false);
+    }
+
+    // タワーからの降下で、走っている・飛んでいる間か
+    private bool IsDescentMoving()
+    {
+        return _descentFlight != null && (_descentFlight.isRunning || _descentFlight.isFlying);
     }
 
     // 水平方向に動いているか(止まってダッシュボタンを押しているだけの時はかけない)

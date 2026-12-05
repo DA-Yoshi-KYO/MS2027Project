@@ -91,7 +91,7 @@ public class CS_PlayerCharacter : NetworkBehaviour
     {
         // 警察に見つからない効果は、全員の手元でタグを切り替える(警察の判定はサーバーで行うが、見た目のずれを無くすため)
         // タワーへ運ばれている間(CS_PlayerTowerCarry)・タワーから降下している間(CS_PlayerTowerDescentFlight)も同じく見つからない
-        bool isCarried = (_towerCarry != null && _towerCarry.isCarrying) || (_descentFlight != null && _descentFlight.isFlying);
+        bool isCarried = (_towerCarry != null && _towerCarry.isCarrying) || (_descentFlight != null && _descentFlight.isDescending);
         if (_transformation != null) _transformation.SetHiddenFromPolice(isCarried || IsEffectActive(CSE_PlayerSpecialEffect.HiddenFromPolice));
 
         UpdateBoost();

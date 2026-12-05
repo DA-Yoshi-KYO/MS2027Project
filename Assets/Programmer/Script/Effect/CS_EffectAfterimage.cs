@@ -163,9 +163,10 @@ public class CS_EffectAfterimage : MonoBehaviour, IEffectPlayable
             ghostTransform.localScale = Vector3.one;
 
             // サブメッシュの数だけマテリアルを並べる(足りないと一部が描かれない)
+            // 作ったばかりのMeshRendererは空(null)の枠を1つ持っているので、数が合っていても中身も確かめる(空だとピンクで描かれる)
             int subMeshCount = Mathf.Max(1, ghost.mesh.subMeshCount);
             Material[] materials = ghost.renderer.sharedMaterials;
-            if (materials.Length != subMeshCount)
+            if (materials.Length != subMeshCount || System.Array.Exists(materials, material => material != _material))
             {
                 materials = new Material[subMeshCount];
                 for (int i = 0; i < subMeshCount; i++) materials[i] = _material;

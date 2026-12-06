@@ -5,6 +5,7 @@
  * ------------------------------------------------
  * 2026-11-16 | 初回作成
  * 2026-12-04 | 防犯カメラを置けるようにした
+ * 2026-12-06 | 防犯カメラの視線の動き(範囲を塗りつぶす・ルート)を選べるようにした
  * ================================================ */
 
 using System.Collections.Generic;
@@ -518,7 +519,7 @@ public static partial class CSED_PlacementBuilder
 
     /// <summary>
     /// 壁に防犯カメラを置くメソッド。視線の大きさ・速さ・動かせる範囲は、設定の値を入れる
-    /// 視線のルートの点を足さなければ、正面の先を左右に往復する
+    /// 動き方が「範囲を塗りつぶす」なら、置いたら終わり。「ルート」で、視線のルートの点を足さなければ、正面の先を左右に往復する
     /// </summary>
     public static CS_SecurityCamera BeginCamera(Vector3 wallPoint, Vector3 wallNormal)
     {
@@ -534,6 +535,7 @@ public static partial class CSED_PlacementBuilder
 
         CS_SecurityCamera camera = instance.GetComponent<CS_SecurityCamera>();
         SerializedObject serialized = new SerializedObject(camera);
+        serialized.FindProperty("_gazeMode").enumValueIndex = (int)CSED_PlacementState.cameraMode;
         serialized.FindProperty("_gazeForward").floatValue = CSED_PlacementState.cameraGazeForward;
         serialized.FindProperty("_moveDirection").vector3Value = Vector3.right;
         serialized.FindProperty("_moveDistance").floatValue = CSED_PlacementState.cameraMoveDistance;

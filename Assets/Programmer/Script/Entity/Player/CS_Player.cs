@@ -164,10 +164,20 @@ public class CS_Player : NetworkBehaviour
     [SerializeField] private float _mouseSensitivity = 0.1f;    // マウス移動量(ピクセル)に対する回転量
     [SerializeField] private float _stickSensitivity = 180f;    // スティック全開時の回転速度(度/秒)
 
+    [Header("視点の追従(ラグと慣性)")]
+    // 入力した回転量はいったん「まだ回していない分」として貯め、カメラはそれをなめらかに消化して追いかける(SmoothDamp)
+    // 貯めた分は必ず全部回すので、最終的な回転量は入力どおりになる(遅れて届くだけ)。Time.timeScaleの影響を受けない時間で動く
+    [SerializeField][Min(0f)] private float _lookFollowTime = 0.05f;    // 入力している間の追従の遅れ(秒。大きいほど遅れてついてくる。0で補間なし)
+    [SerializeField][Min(0f)] private float _lookInertiaTime = 0.09f;   // 入力を止めた後、慣性で流れて止まるまでの長さの目安(秒。大きいほど長く流れる)
+    [SerializeField][Min(0f)] private float _lookInputHoldTime = 0.05f; // 入力が途切れてもこの時間(秒)は「入力している間」とみなす(マウスの入力が0のフレームで、急に慣性側へ切り替わらないように)
+
     // 視点の重さ(演出用。連続奇襲のスローの間、CS_PlayerAmbushEffectがSetLookWeightで重くする)
     private float _lookScale = 1f;        // 視点の回転量の倍率(1で普段どおり)
     private float _lookSmoothTime;        // 視点の回転に付ける慣性の時間(秒。0で慣性なし)
     private Vector2 _smoothedLook;        // 慣性を付けた、1フレームの回転量
+    private Vector2 _pendingLook;         // 入力されたが、まだカメラに回していない回転量(x: 左右 / y: 上下。度)
+    private Vector2 _pendingLookVelocity; // _pendingLookを消化する速さ(SmoothDamp用)
+    private float _lookInputHoldRemaining; // 「入力している間」とみなす残り時間(秒)
     private bool _isLookLocked;           // 視点の操作を止めているか(タワーから降下している間。CS_PlayerTowerDescentFlightがSetLookLockedで切り替える)
 
     // 視点を向ける先(演出用。連続奇襲のスローの間、CS_PlayerAmbushEffectがSetLookTargetで次の奇襲対象を指定する)
@@ -592,6 +602,15 @@ public class CS_Player : NetworkBehaviour
     {
         _isLookLocked = locked;
         _smoothedLook = Vector2.zero;
+        ClearPendingLook();
+    }
+
+    // まだカメラに回していない回転量を捨てる(視点を止めた・向きを決め直した時に、後から勝手に回らないように)
+    private void ClearPendingLook()
+    {
+        _pendingLook = Vector2.zero;
+        _pendingLookVelocity = Vector2.zero;
+        _lookInputHoldRemaining = 0f;
     }
 
     // 運ばれている状態にする・戻す(CS_PlayerTowerCarryが使う)。運ばれている間は移動・攻撃・ジャンプ・ダッシュをしない
@@ -892,6 +911,7 @@ public class CS_Player : NetworkBehaviour
 
         // 今向いている方向を視点の初期値にする
         _yaw = transform.eulerAngles.y;
+        ClearPendingLook();
 
         // スタート時のカメラの演出(プレイヤーの周りを下から上へ螺旋状に回る)
         if (_introCamera != null) _introCamera.Play();
@@ -1021,6 +1041,7 @@ public class CS_Player : NetworkBehaviour
         if (isPlayingIntro)
         {
             _moveInput = Vector2.zero;
+            ClearPendingLook();
             return;
         }
 
@@ -1030,6 +1051,7 @@ public class CS_Player : NetworkBehaviour
         if (_isLookLocked)
         {
             _smoothedLook = Vector2.zero;
+            ClearPendingLook();
             return;
         }
 
@@ -1052,9 +1074,58 @@ public class CS_Player : NetworkBehaviour
         // マルチで全員のスタート時の演出が終わるまでは、動けない(視点は動かせる)
         if (CS_PlayerIntroCamera.isMatchHeld) _moveInput = Vector2.zero;
 
+        look = ConsumePendingLook(look);
+
         _yaw += look.x;
         _pitch = Mathf.Clamp(_pitch - look.y, _minPitch, _maxPitch);
+
+        // 上下の限界を超える分は貯めておかない(限界に当てたまま逆へ振った時に、すぐ戻り始めるように。補間なしと同じ結果)
+        _pendingLook.y = Mathf.Clamp(_pendingLook.y, _pitch - _maxPitch, _pitch - _minPitch);
+
         UpdateLookTarget();
+    }
+
+    // 入力した回転量(input)を貯め、このフレームにカメラへ回す分を返す(ラグと慣性)
+    // 貯めた分をSmoothDampで0へ近づけ、減った分だけ回す。最後は必ず貯めた分を全部回すので、合計の回転量は入力どおり
+    private Vector2 ConsumePendingLook(Vector2 input)
+    {
+        _pendingLook += input;
+
+        // 補間しない設定なら、そのまま全部回す
+        if (_lookFollowTime <= 0f && _lookInertiaTime <= 0f)
+        {
+            Vector2 all = _pendingLook;
+            ClearPendingLook();
+            return all;
+        }
+
+        // 時間が止まっている間(Time.timeScale = 0)は消化しない(貯めた分は時間が戻ってから回す)
+        // 奇襲のスロー中などは、Time.timeScaleの影響を受けない時間でいつもどおりの速さで追う
+        if (Time.timeScale <= 0f) return Vector2.zero;
+        float deltaTime = Time.unscaledDeltaTime;
+        if (deltaTime <= 0f) return Vector2.zero;
+
+        // 入力している間は_lookFollowTime、止めた後は_lookInertiaTimeで追う(止めた後は少し長く流れて止まる)
+        if (input.sqrMagnitude > 0f) _lookInputHoldRemaining = _lookInputHoldTime;
+        else _lookInputHoldRemaining = Mathf.Max(0f, _lookInputHoldRemaining - deltaTime);
+        float smoothTime = _lookInputHoldRemaining > 0f ? _lookFollowTime : _lookInertiaTime;
+        smoothTime = Mathf.Max(0.0001f, smoothTime);
+
+        Vector2 remaining = new Vector2(
+            Mathf.SmoothDamp(_pendingLook.x, 0f, ref _pendingLookVelocity.x, smoothTime, Mathf.Infinity, deltaTime),
+            Mathf.SmoothDamp(_pendingLook.y, 0f, ref _pendingLookVelocity.y, smoothTime, Mathf.Infinity, deltaTime));
+
+        // ほぼ追いついたら、残りを全部回して止める(わずかな残りで動き続けないように)
+        const float SnapAngle = 0.001f;
+        if (remaining.sqrMagnitude < SnapAngle * SnapAngle && _pendingLookVelocity.sqrMagnitude < 0.01f)
+        {
+            remaining = Vector2.zero;
+            _pendingLookVelocity = Vector2.zero;
+        }
+
+        Vector2 applied = _pendingLook - remaining;
+        _pendingLook = remaining;
+        return applied;
     }
 
     // 向ける先(SetLookTarget)があれば、視点をそちらへなめらかに向ける(Time.timeScaleの影響を受けない時間で動かす)

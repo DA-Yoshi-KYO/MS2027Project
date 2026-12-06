@@ -11,8 +11,8 @@ using UnityEngine.InputSystem;
 /*
  * メモ
  * ・カメラなど、シーンのどこか1つに付ける
- * ・Slow Key(T) : スローの ON / OFF。倍率は Slow Scale(再生中に変えてもすぐ効く)
- * ・Pause Key(Esc) : 時間停止の ON / OFF
+ * ・スローのキー(T) : スローの ON / OFF。倍率は「スローの倍率」(再生中に変えてもすぐ効く)
+ * ・時間停止のキー(Esc) : 時間停止の ON / OFF
  * ・Time.timeScale を変えるだけなので、Time.deltaTime / Time.time で動く物はすべて遅く(止まる)なる
  * ・無効にした時・シーンを抜けた時は Time.timeScale を 1 に戻す
  */
@@ -20,10 +20,14 @@ using UnityEngine.InputSystem;
 
 public class CS_TestTimeControl : MonoBehaviour
 {
-    [SerializeField, Range(0.01f, 1.0f)] private float _slowScale = 0.2f;   // スロー中の時間の速さ
-    [SerializeField] private Key _slowKey = Key.T;
-    [SerializeField] private Key _pauseKey = Key.Escape;
-    [SerializeField] private bool _showGui = true;
+    [SerializeField, CS_Label("スローの倍率", 0.01f, 1.0f), Tooltip("スロー中の時間の速さ。再生中に変えてもすぐ効く")]
+    private float _slowScale = 0.2f;
+    [SerializeField, CS_Label("スローのキー")]
+    private Key _slowKey = Key.T;
+    [SerializeField, CS_Label("時間停止のキー")]
+    private Key _pauseKey = Key.Escape;
+    [SerializeField, CS_Label("状態を画面に出す")]
+    private bool _showGui = true;
 
     private bool _slow;
     private bool _paused;

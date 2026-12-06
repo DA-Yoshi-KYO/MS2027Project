@@ -1,39 +1,49 @@
 // 攻撃の軌跡(CS_SlashTrail が作る帯メッシュ)に使うシェーダー
-// 刃先側のふちが白〜橙に光り、内側は赤、根元と尾は暗い赤の筆のかすれになる
+// 帯の形と明るさは Shape テクスチャ、色は Ramp テクスチャ、かすれと消え方は Noise テクスチャで決める
 //
 // 制作者：吉本竜
 //
 // メモ
 // ・HDRP用のUnlit。ライトの影響は受けない
-// ・Blend One OneMinusSrcAlpha(乗算済みアルファ)。暗い色(_DarkColor)で背景を沈めつつ、光る色は加算のように足す
+// ・Blend One OneMinusSrcAlpha(乗算済みアルファ)。暗い赤で背景を沈めつつ、明るい所は加算のように光る
+//   (_Darken が 0 なら完全な加算、1 なら形の分だけ背景を隠す)
 // ・メッシュの値(CS_SlashTrail が入れる)
-//   UV.x : 帯の先頭(今の武器の位置)0 → 尾 1
-//   UV.y : 根元 0 → 刃先 1
+//   UV.x : 帯の先頭(今の武器の位置)0 → 尾 1     UV.y : 根元(内側)0 → 刃先(外側)1
 //   頂点カラーのα : その点の残り寿命(1 → 0 で消える)
-// ・尾に行くほど、帯の幅が刃先側へ細くなる(_TailWidth)。三日月のような形になる
+// ・テクスチャ
+//   Shape (RGBA, sRGB OFF, Clamp) : 横(U)が 先頭→尾、縦(V)が 内側→外側
+//                                   R = 熱さ(0 暗い赤 … 1 白く光る)  A = 形(どこに帯があるか)
+//   Ramp  (RGB, sRGB ON, Clamp)   : 左端が熱さ0、右端が熱さ1 の色。R の値をこの色に置き換える
+//   Noise (グレー, sRGB OFF, Repeat): 流れ方向に長いすじ。帯の上を流して、かすれ・消え方に使う
+// ・寿命が減るほど、Noise の暗い所から削れて消える(Dissolve)。尾の方ほど先に削れる(Tail Dissolve)
+// ・熱さが Hot Threshold を超えた所は Hot Boost 倍に明るくする(Bloom で白くにじませるため)
 // ・_ExposureCompensate が 1 のとき、シーンの露出に関係なく設定した色の明るさで見える
 Shader "MS2027/Effect/SH_SlashTrail"
 {
     Properties
     {
+        [Header(Texture)]
+        [NoScaleOffset] _ShapeTex("Shape (R:熱さ A:形)", 2D) = "white" {}
+        [NoScaleOffset] _RampTex("Ramp (熱さ → 色)", 2D) = "white" {}
+        _NoiseTex("Noise (流れるすじ)", 2D) = "gray" {}
+
         [Header(Color)]
-        [HDR] _CoreColor("Core Color (刃先のふち)", Color) = (6, 4.5, 2.5, 1)
-        [HDR] _GlowColor("Glow Color (帯の中)", Color) = (3, 0.35, 0.12, 1)
-        _DarkColor("Dark Color (根元と尾のかすれ / αで背景を沈める)", Color) = (0.12, 0.0, 0.01, 0.85)
-        _Intensity("Intensity", Range(0, 5)) = 1
+        _Tint("Tint", Color) = (1, 1, 1, 1)
+        _Intensity("Intensity", Range(0, 10)) = 2
+        _HotThreshold("Hot Threshold", Range(0, 1)) = 0.85
+        _HotBoost("Hot Boost", Range(1, 20)) = 6
+        _Darken("Darken (背景を沈める強さ)", Range(0, 1)) = 0.6
         _ExposureCompensate("Exposure Compensate", Range(0, 1)) = 1
 
-        [Header(Shape)]
-        _EdgeWidth("Edge Width (光るふちの太さ)", Range(0.01, 0.5)) = 0.12
-        _GlowWidth("Glow Width (赤く光る範囲)", Range(0.05, 1)) = 0.55
-        _TailWidth("Tail Width (尾の幅 0で尖る)", Range(0, 1)) = 0.15
-        _HeadFade("Head Fade (先頭のぼかし)", Range(0, 0.3)) = 0.04
-        _RootFade("Root Fade (根元のぼかし)", Range(0, 1)) = 0.35
+        [Header(Noise)]
+        _NoiseScroll("Noise Scroll (U方向の流れ)", Float) = 1.5
+        _NoiseShape("Noise → 形 (かすれ)", Range(0, 1)) = 0.35
+        _NoiseHeat("Noise → 熱さ (むら)", Range(0, 1)) = 0.25
 
-        [Header(Brush)]
-        _NoiseScale("Noise Scale (x:流れ方向 y:幅方向)", Vector) = (3, 24, 0, 0)
-        _NoiseScroll("Noise Scroll", Float) = 1.5
-        _Breakup("Breakup (尾のかすれ)", Range(0, 1)) = 0.7
+        [Header(Dissolve)]
+        _Dissolve("Dissolve (寿命で削れる量)", Range(0, 1.5)) = 1
+        _TailDissolve("Tail Dissolve (尾ほど削れる量)", Range(0, 1)) = 0.35
+        _DissolveSoftness("Dissolve Softness", Range(0.01, 0.5)) = 0.12
     }
 
     SubShader
@@ -58,20 +68,24 @@ Shader "MS2027/Effect/SH_SlashTrail"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
 
+            TEXTURE2D(_ShapeTex); SAMPLER(sampler_ShapeTex);
+            TEXTURE2D(_RampTex);  SAMPLER(sampler_RampTex);
+            TEXTURE2D(_NoiseTex); SAMPLER(sampler_NoiseTex);
+
             CBUFFER_START(UnityPerMaterial)
-                float4 _CoreColor;
-                float4 _GlowColor;
-                float4 _DarkColor;
+                float4 _NoiseTex_ST;
+                float4 _Tint;
                 float _Intensity;
+                float _HotThreshold;
+                float _HotBoost;
+                float _Darken;
                 float _ExposureCompensate;
-                float _EdgeWidth;
-                float _GlowWidth;
-                float _TailWidth;
-                float _HeadFade;
-                float _RootFade;
-                float4 _NoiseScale;
                 float _NoiseScroll;
-                float _Breakup;
+                float _NoiseShape;
+                float _NoiseHeat;
+                float _Dissolve;
+                float _TailDissolve;
+                float _DissolveSoftness;
             CBUFFER_END
 
             struct Attributes
@@ -99,64 +113,30 @@ Shader "MS2027/Effect/SH_SlashTrail"
                 return output;
             }
 
-            float Hash21(float2 p)
-            {
-                p = frac(p * float2(123.34, 456.21));
-                p += dot(p, p + 45.32);
-                return frac(p.x * p.y);
-            }
-
-            // なめらかな乱数(0〜1)
-            float ValueNoise(float2 p)
-            {
-                float2 i = floor(p);
-                float2 f = frac(p);
-                float2 w = f * f * (3.0 - 2.0 * f);
-                float a = Hash21(i);
-                float b = Hash21(i + float2(1, 0));
-                float c = Hash21(i + float2(0, 1));
-                float d = Hash21(i + float2(1, 1));
-                return lerp(lerp(a, b, w.x), lerp(c, d, w.x), w.y);
-            }
-
             float4 Frag(Varyings input) : SV_Target
             {
-                float u = saturate(input.uv.x);   // 先頭 0 → 尾 1
-                float v = saturate(input.uv.y);   // 根元 0 → 刃先 1
+                float2 uv = saturate(input.uv);
                 float life = saturate(input.color.a);
 
-                // 尾に行くほど刃先側だけ残る(三日月の形)
-                float visibleFrom = lerp(0.0, 1.0 - _TailWidth, u);
-                float w = saturate((v - visibleFrom) / max(1.0 - visibleFrom, 1e-4)); // 残った幅の中での位置 0〜1
-                float inside = step(visibleFrom, v);
+                float4 shape = SAMPLE_TEXTURE2D(_ShapeTex, sampler_ShapeTex, uv);
+                float2 noiseUV = uv * _NoiseTex_ST.xy + _NoiseTex_ST.zw + float2(-_TimeParameters.x * _NoiseScroll, 0.0);
+                float noise = SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex, noiseUV).r;
 
-                // 筆のかすれ(流れ方向に長いすじ)
-                float2 np = float2(u * _NoiseScale.x - _TimeParameters.x * _NoiseScroll, v * _NoiseScale.y);
-                float n = ValueNoise(np) * 0.65 + ValueNoise(np * 2.13 + 7.1) * 0.35;
-                float breakup = saturate(u * _Breakup + (1.0 - life) * 0.6);
-                float brush = smoothstep(breakup - 0.15, breakup + 0.15, n);
+                // 形: Noise でかすれさせ、寿命が減るほど(尾ほど)Noise の暗い所から削る
+                float coverage = shape.a * lerp(1.0, noise * 2.0, _NoiseShape);
+                float erode = (1.0 - life) * _Dissolve + uv.x * _TailDissolve;
+                float alpha = saturate(smoothstep(erode, erode + _DissolveSoftness, coverage));
 
-                // 光るふち(刃先側)と赤く光る範囲
-                float edge = smoothstep(1.0 - _EdgeWidth, 1.0 - _EdgeWidth * 0.3, w) * (1.0 - smoothstep(0.97, 1.0, w));
-                float glow = smoothstep(1.0 - _GlowWidth, 1.0, w);
+                // 熱さ → 色(消えかけは少し冷める)
+                float heat = saturate(shape.r * lerp(1.0, noise * 2.0, _NoiseHeat) * lerp(0.7, 1.0, life));
+                float3 color = SAMPLE_TEXTURE2D(_RampTex, sampler_RampTex, float2(heat, 0.5)).rgb * _Tint.rgb;
+                color *= _Intensity * lerp(1.0, _HotBoost, smoothstep(_HotThreshold, 1.0, heat));
 
-                // 先頭・根元のぼかし、寿命
-                float headMask = smoothstep(0.0, max(_HeadFade, 1e-4), u);
-                float rootMask = smoothstep(0.0, max(_RootFade, 1e-4), w);
-                float fade = inside * headMask * life;
-
-                // 光(加算ぶん)。ふちは尾に行くほど弱く、かすれにくい
-                float edgeAmount = edge * lerp(1.0, 0.3, u) * lerp(brush, 1.0, 0.5);
-                float glowAmount = glow * brush * (1.0 - edge) * lerp(1.0, 0.4, u);
-                float3 light = (_CoreColor.rgb * edgeAmount + _GlowColor.rgb * glowAmount) * _Intensity;
-
-                // 暗い色で背景を沈める(根元と尾)
-                float darkAlpha = _DarkColor.a * brush * rootMask * (1.0 - edge * 0.8);
-
-                // HDRPは露出をかけた後の色を描く。0 ならシーンの露出どおり(物理的な明るさ)、1 なら設定した色のまま見える
+                // HDRPは露出をかけた後の色を描く。0 ならシーンの露出どおり、1 なら設定した色のまま見える
                 float exposure = lerp(GetCurrentExposureMultiplier(), 1.0, _ExposureCompensate);
-                float3 rgb = (_DarkColor.rgb * darkAlpha + light) * exposure;
-                return float4(rgb * fade, darkAlpha * fade);
+
+                alpha *= _Tint.a;
+                return float4(color * alpha * exposure, alpha * _Darken);
             }
             ENDHLSL
         }

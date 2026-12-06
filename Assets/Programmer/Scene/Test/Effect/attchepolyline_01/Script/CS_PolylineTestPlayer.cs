@@ -20,13 +20,13 @@ using UnityEngine.InputSystem;
  *   右ドラッグ  : カメラを回す        ホイール : カメラの距離
  * ・Animator のパラメータ名は CS_PlayerAnimatorParams と同じ
  *   (AttackSpeed が 0 のままだと攻撃が止まるので、開始時に 1 を入れる)
- * ・攻撃・必殺中はアニメーションのルートモーションで動く(Use Attack Root Motion)
+ * ・攻撃・必殺中はアニメーションのルートモーションで動く(「攻撃中はモーションで動く」)
  * ・OnAttackStarted(段数 0〜2)/ OnSpecialStarted は、軌跡エフェクトを出すときに使う
- * ・Weapon Follow Hand が ON なら、名前に Weapon Bone Keyword を含むボーン(メッシュの付いていない物)を
+ * ・「武器を手に追従させる」が ON なら、名前に「武器ボーンの名前」を含むボーン(メッシュの付いていない物)を
  *   開始時のポーズで一番近い手に追従させる。ヒューマノイドのモーションは体以外のボーン(武器)を動かさないので、
  *   そのままだと武器が開始時の位置に止まったまま振られない
  * ・Slash Trail(CS_SlashTrail)を入れると(空なら同じオブジェクトから探す)、攻撃・必殺の出始めから
- *   モーションの Trail End Time の割合まで軌跡を出す
+ *   モーションの「軌跡を止めるタイミング」の割合まで軌跡を出す
  */
 // ========================================
 
@@ -35,30 +35,46 @@ using UnityEngine.InputSystem;
 public class CS_PolylineTestPlayer : MonoBehaviour
 {
     [Header("移動")]
-    [SerializeField] private float _moveSpeed = 3.0f;
-    [SerializeField] private float _sprintSpeed = 6.0f;
-    [SerializeField] private float _turnSpeed = 720.0f;          // 度/秒
-    [SerializeField] private bool _useAttackRootMotion = true;
+    [SerializeField, CS_Label("歩く速さ(m/秒)")]
+    private float _moveSpeed = 3.0f;
+    [SerializeField, CS_Label("ダッシュの速さ(m/秒)")]
+    private float _sprintSpeed = 6.0f;
+    [SerializeField, CS_Label("向きを変える速さ(度/秒)")]
+    private float _turnSpeed = 720.0f;
+    [SerializeField, CS_Label("攻撃中はモーションで動く"), Tooltip("攻撃・必殺中は、アニメーションのルートモーションでキャラクターを動かす")]
+    private bool _useAttackRootMotion = true;
 
     [Header("攻撃")]
-    [SerializeField, Range(0.0f, 1.0f)] private float _comboInputTime = 0.45f; // 次の段に移れる、今の段の再生割合
-    [SerializeField] private float _attackSpeed = 1.0f;
-    [SerializeField] private int _maxCombo = 3;
+    [SerializeField, CS_Label("次の段に移れるタイミング", 0.0f, 1.0f), Tooltip("今の段のモーションがこの割合まで進んだら、次の段を出せる")]
+    private float _comboInputTime = 0.45f;
+    [SerializeField, CS_Label("攻撃モーションの速さ"), Tooltip("Animator の AttackSpeed に入れる値。1 で等倍")]
+    private float _attackSpeed = 1.0f;
+    [SerializeField, CS_Label("コンボの段数")]
+    private int _maxCombo = 3;
 
     [Header("軌跡")]
-    [SerializeField] private CS_SlashTrail _slashTrail;
-    [SerializeField, Range(0.0f, 1.0f)] private float _trailEndTime = 0.7f; // 攻撃モーションのこの割合で軌跡を出すのをやめる
+    [SerializeField, CS_Label("軌跡"), Tooltip("空なら同じオブジェクトから探す。無ければ自動で付ける")]
+    private CS_SlashTrail _slashTrail;
+    [SerializeField, CS_Label("軌跡を止めるタイミング", 0.0f, 1.0f), Tooltip("攻撃モーションがこの割合まで進んだら、軌跡を出すのをやめる")]
+    private float _trailEndTime = 0.7f;
 
     [Header("武器")]
-    [SerializeField] private bool _weaponFollowHand = true;
-    [SerializeField] private string _weaponBoneKeyword = "Weapon";
+    [SerializeField, CS_Label("武器を手に追従させる"), Tooltip("ヒューマノイドのモーションは武器のボーンを動かさないので、一番近い手に合わせて動かす")]
+    private bool _weaponFollowHand = true;
+    [SerializeField, CS_Label("武器ボーンの名前"), Tooltip("名前にこの文字を含むボーン(メッシュの付いていない物)を武器として扱う")]
+    private string _weaponBoneKeyword = "Weapon";
 
     [Header("カメラ")]
-    [SerializeField] private Transform _cameraTransform;
-    [SerializeField] private float _cameraDistance = 3.5f;
-    [SerializeField] private float _cameraHeight = 1.3f;
-    [SerializeField] private float _cameraPitch = 12.0f;
-    [SerializeField] private float _orbitSensitivity = 0.2f;
+    [SerializeField, CS_Label("カメラ"), Tooltip("空なら Main Camera を使う")]
+    private Transform _cameraTransform;
+    [SerializeField, CS_Label("カメラの距離(m)")]
+    private float _cameraDistance = 3.5f;
+    [SerializeField, CS_Label("注視点の高さ(m)")]
+    private float _cameraHeight = 1.3f;
+    [SerializeField, CS_Label("見下ろす角度(度)")]
+    private float _cameraPitch = 12.0f;
+    [SerializeField, CS_Label("右ドラッグで回す速さ")]
+    private float _orbitSensitivity = 0.2f;
 
     public event Action<int> OnAttackStarted;
     public event Action OnSpecialStarted;

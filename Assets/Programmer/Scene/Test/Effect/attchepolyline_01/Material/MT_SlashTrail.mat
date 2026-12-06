@@ -22,22 +22,33 @@ Material:
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
-    m_TexEnvs: []
+    m_TexEnvs:
+    - _NoiseTex:
+        m_Texture: {fileID: 2800000, guid: 7773a36162da485c8683d54d5290f577, type: 3}
+        m_Scale: {x: -14.05, y: 2.42}
+        m_Offset: {x: 0.63, y: 0}
+    - _RampTex:
+        m_Texture: {fileID: 2800000, guid: ea96624d1dd64925948226c25136839b, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ShapeTex:
+        m_Texture: {fileID: 2800000, guid: 0547420684fe4112bc772eeb47041b64, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Breakup: 0.7
-    - _EdgeWidth: 0.12
-    - _ExposureCompensate: 1
-    - _GlowWidth: 0.55
-    - _HeadFade: 0.04
-    - _Intensity: 1
-    - _NoiseScroll: 1.5
-    - _RootFade: 0.35
-    - _TailWidth: 0.15
+    - _Darken: 0.74
+    - _Dissolve: 0
+    - _DissolveSoftness: 0.141
+    - _ExposureCompensate: 0.26
+    - _HotBoost: 5
+    - _HotThreshold: 0.031
+    - _Intensity: 6.93
+    - _NoiseHeat: 0.984
+    - _NoiseScroll: -6.48
+    - _NoiseShape: 0.315
+    - _TailDissolve: 0.425
     m_Colors:
-    - _CoreColor: {r: 6, g: 4.5, b: 2.5, a: 1}
-    - _DarkColor: {r: 0.12, g: 0, b: 0.01, a: 0.85}
-    - _GlowColor: {r: 3, g: 0.35, b: 0.12, a: 1}
-    - _NoiseScale: {r: 3, g: 24, b: 0, a: 0}
+    - _Tint: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

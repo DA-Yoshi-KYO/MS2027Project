@@ -16,17 +16,19 @@ using UnityEngine.Rendering;
  *   Play(秒) は、その秒数だけ出す
  * ・帯は「根元(Base)」と「刃先(Tip)」の2点を毎フレーム記録してつなぐ
  *   - Base / Tip を入れていれば、それを使う
- *   - 空なら、名前に Weapon Keyword を含むメッシュ(Exclude Names を含む物は除く)の形から自動で決める
+ *   - 空なら、名前に「武器メッシュの名前」を含むメッシュ(「除外する名前」を含む物は除く)の形から自動で決める
  *     メッシュの一番長い向きを武器の向きとし、両端のうち横に張り出している方(刃のある方)を刃先にする
- *     (端から長さの Blade Search Ratio 以内の頂点が、武器の中ほどの芯からどれだけ離れているかで比べる)
- *     逆になったら Flip Tip を ON にする
- *   - 刃が柄と直角に大きく張り出している武器(鎌など。張り出しが長さの Side Blade Threshold 以上)は、
- *     柄の端(刃の付け根)→ 刃の一番張り出した点 を帯にする。根元は Side Blade Base Ratio の位置
- *     そうでない武器(剣など)は、柄の向きのまま 持ち手側の端 → 刃先 を帯にする。根元は Base Ratio の位置
- *     根元は 持ち手側の端 → 刃先 の Base Ratio の位置
- *   - 刃先は Tip Extend の分だけ延ばせる(1 で武器の長さどおり。大きくすると帯が大きくなる)
+ *     (端から長さの「刃を探す範囲」以内の頂点が、武器の中ほどの芯からどれだけ離れているかで比べる)
+ *     逆になったら「刃先を反対にする」を ON にする
+ *   - 刃が柄と直角に大きく張り出している武器(鎌など。張り出しが長さの「横向きの刃とみなす張り出し」以上)は、
+ *     柄の端(刃の付け根)→ 刃の一番張り出した点 を帯にする。根元は「根元の位置(横向きの刃)」
+ *     そうでない武器(剣など)は、柄の向きのまま 持ち手側の端 → 刃先 を帯にする。根元は「根元の位置(まっすぐの刃)」
+ *   - 刃先は「刃先を延ばす倍率」の分だけ延ばせる(1 で武器の長さどおり。大きくすると帯が大きくなる)
+ * ・帯の位置(刃先そのものではなく、刃の周り・前に出す)
+ *   キャラクターの中心(足元から「中心の高さ」)から見て、記録した点を「外へ広げる倍率」倍に外へ広げ、
+ *   キャラクターの前へ「前へずらす距離」だけずらす。倍率 1 / 距離 0 で刃の位置そのまま
  * ・記録した点の間は Catmull-Rom でなめらかにつなぐ(Subdivisions)。速く振っても角ばらない
- * ・Show Debug が ON なら、画面左上に状態(武器・記録中か・点の数)を出し、根元〜刃先を線で描く(Scene ビュー)
+ * ・「状態を画面に出す」が ON なら、画面左上に状態(武器・記録中か・点の数)を出し、根元〜刃先を線で描く(Scene ビュー)
  * ・帯のメッシュはワールド座標で作る(キャラクターの子にはしない。動いても帯がついてこないように)
  */
 // ========================================
@@ -35,26 +37,50 @@ using UnityEngine.Rendering;
 public class CS_SlashTrail : MonoBehaviour
 {
     [Header("武器(空なら自動)")]
-    [SerializeField] private Transform _base;
-    [SerializeField] private Transform _tip;
-    [SerializeField] private string _weaponKeyword = "Weapon";
-    [SerializeField] private string[] _excludeNames = { "Outline" };
-    [SerializeField, Range(0.0f, 1.0f)] private float _baseRatio = 0.3f;
-    [SerializeField] private float _tipExtend = 1.15f;
-    [SerializeField, Range(0.05f, 0.5f)] private float _bladeSearchRatio = 0.2f;
-    [SerializeField] private bool _flipTip = false;
-    [SerializeField, Range(0.0f, 1.0f)] private float _sideBladeThreshold = 0.15f;
-    [SerializeField, Range(0.0f, 1.0f)] private float _sideBladeBaseRatio = 0.0f;
+    [SerializeField, CS_Label("帯の根元"), Tooltip("帯の内側の端。空なら武器メッシュの形から自動で作る")]
+    private Transform _base;
+    [SerializeField, CS_Label("帯の刃先"), Tooltip("帯の外側の端。空なら武器メッシュの形から自動で作る")]
+    private Transform _tip;
+    [SerializeField, CS_Label("武器メッシュの名前"), Tooltip("名前にこの文字を含むメッシュを武器として探す")]
+    private string _weaponKeyword = "Weapon";
+    [SerializeField, CS_Label("除外する名前(,区切り)"), Tooltip("名前にこの文字を含むメッシュは武器として使わない(アウトラインなど)")]
+    private string _excludeNameList = "Outline";
+    [SerializeField, CS_Label("根元の位置(まっすぐの刃)", 0.0f, 1.0f), Tooltip("持ち手側の端(0)〜刃先(1)のどこから帯を出すか")]
+    private float _baseRatio = 0.3f;
+    [SerializeField, CS_Label("刃先を延ばす倍率"), Tooltip("根元→刃先 の長さを何倍にするか。1 で武器の長さどおり")]
+    private float _tipExtend = 1.15f;
+    [SerializeField, CS_Label("刃を探す範囲", 0.05f, 0.5f), Tooltip("両端から武器の長さのこの割合までを見て、どちらに刃があるか決める")]
+    private float _bladeSearchRatio = 0.2f;
+    [SerializeField, CS_Label("刃先を反対にする"), Tooltip("自動で決めた刃先と持ち手が逆だった時に ON")]
+    private bool _flipTip = false;
+    [SerializeField, CS_Label("横向きの刃とみなす張り出し", 0.0f, 1.0f), Tooltip("刃が柄から武器の長さのこの割合以上 張り出していたら、鎌のような横向きの刃として扱う")]
+    private float _sideBladeThreshold = 0.15f;
+    [SerializeField, CS_Label("根元の位置(横向きの刃)", 0.0f, 1.0f), Tooltip("刃の付け根(0)〜刃の先(1)のどこから帯を出すか")]
+    private float _sideBladeBaseRatio = 0.0f;
+
+    [Header("帯の位置")]
+    [SerializeField, CS_Label("中心の高さ(m)"), Tooltip("帯を広げる中心。足元からの高さ")]
+    private float _pivotHeight = 1.0f;
+    [SerializeField, CS_Label("外へ広げる倍率"), Tooltip("中心から見て、刃の位置を何倍外へ広げるか。1 で刃の位置そのまま")]
+    private float _radiusScale = 1.35f;
+    [SerializeField, CS_Label("前へずらす距離(m)"), Tooltip("キャラクターの前へ帯をずらす距離")]
+    private float _forwardOffset = 0.3f;
 
     [Header("帯")]
-    [SerializeField] private Material _material;
-    [SerializeField] private float _lifetime = 0.25f;
-    [SerializeField, Range(1, 12)] private int _subdivisions = 6;
-    [SerializeField] private float _minSampleDistance = 0.01f;
-    [SerializeField] private int _maxSamples = 64;
+    [SerializeField, CS_Label("マテリアル"), Tooltip("空ならエディタでは MT_SlashTrail を探して使う")]
+    private Material _material;
+    [SerializeField, CS_Label("残る時間(秒)"), Tooltip("記録した点が消えるまでの時間。長いほど帯が長く残る")]
+    private float _lifetime = 0.25f;
+    [SerializeField, CS_Label("なめらかさ(分割数)", 1, 12), Tooltip("記録した点の間を何分割して曲線でつなぐか")]
+    private int _subdivisions = 6;
+    [SerializeField, CS_Label("記録する最小の移動(m)"), Tooltip("刃先がこれ以上動いたフレームだけ点を記録する")]
+    private float _minSampleDistance = 0.01f;
+    [SerializeField, CS_Label("記録する点の最大数"), Tooltip("これを超えたら古い点から捨てる")]
+    private int _maxSamples = 64;
 
     [Header("確認用")]
-    [SerializeField] private bool _showDebug = true;
+    [SerializeField, CS_Label("状態を画面に出す"), Tooltip("画面左上に状態を出し、Scene ビューに 根元〜刃先 の線を描く")]
+    private bool _showDebug = true;
 
     private struct Sample
     {
@@ -107,7 +133,18 @@ public class CS_SlashTrail : MonoBehaviour
         else _setupInfo = "Base / Tip 手動";
         if (_material == null)
         {
-            // マテリアルが空なら、シェーダーから作る(Inspector で MT_SlashTrail を入れた方が調整しやすい)
+#if UNITY_EDITOR
+            // マテリアルが空なら、エディタでは MT_SlashTrail を探して使う
+            foreach (string guid in UnityEditor.AssetDatabase.FindAssets("MT_SlashTrail t:Material"))
+            {
+                _material = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(UnityEditor.AssetDatabase.GUIDToAssetPath(guid));
+                if (_material != null) { _setupInfo += " / マテリアル自動(MT_SlashTrail)"; break; }
+            }
+#endif
+        }
+        if (_material == null)
+        {
+            // 見つからなければシェーダーから作る(テクスチャが無いので白い帯になる)
             Shader shader = Shader.Find(DefaultShaderName);
             if (shader != null)
             {
@@ -159,6 +196,8 @@ public class CS_SlashTrail : MonoBehaviour
         {
             Vector3 b = _base.position;
             Vector3 t = b + (_tip.position - b) * _tipExtend;
+            b = Spread(b);
+            t = Spread(t);
             bool moved = _samples.Count == 0
                 || (_samples[_samples.Count - 1].tipPos - t).sqrMagnitude > _minSampleDistance * _minSampleDistance;
             if (moved)
@@ -173,6 +212,13 @@ public class CS_SlashTrail : MonoBehaviour
 
         if (_showDebug && _base != null && _tip != null)
             Debug.DrawLine(_base.position, _base.position + (_tip.position - _base.position) * _tipExtend, _emitting ? Color.red : Color.yellow);
+    }
+
+    // キャラクターの中心から外へ広げ、前へずらす
+    private Vector3 Spread(Vector3 p)
+    {
+        Vector3 pivot = transform.position + Vector3.up * _pivotHeight;
+        return pivot + (p - pivot) * _radiusScale + transform.forward * _forwardOffset;
     }
 
     private void OnGUI()
@@ -361,9 +407,10 @@ public class CS_SlashTrail : MonoBehaviour
             if (!(r is SkinnedMeshRenderer) && !(r is MeshRenderer)) continue;
             if (r.name.IndexOf(_weaponKeyword, System.StringComparison.OrdinalIgnoreCase) < 0) continue;
             bool excluded = false;
-            foreach (string ex in _excludeNames)
+            foreach (string raw in _excludeNameList.Split(','))
             {
-                if (!string.IsNullOrEmpty(ex) && r.name.IndexOf(ex, System.StringComparison.OrdinalIgnoreCase) >= 0) { excluded = true; break; }
+                string ex = raw.Trim();
+                if (ex.Length > 0 && r.name.IndexOf(ex, System.StringComparison.OrdinalIgnoreCase) >= 0) { excluded = true; break; }
             }
             if (excluded) continue;
             float s = r.bounds.size.sqrMagnitude;

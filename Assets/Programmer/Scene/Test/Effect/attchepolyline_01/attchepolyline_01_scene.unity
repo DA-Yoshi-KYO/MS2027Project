@@ -559,6 +559,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 3393995779474389623, guid: d215b6c59d0a5f742a28532f816f11e1, type: 3}
       insertIndex: -1
       addedObject: {fileID: 792336921}
+    - targetCorrespondingSourceObject: {fileID: 3393995779474389623, guid: d215b6c59d0a5f742a28532f816f11e1, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 792336926}
   m_SourcePrefab: {fileID: 100100000, guid: d215b6c59d0a5f742a28532f816f11e1, type: 3}
 --- !u!1 &792336920 stripped
 GameObject:
@@ -593,6 +596,37 @@ MonoBehaviour:
   _cameraHeight: 1.3
   _cameraPitch: 12
   _orbitSensitivity: 0.2
+--- !u!114 &792336926
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 792336920}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5212bafe816d40869106bef060187659, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_SlashTrail
+  _base: {fileID: 0}
+  _tip: {fileID: 0}
+  _weaponKeyword: Weapon
+  _excludeNameList: Outline
+  _baseRatio: 0.3
+  _tipExtend: 1.15
+  _bladeSearchRatio: 0.2
+  _flipTip: 0
+  _sideBladeThreshold: 0.15
+  _sideBladeBaseRatio: 0
+  _pivotHeight: 1
+  _radiusScale: 1.35
+  _forwardOffset: 0.3
+  _material: {fileID: 0}
+  _lifetime: 0.25
+  _subdivisions: 6
+  _minSampleDistance: 0.01
+  _maxSamples: 64
+  _showDebug: 1
 --- !u!1 &840068622
 GameObject:
   m_ObjectHideFlags: 0

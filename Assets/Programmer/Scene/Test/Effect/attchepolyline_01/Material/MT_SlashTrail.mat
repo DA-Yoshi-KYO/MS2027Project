@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: MT_SlashTrail
+  m_Shader: {fileID: 4800000, guid: 8d4c4c7d565d43bc9ef3ffdf6f74be5a, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _Breakup: 0.7
+    - _EdgeWidth: 0.12
+    - _ExposureCompensate: 1
+    - _GlowWidth: 0.55
+    - _HeadFade: 0.04
+    - _Intensity: 1
+    - _NoiseScroll: 1.5
+    - _RootFade: 0.35
+    - _TailWidth: 0.15
+    m_Colors:
+    - _CoreColor: {r: 6, g: 4.5, b: 2.5, a: 1}
+    - _DarkColor: {r: 0.12, g: 0, b: 0.01, a: 0.85}
+    - _GlowColor: {r: 3, g: 0.35, b: 0.12, a: 1}
+    - _NoiseScale: {r: 3, g: 24, b: 0, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

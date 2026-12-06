@@ -555,8 +555,44 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 3393995779474389623, guid: d215b6c59d0a5f742a28532f816f11e1, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 792336921}
   m_SourcePrefab: {fileID: 100100000, guid: d215b6c59d0a5f742a28532f816f11e1, type: 3}
+--- !u!1 &792336920 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3393995779474389623, guid: d215b6c59d0a5f742a28532f816f11e1, type: 3}
+  m_PrefabInstance: {fileID: 792336919}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &792336921
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 792336920}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ebe23aec449740148566f288cc85e545, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_PolylineTestPlayer
+  _moveSpeed: 3
+  _sprintSpeed: 6
+  _turnSpeed: 720
+  _useAttackRootMotion: 1
+  _comboInputTime: 0.45
+  _attackSpeed: 1
+  _maxCombo: 3
+  _slashTrail: {fileID: 0}
+  _trailEndTime: 0.7
+  _weaponFollowHand: 1
+  _weaponBoneKeyword: Weapon
+  _cameraTransform: {fileID: 985706162}
+  _cameraDistance: 3.5
+  _cameraHeight: 1.3
+  _cameraPitch: 12
+  _orbitSensitivity: 0.2
 --- !u!1 &840068622
 GameObject:
   m_ObjectHideFlags: 0
@@ -618,6 +654,8 @@ GameObject:
   - component: {fileID: 985706161}
   - component: {fileID: 985706160}
   - component: {fileID: 985706159}
+  - component: {fileID: 985706164}
+  - component: {fileID: 985706163}
   m_Layer: 0
   m_Name: Camera
   m_TagString: Untagged
@@ -838,6 +876,44 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &985706163
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 985706158}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 20a2d6cf54d24de0a34174dd68e032bd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_TestTimeControl
+  _slowScale: 0.2
+  _slowKey: 34
+  _pauseKey: 60
+  _showGui: 1
+--- !u!95 &985706164
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 985706158}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 0}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

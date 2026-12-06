@@ -36,6 +36,7 @@ public static class CS_PlayerAnimatorParams
     public const string hit = "Hit";
     public const string parry = "Parry";           // パリー(反撃)が決まった時
     public const string ambush = "Ambush";         // 奇襲の飛び込みを始めた時
+    public const string attackCancel = "AttackCancel"; // 通常攻撃のモーションの途中で動いた時(攻撃のモーションを止めて、移動のモーションへ移る)
 
     public const string comboStep = "ComboStep";   // int 通常攻撃が何段目か(0始まり)
     public const string attackSpeed = "AttackSpeed"; // float 通常攻撃のモーション速度の倍率(1で等倍。暗躍ボーナスで上がる)。攻撃のステートのSpeed Multiplierに使う
@@ -55,6 +56,7 @@ public static class CS_PlayerAnimatorParams
     public static readonly int hitHash = Animator.StringToHash(hit);
     public static readonly int parryHash = Animator.StringToHash(parry);
     public static readonly int ambushHash = Animator.StringToHash(ambush);
+    public static readonly int attackCancelHash = Animator.StringToHash(attackCancel);
     public static readonly int comboStepHash = Animator.StringToHash(comboStep);
     public static readonly int attackSpeedHash = Animator.StringToHash(attackSpeed);
     public static readonly int ambushSpeedHash = Animator.StringToHash(ambushSpeed);

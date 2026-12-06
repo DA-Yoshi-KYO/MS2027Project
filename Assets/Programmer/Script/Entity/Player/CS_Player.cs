@@ -92,6 +92,8 @@ using UnityEngine.InputSystem;
  *   飛べるハイドポイントがある時のダッシュボタンは、ダッシュの代わりにハイドポイントへ飛ぶ(TryBeginHide)
  *   SAで飛んでいる間は、ダッシュ・スプリント・通常の移動をしない。ジャンプボタンで飛ぶのをやめてジャンプする
  *   着いた後は普通の状態に戻る(歩ける・ジャンプできる。Issue #381)
+ * ・通常攻撃の動けない時間(isAttackLocked。CS_PlayerAttackのメモに時間の図がある)は、
+ *   移動の入力を0にし、ダッシュ・SA・スプリント・ジャンプを受け付けない(落下とエイムアシストの踏み込みはそのまま)
  *   飛ぶ時は高さも含めてまっすぐ進む(Fly)。張り付いている間は速度を0にする(重力はCS_PlayerHideが切る)
  */
 // ========================================
@@ -187,6 +189,7 @@ public class CS_Player : NetworkBehaviour
     private CS_PlayerHide _hide;    // SA(ハイドポイントへ飛ぶ)。付いていなければSAしない
     private CS_PlayerRideSAPoint _ride;   // 動く足場に乗る処理。付いていれば、足場が運んだ速度を加速の計算から除く
     private CS_PlayerIntroCamera _introCamera;    // スタート時のカメラの演出。付いていなければ演出しない
+    private CS_PlayerAttack _attack;   // 通常攻撃。動けない時間かを見るのに使う(付いていなければ止めない)
     private NetworkTransform _networkTransform;
 
     private Vector3 _spawnPosition;     // 操作を始めた時の位置と向き(落ちた時に戻す先)
@@ -255,6 +258,8 @@ public class CS_Player : NetworkBehaviour
     public bool isPlayingIntro => _introCamera != null && _introCamera.isPlaying;   // スタート時のカメラの演出中か(自分のプレイヤーのみ。この間は動けない)
     public bool isStunned => _stun != null && _stun.isStunned;   // スタン中か(パリーされた時など。死亡中と同じく行動できない)
     public bool isHiding => _hide != null && _hide.isHiding;     // SAでハイドポイントへ飛んでいる最中か(操作しているマシンでだけ正しい)
+    public bool isAttackLocked => _attack != null && _attack.isActionLocked;   // 通常攻撃の動けない時間か(この間は移動・ダッシュ・SA・ジャンプをしない)
+    public bool isMovingByInput => _moveInput != Vector2.zero || _isDashing || isHiding;   // 移動・ダッシュ・SAで動こうとしているか(CS_PlayerAttackが、コンボを終えるのに使う)
     public bool isNpc => _isNpc.Value;                  // NPCか(全クライアントで分かる)
     // 自分の画面のプレイヤー(このマシンで人が操作しているプレイヤー)か。HUD・ミニマップの中心などに使う
     // NPCはホストではIsOwnerがtrueになるため、IsOwnerではなくこちらを使う
@@ -322,6 +327,7 @@ public class CS_Player : NetworkBehaviour
         _hide = GetComponent<CS_PlayerHide>();
         _ride = GetComponent<CS_PlayerRideSAPoint>();
         _introCamera = GetComponent<CS_PlayerIntroCamera>();
+        _attack = GetComponent<CS_PlayerAttack>();
         _networkTransform = GetComponent<NetworkTransform>();
 
         // 壁などとの衝突で回転しないよう、物理による回転はすべて止める
@@ -404,8 +410,17 @@ public class CS_Player : NetworkBehaviour
 
         ReadInput();
 
+        // 通常攻撃の動けない時間は、移動・ダッシュ・SA・スプリント・ジャンプをしない(その間に押した分は捨てる)
+        // 移動の入力を0にするのは攻撃の間だけ(スタン中も0にすると、スタンのコマンド入力ができなくなるため)
+        bool canMove = canAct && !isAttackLocked;
+        if (isAttackLocked)
+        {
+            _moveInput = Vector2.zero;
+            _jumpRequested = false;   // 攻撃の直前に押したジャンプも、攻撃の間に出ないように捨てる
+        }
+
         // ジャンプ・ダッシュは死亡中に予約されても復帰後に発動しないよう、ここでもcanActを見る
-        if (canAct && _jumpButton.WasPressedThisFrame())
+        if (canMove && _jumpButton.WasPressedThisFrame())
         {
             // SAで飛んでいる途中なら、飛ぶのをやめてからジャンプする
             if (isHiding) _hide.ExitHide();
@@ -414,7 +429,7 @@ public class CS_Player : NetworkBehaviour
         }
 
         // 飛べるハイドポイントがあれば、ダッシュの代わりにそこへ飛ぶ(クールタイム中でも飛べる)
-        if (canAct && _dashButton.WasPressedThisFrame())
+        if (canMove && _dashButton.WasPressedThisFrame())
         {
             if (_hide != null && _hide.TryBeginHide())
             {
@@ -428,7 +443,7 @@ public class CS_Player : NetworkBehaviour
 
         // ダッシュ中でない間にダッシュボタンを押し続けていればスプリント(ZZZのような挙動。クールタイムとは無関係)
         bool wasSprinting = _isSprinting;
-        _isSprinting = canAct && !isHiding && !_isDashing && _dashButton.IsPressed();
+        _isSprinting = canMove && !isHiding && !_isDashing && _dashButton.IsPressed();
 
         // スプリントに入った瞬間(ブリンクのあとも押し続けて、速く走り始めた時)
         if (_playSprintSe && _isSprinting && !wasSprinting)

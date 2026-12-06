@@ -5,6 +5,7 @@
  * ------------------------------------------------
  * 2026-11-16 | 初回作成
  * 2026-12-04 | 防犯カメラを置けるようにした
+ * 2026-12-06 | 防犯カメラの視線の動き(範囲を塗りつぶす・ルート)を選べるようにした
  * ================================================ */
 
 using UnityEditor;
@@ -212,8 +213,15 @@ public static class CSED_PlacementSceneGUI
                 else CSED_PlacementBuilder.AddLightPoint(CSED_PlacementState.activeLight, hit.point);
                 break;
             case CSED_PlacementState.Tool.Camera:
-                if (CSED_PlacementState.activeCamera == null) CSED_PlacementState.activeCamera = CSED_PlacementBuilder.BeginCamera(hit.point, hit.normal);
-                else CSED_PlacementBuilder.AddCameraPoint(CSED_PlacementState.activeCamera, hit.point);
+                if (CSED_PlacementState.activeCamera != null)
+                {
+                    CSED_PlacementBuilder.AddCameraPoint(CSED_PlacementState.activeCamera, hit.point);
+                    break;
+                }
+
+                // 範囲を塗りつぶす動きは、置いたら終わり(続けて視線の点を足すのは、ルートの動きの時だけ)
+                CS_SecurityCamera placed = CSED_PlacementBuilder.BeginCamera(hit.point, hit.normal);
+                if (CSED_PlacementState.cameraMode == CS_SecurityCamera.GazeMode.Path) CSED_PlacementState.activeCamera = placed;
                 break;
         }
         sceneView.Repaint();
@@ -602,13 +610,39 @@ public static class CSED_PlacementSceneGUI
         Handles.DrawLine(origin, origin + from * CSED_PlacementState.cameraRangeRadius);
         Handles.DrawLine(origin, origin + Quaternion.AngleAxis(angle * 0.5f, Vector3.up) * forward * CSED_PlacementState.cameraRangeRadius);
 
+        string heightText = hasFloor ? $"床から {position.y - floor.point.y:F1}m" : "下に床がありません";
+        if (CSED_PlacementState.cameraMode == CS_SecurityCamera.GazeMode.Area)
+        {
+            DrawScanPreview(origin, forward, radius);
+            Handles.Label(position + Vector3.up, heightText);
+            return;
+        }
+
         Vector3 center = origin + forward * CSED_PlacementState.cameraGazeForward;
         Vector3 half = rotation * Vector3.right * (CSED_PlacementState.cameraMoveDistance * 0.5f);
         Handles.color = _pathColor;
         Handles.DrawDottedLine(center - half, center + half, 4.0f);
         Handles.DrawWireDisc(center - half, Vector3.up, radius);
         Handles.DrawWireDisc(center + half, Vector3.up, radius);
-        Handles.Label(position + Vector3.up, hasFloor ? $"床から {position.y - floor.point.y:F1}m" : "下に床がありません");
+        Handles.Label(position + Vector3.up, heightText);
+    }
+
+    // 範囲を塗りつぶす視線の経路(横に往復しながら、手前から奥へ、奥から手前へ戻る線)の予告を描く
+    private static void DrawScanPreview(Vector3 origin, Vector3 forward, float circleRadius)
+    {
+        System.Collections.Generic.List<Vector3> path = CS_SecurityCameraScan.Build(origin, forward, CSED_PlacementState.cameraRangeRadius, CSED_PlacementState.cameraRangeAngle, CSED_PlacementState.cameraDiameter);
+        if (path.Count < 2) return;
+
+        float length = 0.0f;
+        Handles.color = _pathColor;
+        for (int i = 1; i < path.Count; i++)
+        {
+            Handles.DrawLine(path[i - 1], path[i], 2.0f);
+            length += Vector3.Distance(path[i - 1], path[i]);
+        }
+        Handles.DrawWireDisc(path[0], Vector3.up, circleRadius);
+        float speed = Mathf.Max(0.1f, CSED_PlacementState.cameraGazeSpeed);
+        Handles.Label(path[0] + Vector3.up * 0.5f, $"塗りつぶす経路 {length:F0}m / 1周 {length / speed:F0}秒");
     }
 
     // 作業中の物(確定していない巡回ポイント・1回目のクリック)を描く

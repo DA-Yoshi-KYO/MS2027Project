@@ -257,8 +257,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 16c61d084960ba64dae2ed5da664b045, type: 2}
   - {fileID: 11400000, guid: 76c0a9a32dc0bd048ba495ed3ab9c27b, type: 2}
   - {fileID: 11400000, guid: e44d5cf926290df4fbed9120d78f05da, type: 2}
-  - {fileID: 11400000, guid: 6d33f5bcc470dc9b6dfc409a03e6f071, type: 2}
-  - {fileID: 11400000, guid: b9e90e24082cda255ec79bb4590ab452, type: 2}
   _targetLayers:
     serializedVersion: 2
     m_Bits: 4294967295
@@ -415,7 +413,7 @@ MonoBehaviour:
     m_Bits: 4294967295
   _airborneDelay: 0.15
   _attackMotionCount: 3
-  _attackMotionForStep: 0000000001000000020000000000000002000000
+  _attackMotionForStep: 000000000100000002000000
   _ambushImpactTime: 1.0666667
   _minAmbushSpeed: 0.3
   _maxAmbushSpeed: 6
@@ -1529,6 +1527,7 @@ MonoBehaviour:
   _forwardLength: 30
   _dotSpacing: 1
   _heightFromGround: 0.9
+  _hideDistanceFromPlayer: 3
   _preparePerFrame: 4
 --- !u!114 &4170533431791597495
 MonoBehaviour:
@@ -1674,8 +1673,8 @@ MonoBehaviour:
   _liftReturnTime: 0.3
   _runCameraOffset: {x: 0, y: 0.3, z: -3.5}
   _runLookOffset: {x: 0, y: 1.5, z: 3}
-  _windShakeAngle: 0.5
-  _windShakeFrequency: 25
+  _windShakeAngle: 0.2
+  _windShakeFrequency: 10
   _windSwayAngle: 0.7
   _windSwayFrequency: 1.5
   _windRampTime: 1

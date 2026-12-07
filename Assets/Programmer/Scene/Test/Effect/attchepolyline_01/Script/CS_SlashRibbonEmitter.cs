@@ -19,6 +19,8 @@ using UnityEngine.Rendering;
  *   根元 → 先端 が、層の幅を決める時の 0 → 1。Root と Tip を離すと、全部の層がまとめて大きくなる
  *   このオブジェクトごと武器のボーンに付いていくので、根元・先端は武器と一緒に動く
  *   「帯の太さ(m)」を入れると、根元を 先端 から その長さの所にする(Root を動かさずに太さを決められる)
+ *   「外側へ広げる(m)」を入れると、根元(内側の縁)はそのままで、先端(外側の縁)をその長さだけ外へ伸ばす
+ *   (キャラクターとの近さを変えずに斬撃を大きくする。帯の太さ = 根元〜先端(または 帯の太さ) + 外側へ広げる)
  * ・太さの変わり方(出し始め → 止める)
  *   振りの 出し始め(0) → 止める(1) で、帯の太さを変える。帯が伸びている途中もこの太さで出る(形は毎回同じ)
  *   一定 / だんだん太く(終わりが太い) / だんだん細く(終わりがとがる) / 真ん中が太い(両端がとがる) / カーブで決める
@@ -105,6 +107,8 @@ public class CS_SlashRibbonEmitter : CS_MotionTrailBase
 
     [SerializeField, CS_Label("帯の太さ(m)"), Tooltip("帯の太さ(先端から根元までの長さ)。0 なら置いた 根元〜先端 の長さのまま")]
     private float _bandWidth = 0.0f;
+    [SerializeField, CS_Label("外側へ広げる(m)"), Tooltip("帯の外側の縁(先端の側)を、この長さだけ外へ広げる。内側の縁(根元の側)はそのままなので、キャラクターとの近さを変えずに斬撃を大きくできる。マイナスで縮める")]
+    private float _extendOutward = 0.0f;
 
     [Header("形を整える")]
     [SerializeField, CS_Label("平らにする", 0.0f, 1.0f), Tooltip("振り全体が通る平面に、帯を押し付ける。1 で真っ平ら。横から見て帯がガタガタ・波打つ時に上げる")]
@@ -363,6 +367,13 @@ public class CS_SlashRibbonEmitter : CS_MotionTrailBase
         {
             Vector3 toRoot = root - tip;
             if (toRoot.sqrMagnitude > 1e-10f) root = tip + toRoot.normalized * _bandWidth;
+        }
+        // 外側へ広げる: 根元(内側の縁)はそのままで、先端を 根元 → 先端 の向きに伸ばす
+        if (_extendOutward != 0.0f)
+        {
+            Vector3 toTip = tip - root;
+            float length = toTip.magnitude;
+            if (length > 1e-5f) tip += toTip * (Mathf.Max(_extendOutward, -length * 0.95f) / length);
         }
     }
 

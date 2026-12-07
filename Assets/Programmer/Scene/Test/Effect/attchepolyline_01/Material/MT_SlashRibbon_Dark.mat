@@ -41,14 +41,19 @@ Material:
     - _Dissolve: 0.79
     - _DissolveSoftness: 0.01
     - _ExposureCompensate: 0
-    - _HotBoost: 16.93
-    - _HotThreshold: 0.611
-    - _Intensity: 6.09
+    - _GlowEdgeFade: 0.15
+    - _GlowIntensity: 0
+    - _GlowSize: 3
+    - _GlowThreshold: 0.5
+    - _HotBoost: 15.4
+    - _HotThreshold: 0.413
+    - _Intensity: 4.5
     - _NoiseHeat: 1
     - _NoiseScroll: -7.15
     - _NoiseShape: 0.978
     - _TailDissolve: 0.891
     m_Colors:
+    - _GlowColor: {r: 1, g: 0.3, b: 0.15, a: 1}
     - _Tint: {r: 0.8207547, g: 0, b: 0, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

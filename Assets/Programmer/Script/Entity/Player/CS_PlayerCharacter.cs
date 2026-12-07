@@ -42,6 +42,7 @@ public class CS_PlayerCharacter : NetworkBehaviour
     private CS_PlayerSpecialAttack _specialAttack;
     private CS_PlayerTransformation _transformation;
     private CS_PlayerTowerCarry _towerCarry;   // タワーへ運ばれている間も、警察に見つからないようにする
+    private CS_PlayerTowerDescentFlight _descentFlight;   // タワーから降下している間も、警察に見つからないようにする
     private bool _isBoosting;             // 身体能力の強化を掛けているか(サーバー、またはオフラインのみ)
 
     public CSO_PlayableCharacterRoster roster => _roster;
@@ -59,6 +60,7 @@ public class CS_PlayerCharacter : NetworkBehaviour
         _specialAttack = GetComponent<CS_PlayerSpecialAttack>();
         _transformation = GetComponent<CS_PlayerTransformation>();
         _towerCarry = GetComponent<CS_PlayerTowerCarry>();
+        _descentFlight = GetComponent<CS_PlayerTowerDescentFlight>();
 
         // スポーン前に決めておく(CS_PlayerStatsがスポーン時にこのキャラクターの基礎数値を使うため)
         if (_roster != null) _serverIndex = _roster.testCharacterIndex;
@@ -88,8 +90,8 @@ public class CS_PlayerCharacter : NetworkBehaviour
     private void Update()
     {
         // 警察に見つからない効果は、全員の手元でタグを切り替える(警察の判定はサーバーで行うが、見た目のずれを無くすため)
-        // タワーへ運ばれている間(CS_PlayerTowerCarry)も同じく見つからない
-        bool isCarried = _towerCarry != null && _towerCarry.isCarrying;
+        // タワーへ運ばれている間(CS_PlayerTowerCarry)・タワーから降下している間(CS_PlayerTowerDescentFlight)も同じく見つからない
+        bool isCarried = (_towerCarry != null && _towerCarry.isCarrying) || (_descentFlight != null && _descentFlight.isDescending);
         if (_transformation != null) _transformation.SetHiddenFromPolice(isCarried || IsEffectActive(CSE_PlayerSpecialEffect.HiddenFromPolice));
 
         UpdateBoost();

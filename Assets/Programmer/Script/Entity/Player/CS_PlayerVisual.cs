@@ -27,6 +27,7 @@ using UnityEngine;
  *     奇襲は当たるまでの時間(CS_PlayerAmbush.EstimateTimeToHit、ミリ秒)を一緒に送り、各クライアントが、モーションの当たる瞬間
  *     (Ambush Impact Time)がちょうど当たる時に来る速さ(AmbushSpeed)で再生する。飛び込んでいる間に構えから振り抜きまでが進む
  *     通常攻撃の各段に使うモーションはAttack Motion For Step(ツールが、段ごとのタイミングに合うモーションを選んで書き込む)
+ *     通常攻撃のモーションの途中で動いてコンボが終わった時(CS_PlayerAttack.onCanceled)は、AttackCancelで攻撃のモーションを止める
  *   ・パリー(反撃) : CS_PlayerParry.onParriedが全クライアントで発生するので、各クライアントが再生する(通信なし)
  *   後から参加したクライアントには単発の動作は再生されないが、死亡は状態から判定するので反映される
  *   ・復活直後の無敵の点滅 : 同期済みの無敵終了時刻(CS_PlayerRespawn.isRespawnInvincible)から全クライアントで判定する
@@ -60,6 +61,7 @@ public class CS_PlayerVisual : NetworkBehaviour
         Special,
         Parry,
         Ambush,
+        AttackCancel,
     }
 
     [SerializeField] private Animator _animator;                // 見た目のAnimator(空なら子オブジェクトから探す)
@@ -69,7 +71,7 @@ public class CS_PlayerVisual : NetworkBehaviour
     [SerializeField][Min(0f)] private float _stepHeight = 0.4f; // この高さまでの段差は、下りても空中のモーションにしない(m)
     [SerializeField] private LayerMask _stepGroundLayers = ~0;  // 段差の判定で地面とみなすレイヤー
     [SerializeField][Min(0f)] private float _airborneDelay = 0.15f;   // 接地していない状態がこの秒数続くまでは、空中のモーションにしない(段差の角で一瞬浮いただけで切り替わらないように。ジャンプは除く)
-    [SerializeField][Min(1)] private int _attackMotionCount = 3;    // Animatorにある通常攻撃のモーションの数。これを超えた段(5段コンボの4・5段目など)は先頭から使い回す
+    [SerializeField][Min(1)] private int _attackMotionCount = 3;    // Animatorにある通常攻撃のモーションの数。これを超えた段(4段目以降など)は先頭から使い回す
     [SerializeField] private int[] _attackMotionForStep;          // 通常攻撃の各段に使うモーションの番号(空なら段の番号をAttack Motion Countで割った余り)。ツールが書き込む
     [SerializeField][Min(0f)] private float _ambushImpactTime = 0.5f;  // 奇襲のモーションの頭から当たる瞬間までの秒数(等倍の時)。ツールが書き込む
     [SerializeField][Min(0.01f)] private float _minAmbushSpeed = 0.3f; // 奇襲のモーションの速さの下限・上限(倍)
@@ -79,6 +81,7 @@ public class CS_PlayerVisual : NetworkBehaviour
     private CS_Player _player;
     private CS_PlayerStats _stats;
     private CS_PlayerHealth _health;
+    private CS_PlayerTowerDescentFlight _descentFlight;   // タワーから降下している間は、落下のモーションにする
     private CS_PlayerAttack _attack;
     private CS_PlayerSpecialAttack _special;
     private CS_PlayerRespawn _respawn;
@@ -98,6 +101,7 @@ public class CS_PlayerVisual : NetworkBehaviour
         _player = GetComponent<CS_Player>();
         _stats = GetComponent<CS_PlayerStats>();
         _health = GetComponent<CS_PlayerHealth>();
+        _descentFlight = GetComponent<CS_PlayerTowerDescentFlight>();
         _attack = GetComponent<CS_PlayerAttack>();
         _special = GetComponent<CS_PlayerSpecialAttack>();
         _respawn = GetComponent<CS_PlayerRespawn>();
@@ -128,6 +132,7 @@ public class CS_PlayerVisual : NetworkBehaviour
         _health.onHpChanged += HandleHpChanged;
 
         if (_attack != null) _attack.onStepStarted += HandleAttackStepStarted;
+        if (_attack != null) _attack.onCanceled += HandleAttackCanceled;
         if (_special != null) _special.onSpecialStarted += HandleSpecialStarted;
         if (_parry != null) _parry.onParried += HandleParried;
         if (_ambush != null) _ambush.onAmbushStarted += HandleAmbushStarted;
@@ -140,6 +145,7 @@ public class CS_PlayerVisual : NetworkBehaviour
         _health.onHpChanged -= HandleHpChanged;
 
         if (_attack != null) _attack.onStepStarted -= HandleAttackStepStarted;
+        if (_attack != null) _attack.onCanceled -= HandleAttackCanceled;
         if (_special != null) _special.onSpecialStarted -= HandleSpecialStarted;
         if (_parry != null) _parry.onParried -= HandleParried;
         if (_ambush != null) _ambush.onAmbushStarted -= HandleAmbushStarted;
@@ -155,6 +161,7 @@ public class CS_PlayerVisual : NetworkBehaviour
         UpdateLocomotion(Time.deltaTime);
         SetBool(CS_PlayerAnimatorParams.groundedHash, UpdateVisualGrounded(verticalSpeed, Time.deltaTime));
         SetBool(CS_PlayerAnimatorParams.deadHash, _health.isDead);
+        SetBool(CS_PlayerAnimatorParams.fallingHash, _descentFlight != null && _descentFlight.isFlying);   // 降下は本人の手元だけ(ソロ)
         if (Has(CS_PlayerAnimatorParams.attackSpeedHash)) _animator.SetFloat(CS_PlayerAnimatorParams.attackSpeedHash, _stats.comboSpeedRate);
     }
 
@@ -244,6 +251,7 @@ public class CS_PlayerVisual : NetworkBehaviour
     private void HandleJumped() => PerformOwnerAction(ActionType.Jump, 0);
     private void HandleDashStarted() => PerformOwnerAction(ActionType.Dash, 0);
     private void HandleAttackStepStarted(int step) => PerformOwnerAction(ActionType.Attack, step);
+    private void HandleAttackCanceled() => PerformOwnerAction(ActionType.AttackCancel, 0);
     private void HandleSpecialStarted() => PerformOwnerAction(ActionType.Special, 0);
     // 奇襲は、当たるまでの時間(ミリ秒)を一緒に送る(当たる瞬間に打撃が来るよう、各クライアントがモーションの速さを決める)
     private void HandleAmbushStarted(CS_VillainHealth villain) => PerformOwnerAction(ActionType.Ambush, Mathf.RoundToInt(_ambush.EstimateTimeToHit(villain) * 1000f));
@@ -294,7 +302,11 @@ public class CS_PlayerVisual : NetworkBehaviour
                 break;
             case ActionType.Attack:
                 SetInteger(CS_PlayerAnimatorParams.comboStepHash, GetAttackMotion(parameter));
+                ResetTrigger(CS_PlayerAnimatorParams.attackCancelHash);   // 前に止めた合図が残っていて、始めたばかりの攻撃が止まらないように
                 SetTrigger(CS_PlayerAnimatorParams.attackHash);
+                break;
+            case ActionType.AttackCancel:
+                SetTrigger(CS_PlayerAnimatorParams.attackCancelHash);
                 break;
             case ActionType.Special:
                 SetTrigger(CS_PlayerAnimatorParams.specialHash);
@@ -348,6 +360,11 @@ public class CS_PlayerVisual : NetworkBehaviour
     private void SetTrigger(int hash)
     {
         if (Has(hash)) _animator.SetTrigger(hash);
+    }
+
+    private void ResetTrigger(int hash)
+    {
+        if (Has(hash)) _animator.ResetTrigger(hash);
     }
 
     private void SetBool(int hash, bool value)

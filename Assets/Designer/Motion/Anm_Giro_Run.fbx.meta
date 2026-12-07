@@ -19,9 +19,9 @@ ModelImporter:
     motionNodeName: 
     animationImportErrors: 
     animationImportWarnings: "\nClip 'Take 001' has import animation warnings that
-      might lower retargeting quality:\nNote: Activate translation DOF on avatar
-      to improve retargeting quality.\n\t'Jnt_C_Spine1' has translation animation
-      that will be discarded.\n"
+      might lower retargeting quality:\n\t'Jnt_C_Hips' has translation animation
+      that will be discarded.\n\t'Jnt_C_Hips' is inbetween humanoid transforms and
+      has rotation animation that will be discarded.\n"
     animationRetargetingWarnings: 
     animationDoRetargetingWarnings: 0
     importAnimatedCustomProperties: 0
@@ -59,8 +59,236 @@ ModelImporter:
       bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000
       curves: []
       events: []
-      transformMask: []
-      maskType: 3
+      transformMask:
+      - path: 
+        weight: 1
+      - path: Jnt_Root
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Neck
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Neck/Jnt_C_Head
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Neck/Jnt_C_Head/Jnt_C_Hair1
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Neck/Jnt_C_Head/Jnt_C_Hair1/Jnt_C_Hair2
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Neck/Jnt_C_Head/Jnt_C_Hair1/Jnt_C_Hair2/Jnt_C_Hair3
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Neck/Jnt_C_Head/Jnt_C_Tongue1
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Neck/Jnt_C_Head/Jnt_C_Tongue1/Jnt_C_Tongue2
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Neck/Jnt_C_Head/Jnt_L_Eye
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Neck/Jnt_C_Head/Jnt_L_Hair1
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Neck/Jnt_C_Head/Jnt_L_Hair1/Jnt_L_Hair2
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Neck/Jnt_C_Head/Jnt_L_Hair1/Jnt_L_Hair2/Jnt_L_Hair3
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Neck/Jnt_C_Head/Jnt_L_Hair1/Jnt_L_Hair2/Jnt_L_Hair3/Jnt_L_Hair4
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Neck/Jnt_C_Head/Jnt_R_Eye
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Neck/Jnt_C_Head/Jnt_R_Hair1
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Neck/Jnt_C_Head/Jnt_R_Hair1/Jnt_R_Hair2
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Neck/Jnt_C_Head/Jnt_R_Hair1/Jnt_R_Hair2/Jnt_R_Hair3
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Neck/Jnt_C_Head/Jnt_R_Hair1/Jnt_R_Hair2/Jnt_R_Hair3/Jnt_R_Hair4
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Neck/Jnt_C_Head/Jnt_R_SideTail1
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Neck/Jnt_C_Head/Jnt_R_SideTail1/Jnt_R_SideTail2
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Neck/Jnt_C_Head/Jnt_R_SideTail1/Jnt_R_SideTail2/Jnt_R_SideTail3
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Neck/Jnt_C_Head/Jnt_R_SideTail1/Jnt_R_SideTail2/Jnt_R_SideTail3/Jnt_R_SideTail4
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Neck/Jnt_C_Head/Jnt_S_Ribbon1
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Neck/Jnt_C_Head/Jnt_S_Ribbon1/Jnt_S_Ribbon2
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Neck/Jnt_C_Head/Jnt_S_Ribbon1/Jnt_S_Ribbon2/Jnt_S_Ribbon3
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Neck/Jnt_C_Head/Jnt_S_Ribbon4
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Neck/Jnt_C_Head/Jnt_S_Ribbon4/Jnt_S_Ribbon5
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Neck/Jnt_C_Head/Jnt_S_Ribbon4/Jnt_S_Ribbon5/Jnt_S_Ribbon6
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Necktie1
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Necktie1/Jnt_C_Necktie2
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Necktie1/Jnt_C_Necktie2/Jnt_C_Necktie3
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_C_Necktie1/Jnt_C_Necktie2/Jnt_C_Necktie3/Jnt_C_Necktie4
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_L_Breast1
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_L_Breast1/Jnt_L_Breast2
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_L_Sholder
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_L_Sholder/Jnt_L_Arm
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_L_Sholder/Jnt_L_Arm/Jnt_L_ForeArm
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_L_Sholder/Jnt_L_Arm/Jnt_L_ForeArm/Jnt_L_Hand
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_L_Sholder/Jnt_L_Arm/Jnt_L_ForeArm/Jnt_L_Hand/Jnt_L_Index_1
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_L_Sholder/Jnt_L_Arm/Jnt_L_ForeArm/Jnt_L_Hand/Jnt_L_Index_1/Jnt_L_Index_2
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_L_Sholder/Jnt_L_Arm/Jnt_L_ForeArm/Jnt_L_Hand/Jnt_L_Index_1/Jnt_L_Index_2/Jnt_L_Index_3
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_L_Sholder/Jnt_L_Arm/Jnt_L_ForeArm/Jnt_L_Hand/Jnt_L_Middle_1
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_L_Sholder/Jnt_L_Arm/Jnt_L_ForeArm/Jnt_L_Hand/Jnt_L_Middle_1/Jnt_L_Middle_2
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_L_Sholder/Jnt_L_Arm/Jnt_L_ForeArm/Jnt_L_Hand/Jnt_L_Middle_1/Jnt_L_Middle_2/Jnt_L_Middle_3
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_L_Sholder/Jnt_L_Arm/Jnt_L_ForeArm/Jnt_L_Hand/Jnt_L_Pinky_1
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_L_Sholder/Jnt_L_Arm/Jnt_L_ForeArm/Jnt_L_Hand/Jnt_L_Pinky_1/Jnt_L_Pinky_2
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_L_Sholder/Jnt_L_Arm/Jnt_L_ForeArm/Jnt_L_Hand/Jnt_L_Pinky_1/Jnt_L_Pinky_2/Jnt_L_Pinky_3
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_L_Sholder/Jnt_L_Arm/Jnt_L_ForeArm/Jnt_L_Hand/Jnt_L_Ring_1
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_L_Sholder/Jnt_L_Arm/Jnt_L_ForeArm/Jnt_L_Hand/Jnt_L_Ring_1/Jnt_L_Ring_2
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_L_Sholder/Jnt_L_Arm/Jnt_L_ForeArm/Jnt_L_Hand/Jnt_L_Ring_1/Jnt_L_Ring_2/Jnt_L_Ring_3
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_L_Sholder/Jnt_L_Arm/Jnt_L_ForeArm/Jnt_L_Hand/Jnt_L_Thumb_1
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_L_Sholder/Jnt_L_Arm/Jnt_L_ForeArm/Jnt_L_Hand/Jnt_L_Thumb_1/Jnt_L_Thumb_2
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_L_Sholder/Jnt_L_Arm/Jnt_L_ForeArm/Jnt_L_Sleeve
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_R_Breast1
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_R_Breast1/Jnt_R_Breast2
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_R_Sholder
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_R_Sholder/Jnt_R_Arm
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_R_Sholder/Jnt_R_Arm/Jnt_R_ForeArm
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_R_Sholder/Jnt_R_Arm/Jnt_R_ForeArm/Jnt_R_Hand
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_R_Sholder/Jnt_R_Arm/Jnt_R_ForeArm/Jnt_R_Hand/Jnt_R_Index_1
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_R_Sholder/Jnt_R_Arm/Jnt_R_ForeArm/Jnt_R_Hand/Jnt_R_Index_1/Jnt_R_Index_2
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_R_Sholder/Jnt_R_Arm/Jnt_R_ForeArm/Jnt_R_Hand/Jnt_R_Index_1/Jnt_R_Index_2/Jnt_R_Index_3
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_R_Sholder/Jnt_R_Arm/Jnt_R_ForeArm/Jnt_R_Hand/Jnt_R_Middle_1
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_R_Sholder/Jnt_R_Arm/Jnt_R_ForeArm/Jnt_R_Hand/Jnt_R_Middle_1/Jnt_R_Middle_2
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_R_Sholder/Jnt_R_Arm/Jnt_R_ForeArm/Jnt_R_Hand/Jnt_R_Middle_1/Jnt_R_Middle_2/Jnt_R_Middle_3
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_R_Sholder/Jnt_R_Arm/Jnt_R_ForeArm/Jnt_R_Hand/Jnt_R_Pinky_1
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_R_Sholder/Jnt_R_Arm/Jnt_R_ForeArm/Jnt_R_Hand/Jnt_R_Pinky_1/Jnt_R_Pinky_2
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_R_Sholder/Jnt_R_Arm/Jnt_R_ForeArm/Jnt_R_Hand/Jnt_R_Pinky_1/Jnt_R_Pinky_2/Jnt_R_Pinky_3
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_R_Sholder/Jnt_R_Arm/Jnt_R_ForeArm/Jnt_R_Hand/Jnt_R_Ring_1
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_R_Sholder/Jnt_R_Arm/Jnt_R_ForeArm/Jnt_R_Hand/Jnt_R_Ring_1/Jnt_R_Ring_2
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_R_Sholder/Jnt_R_Arm/Jnt_R_ForeArm/Jnt_R_Hand/Jnt_R_Ring_1/Jnt_R_Ring_2/Jnt_R_Ring_3
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_R_Sholder/Jnt_R_Arm/Jnt_R_ForeArm/Jnt_R_Hand/Jnt_R_Thumb_1
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_R_Sholder/Jnt_R_Arm/Jnt_R_ForeArm/Jnt_R_Hand/Jnt_R_Thumb_1/Jnt_R_Thumb_2
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_R_Sholder/Jnt_R_Arm/Jnt_R_ForeArm/Jnt_R_Sleeve
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_S_Mant1
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_S_Mant1/Jnt_S_Mant2
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_S_Mant1/Jnt_S_Mant2/Jnt_S_Mant3
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_S_Mant4
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_S_Mant4/Jnt_S_Mant5
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_S_Mant4/Jnt_S_Mant5/Jnt_S_Mant6
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_S_Mant7
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_S_Mant7/Jnt_S_Mant8
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_C_Spine1/Jnt_C_Spine2/Jnt_S_Mant7/Jnt_S_Mant8/Jnt_S_Mant9
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_L_Upleg
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_L_Upleg/Jnt_L_Leg
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_L_Upleg/Jnt_L_Leg/Jnt_L_Foot
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_L_Upleg/Jnt_L_Leg/Jnt_L_Foot/Jnt_L_Toebase
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_L_Upleg/Jnt_L_Leg/Jnt_L_Foot/Jnt_L_Toebase/Jnt_L_Toe
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_R_Upleg
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_R_Upleg/Jnt_R_Leg
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_R_Upleg/Jnt_R_Leg/Jnt_R_Foot
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_R_Upleg/Jnt_R_Leg/Jnt_R_Foot/Jnt_R_Toebase
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_R_Upleg/Jnt_R_Leg/Jnt_R_Foot/Jnt_R_Toebase/Jnt_R_Toe
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_S_Skirt01
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_S_Skirt01/Jnt_S_Skirt02
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_S_Skirt03
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_S_Skirt03/Jnt_S_Skirt04
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_S_Skirt05
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_S_Skirt05/Jnt_S_Skirt06
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_S_Skirt07
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_S_Skirt07/Jnt_S_Skirt08
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_S_Skirt09
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_S_Skirt09/Jnt_S_Skirt10
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_S_Skirt11
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_S_Skirt11/Jnt_S_Skirt12
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_S_Skirt13
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_S_Skirt13/Jnt_S_Skirt14
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_S_Skirt15
+        weight: 1
+      - path: Jnt_Root/Jnt_C_Hips/Jnt_S_Skirt15/Jnt_S_Skirt16
+        weight: 1
+      - path: Jnt_Root/Jnt_Weapon
+        weight: 1
+      maskType: 0
       maskSource: {instanceID: 0}
       additiveReferencePoseFrame: 0
     isReadable: 0
@@ -116,7 +344,7 @@ ModelImporter:
   humanDescription:
     serializedVersion: 3
     human:
-    - boneName: Jnt_Root
+    - boneName: Jnt_C_Hips
       humanName: Hips
       limit:
         min: {x: 0, y: 0, z: 0}

@@ -18,6 +18,14 @@
 // ・寿命が減るほど、Noise の暗い所から削れて消える(Dissolve)。尾の方ほど先に削れる(Tail Dissolve)
 // ・熱さが Hot Threshold を超えた所は Hot Boost 倍に明るくする(Bloom で白くにじませるため)
 // ・_ExposureCompensate が 1 のとき、シーンの露出に関係なく設定した色の明るさで見える
+// ・にじみ(Glow): 画面の Bloom(Volume の Bloom)とは別に、このシェーダーの中で光をにじませる
+//   Shape をぼかして(小さいミップで)読み、熱さが Glow Threshold を超えた所の周りに Glow Color の光を足す
+//   背景を沈めずに足すだけ(加算)なので、形の外(帯の中の透明な所)にも光がにじむ
+//   Glow Intensity : にじみの明るさ(0 で無し)。Glow Size : にじみの広さ(ぼかす量。1 上げるごとに倍に広がる)
+//   Glow Edge Fade : 帯(メッシュ)の端でにじみをうすくする幅(端で光がスパッと切れないように)
+//   にじみは帯のメッシュの中にしか出ない。もっと外まで光らせたい時は、層の 根元側 / 先端側 を広げる
+//   Glow Intensity / Intensity を上げると色が 1 を超えて明るくなるので、画面の Bloom もそのぶん強くかかる
+//   (画面の Bloom そのものの強さは、シーンの Volume の Bloom の Intensity / Scatter で決まる。画面全体に効く)
 Shader "MS2027/Effect/SH_SlashTrail"
 {
     Properties
@@ -29,9 +37,9 @@ Shader "MS2027/Effect/SH_SlashTrail"
 
         [Header(Color)]
         _Tint("Tint", Color) = (1, 1, 1, 1)
-        _Intensity("Intensity", Range(0, 10)) = 2
+        _Intensity("Intensity", Range(0, 50)) = 2
         _HotThreshold("Hot Threshold", Range(0, 1)) = 0.85
-        _HotBoost("Hot Boost", Range(1, 20)) = 6
+        _HotBoost("Hot Boost", Range(1, 100)) = 6
         _Darken("Darken (背景を沈める強さ)", Range(0, 1)) = 0.6
         _ExposureCompensate("Exposure Compensate", Range(0, 1)) = 1
 
@@ -44,6 +52,13 @@ Shader "MS2027/Effect/SH_SlashTrail"
         _Dissolve("Dissolve (寿命で削れる量)", Range(0, 1.5)) = 1
         _TailDissolve("Tail Dissolve (尾ほど削れる量)", Range(0, 1)) = 0.35
         _DissolveSoftness("Dissolve Softness", Range(0.01, 0.5)) = 0.12
+
+        [Header(Glow)]
+        _GlowIntensity("Glow Intensity (にじみの明るさ)", Range(0, 50)) = 0
+        _GlowSize("Glow Size (にじみの広さ)", Range(0, 7)) = 3
+        _GlowThreshold("Glow Threshold (にじませる熱さ)", Range(0, 1)) = 0.5
+        [HDR] _GlowColor("Glow Color", Color) = (1, 0.3, 0.15, 1)
+        _GlowEdgeFade("Glow Edge Fade (帯の端でうすく)", Range(0.001, 0.5)) = 0.15
     }
 
     SubShader
@@ -86,6 +101,11 @@ Shader "MS2027/Effect/SH_SlashTrail"
                 float _Dissolve;
                 float _TailDissolve;
                 float _DissolveSoftness;
+                float _GlowIntensity;
+                float _GlowSize;
+                float _GlowThreshold;
+                float4 _GlowColor;
+                float _GlowEdgeFade;
             CBUFFER_END
 
             struct Attributes
@@ -136,7 +156,21 @@ Shader "MS2027/Effect/SH_SlashTrail"
                 float exposure = lerp(GetCurrentExposureMultiplier(), 1.0, _ExposureCompensate);
 
                 alpha *= _Tint.a;
-                return float4(color * alpha * exposure, alpha * _Darken);
+
+                // にじみ: Shape をぼかして読み、熱い所の周りに光を足す(加算。背景は沈めない)
+                float3 glowColor = 0.0;
+                if (_GlowIntensity > 0.0)
+                {
+                    float4 blurred = SAMPLE_TEXTURE2D_LOD(_ShapeTex, sampler_ShapeTex, uv, _GlowSize);
+                    float glowHeat = blurred.r * lerp(0.7, 1.0, life);
+                    float glow = saturate((glowHeat - _GlowThreshold) / max(1.0 - _GlowThreshold, 1e-3)) * blurred.a;
+                    float2 edge = min(uv, 1.0 - uv);
+                    glow *= smoothstep(0.0, _GlowEdgeFade, edge.y) * smoothstep(0.0, _GlowEdgeFade * 0.5, edge.x);
+                    glow *= life * _Tint.a;   // 消えるのに合わせてうすく
+                    glowColor = _GlowColor.rgb * _GlowIntensity * glow;
+                }
+
+                return float4((color * alpha + glowColor) * exposure, alpha * _Darken);
             }
             ENDHLSL
         }

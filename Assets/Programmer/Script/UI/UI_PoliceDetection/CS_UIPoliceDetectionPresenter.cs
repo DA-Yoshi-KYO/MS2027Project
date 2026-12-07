@@ -11,6 +11,7 @@ using UnityEngine;
 
 /// <summary>
 /// Safe以外の警察について、プレイヤーから見た方向と距離を計算するPresenter。
+/// フクロウ先導中かつカメラに写っていない場合は、フクロウの方向も計算する。
 /// </summary>
 public class CS_UIPoliceDetectionPresenter : CS_BasePresenter
 {
@@ -23,9 +24,22 @@ public class CS_UIPoliceDetectionPresenter : CS_BasePresenter
     [Min(0f)]
     [SerializeField] private float _combineDistanceThreshold = 5f;
 
+    [Header("フクロウUI")]
+
+    [Tooltip("フクロウが写っているか判定するカメラ。未設定ならCamera.mainを使う")]
+    [SerializeField] private Camera _camera;
+
+    [Tooltip("画面端の判定の余裕。0=ぴったり。正の値にすると画面の少し外側まで「写っている」扱いにする")]
+    [Range(0f, 0.5f)]
+    [SerializeField] private float _owlViewportMargin = 0f;
+
     private CS_UIPoliceDetectionModel _model;
     private CS_UIPoliceDetectionView _view;
     private Transform _playerTransform;
+
+    // フクロウ用の状態
+    private Transform _owlTransform;
+    private bool _isOwlGuiding;
 
     private readonly List<CalculatedPolice> _calculatedPolice = new();
     private readonly List<PoliceGroup> _groups = new();
@@ -55,6 +69,37 @@ public class CS_UIPoliceDetectionPresenter : CS_BasePresenter
     public void SetPlayerTransform(Transform playerTransform)
     {
         _playerTransform = playerTransform;
+
+        // カメラ未設定なら、プレイヤーの子から探す。
+        // SetCameraやInspectorで設定済みの場合は上書きしない。
+        if (_camera == null && playerTransform != null)
+            _camera = playerTransform.GetComponentInChildren<Camera>(true);
+    }
+
+    /// <summary>
+    /// 方向表示の対象となるフクロウのTransformを設定する。
+    /// </summary>
+    public void SetOwlTransform(Transform owlTransform)
+    {
+        _owlTransform = owlTransform;
+    }
+
+    /// <summary>
+    /// フクロウが先導中かどうかを設定する。
+    /// 先導状態が変わるたびに呼ぶ。
+    /// </summary>
+    public void SetOwlGuiding(bool isGuiding)
+    {
+        _isOwlGuiding = isGuiding;
+    }
+
+    /// <summary>
+    /// フクロウが写っているか判定するカメラを設定する。
+    /// 未設定の場合はCamera.mainを使う。
+    /// </summary>
+    public void SetCamera(Camera camera)
+    {
+        _camera = camera;
     }
 
     private void LateUpdate()
@@ -66,6 +111,8 @@ public class CS_UIPoliceDetectionPresenter : CS_BasePresenter
         BuildGroups();
         BuildRenderData();
         _view.Render(_renderData);
+
+        UpdateOwlIcon();
     }
 
     private void BuildCalculatedPolice()
@@ -165,6 +212,72 @@ public class CS_UIPoliceDetectionPresenter : CS_BasePresenter
                 )
             );
         }
+    }
+
+    // =========================================================
+    // フクロウ
+    // =========================================================
+
+    /// <summary>
+    /// 「フクロウ先導中」かつ「カメラに写っていない」場合だけ、
+    /// プレイヤーから見たフクロウの方向をViewへ渡す。
+    /// 条件を満たさない場合は非表示にする。
+    /// </summary>
+    private void UpdateOwlIcon()
+    {
+        if (!_isOwlGuiding ||
+            _owlTransform == null ||
+            IsOnScreen(_owlTransform.position))
+        {
+            _view.HideOwl();
+            return;
+        }
+
+        Vector3 direction =
+            _owlTransform.position - _playerTransform.position;
+
+        direction.y = 0f;
+
+        if (direction.sqrMagnitude <= 0.0001f)
+        {
+            _view.HideOwl();
+            return;
+        }
+
+        Vector3 localDirection =
+            _playerTransform.InverseTransformDirection(
+                direction.normalized
+            );
+
+        // 警察のアイコンデータと同じく、ラジアンでViewへ渡す。
+        float angle = Mathf.Atan2(
+            localDirection.x,
+            localDirection.z
+        );
+
+        _view.RenderOwl(angle);
+    }
+
+    /// <summary>
+    /// ワールド座標がカメラの画面内にあるかを判定する。
+    /// カメラの後ろ側(z &lt;= 0)は画面外として扱う。
+    /// </summary>
+    private bool IsOnScreen(Vector3 worldPosition)
+    {
+        Camera targetCamera =
+            _camera != null ? _camera : Camera.main;
+
+        if (targetCamera == null)
+            return false;
+
+        Vector3 viewport =
+            targetCamera.WorldToViewportPoint(worldPosition);
+
+        float margin = _owlViewportMargin;
+
+        return viewport.z > 0f &&
+               viewport.x >= -margin && viewport.x <= 1f + margin &&
+               viewport.y >= -margin && viewport.y <= 1f + margin;
     }
 
     private readonly struct CalculatedPolice

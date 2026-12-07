@@ -5,12 +5,16 @@
 //   巡回は、外へ歩いている間のどの位置(始め・途中・先)にいてもつながること
 // ・位置と大きさが変わっていないスペースは、前の plan.json の配置をそのまま使う(--all を付けると全部計算し直す)
 // 使い方: node plan3.js [試す回数] [--all]   (先に meshgrid.js・map_export.js)
+//         SPACES=spaces_energy.json PLAN=plan_energy.json node plan3.js ...   で、別の区域のスペース・配置のファイルを使う
 const fs = require("fs");
 const F = require("./field.js");
-const { spaces } = JSON.parse(fs.readFileSync(__dirname + "/spaces.json", "utf8"));
+const SPACES = process.env.SPACES || "spaces.json", PLAN = process.env.PLAN || "plan.json";
+const { spaces } = JSON.parse(fs.readFileSync(__dirname + "/" + SPACES, "utf8"));
 const data = JSON.parse(fs.readFileSync(__dirname + "/data.json", "utf8"));
 const TRIALS = +(process.argv[2] || 2500), STRIKE = 1.2, RANGE = 15, MIN_BACK = 68, WALL_FACE = 1.3;
 const PATROL = { min: 2.5, max: 6, speed: 1.5, stopFar: 2.5, stopNear: 0.5 };
+// 立つ所の、歩ける範囲の縁からの最低の距離(m)。navgrid.js(NavMeshの格子)で計算する時は、壁に体がめり込んで見えないよう MIN_WALL=0.4 などにする
+const MIN_WALL = +(process.env.MIN_WALL || 0);
 let rnd = 20261204; const rand = () => { rnd = (Math.imul(rnd ^ (rnd >>> 15), 2246822519) + 0x9e3779b9) >>> 0; return ((rnd ^ (rnd >>> 13)) >>> 0) / 4294967296; };
 const pick = a => a[Math.floor(rand() * a.length)], deg = Math.PI / 180;
 const yawOf = (dx, dz) => Math.atan2(dx, dz) / deg, fwd = y => [Math.sin(y * deg), Math.cos(y * deg)], D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -57,17 +61,17 @@ function chainFrom(e, ms) {
 // 役割の割合をならす: か所ごとに[巡回, 見張り]を置きたいか(1 / -1)。巡回は約2/3、見張りは約1/3
 const want = [[1, -1], [1, 1], [-1, -1], [1, -1], [1, -1], [-1, 1]];
 const groups = [], failed = [], made = [];
-const before = process.argv.includes("--all") || !fs.existsSync(__dirname + "/plan.json") ? [] : JSON.parse(fs.readFileSync(__dirname + "/plan.json", "utf8")).groups.filter(g => g.space);
+const before = process.argv.includes("--all") || !fs.existsSync(__dirname + "/" + PLAN) ? [] : JSON.parse(fs.readFileSync(__dirname + "/" + PLAN, "utf8")).groups.filter(g => g.space);
 for (const [no, w, d, area, cx, cz] of spaces) {
   const same = before.find(g => g.c[0] === cx && g.c[1] === cz && g.space[0] === w && g.space[1] === d);
   if (same) { groups.push({ ...same, name: "G" + no }); continue; }
   made.push(no);
   const { pool, entries } = explore(cx, cz, w, d);
-  const ok = pool.filter(q => !F.nearCrack(q.p[0], q.p[1], 0.5));
+  const ok = pool.filter(q => !F.nearCrack(q.p[0], q.p[1], 0.5) && F.wallDist(q.p[0], q.p[1]) >= MIN_WALL);
   const inside = ok.filter(q => q.d === 0), near = ok.filter(q => q.d <= 3);
   const size = area < 22 ? [3] : area < 45 ? [3, 4, 4] : [4, 5, 5];
   let best = null;
-  for (let t = 0; t < TRIALS; t++) {
+  for (let t = 0; t < TRIALS && near.length; t++) {   // スペースの近くに歩ける所が無ければ置けない
     const total = pick(size), patrols = pick([0, 0, 1, 1, 1, 2]), guard = rand() < 0.4 ? 1 : 0;
     if (total - patrols - guard < (total >= 4 ? 2 : 1)) continue;   // 4人以上なら実行役は2人以上
     const gap = t < TRIALS * 0.7 ? 2.2 : 1.7, ms = [];
@@ -107,7 +111,7 @@ for (const [no, w, d, area, cx, cz] of spaces) {
   groups.push({ name: "G" + no, c: [cx, cz], space: [w, d], ways: best.ways, entries: best.entries, apart: r(best.apart), inside: r(best.inN), seen: best.seen,
     m: best.ms.map(m => ({ x: r(m.x), z: r(m.z), y: h(m.x, m.z), yaw: +m.yaw.toFixed(1), t: m.t, ...(m.route ? { route: m.route.map(p => [r(p[0]), r(p[1]), h(...p)]), speed: PATROL.speed, stopFar: PATROL.stopFar, stopNear: PATROL.stopNear } : {}) })) });
 }
-fs.writeFileSync(__dirname + "/plan.json", JSON.stringify({ start: [58, -15.5], groups }, null, 1));
+fs.writeFileSync(__dirname + "/" + PLAN, JSON.stringify({ start: [58, -15.5], groups }, null, 1));
 const n = k => groups.flatMap(g => g.m).filter(m => m.t === k).length, c = f => groups.filter(f).length, sz = {}; for (const g of groups) sz[g.m.length] = (sz[g.m.length] || 0) + 1;
 console.log("計算した番号", made.join(" ") || "なし");
 console.log("配置できた", groups.length, "/", spaces.length, failed.length ? "できなかった: " + failed.join(" ") : "");

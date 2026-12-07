@@ -7,7 +7,9 @@
 const fs = require("fs");
 const crypto = require("crypto");
 const M = require("./fieldmodel.js");
-const plan = JSON.parse(fs.readFileSync(__dirname + "/plan.json", "utf8"));
+// SECTOR=エネルギー PLAN=plan_energy.json node apply2.js --villains   で、別の区域の悪人を書き込む
+const SECTOR = process.env.SECTOR || "生活";
+const plan = JSON.parse(fs.readFileSync(__dirname + "/" + (process.env.PLAN || "plan.json"), "utf8"));
 // --villains を付けると、悪人だけを書き込む(警察は今のまま)
 const police = process.argv.includes("--villains") ? { removed: [], routes: [] } : JSON.parse(fs.readFileSync(__dirname + "/police.json", "utf8"));
 const PATROL_DIR = M.root + "Assets/Programmer/Database/Villain/Patrol/";
@@ -42,7 +44,10 @@ function removeAddedEntry(addedId) {
 const strippedOf = inst => Object.entries(docs).filter(([, d]) => d.stripped && d.body.includes(`m_PrefabInstance: {fileID: ${inst}}`)).map(([k, d]) => ({ id: k, type: d.type }));
 
 // ================= 悪人 =================
-const life = spawns.filter(s => M.sectorOf(s.pos.x, s.pos.z) === "生活");
+const life = spawns.filter(s => M.sectorOf(s.pos.x, s.pos.z) === SECTOR);
+// スポーン位置の高さ(区域の中で一番多い高さ)。駅の上など、高い所にあったスポーン位置は、この高さに下ろす(悪人は地面に置くため)
+const heights = {}; for (const s of life) { const k = s.pos.y.toFixed(1); heights[k] = (heights[k] || 0) + 1; }
+const baseY = +Object.entries(heights).sort((a, b) => b[1] - a[1])[0][0];
 if (life.length < plan.groups.length) throw new Error(`スポーン位置が足りない: ${life.length} < ${plan.groups.length}`);
 const pairs = [];
 for (const s of life) for (const g of plan.groups) pairs.push([Math.hypot(s.pos.x - g.c[0], s.pos.z - g.c[1]), s, g]);
@@ -136,9 +141,14 @@ for (const s of life) {
   const parent = { x: s.pos.x - +getMod(s.inst, "m_LocalPosition.x"), z: s.pos.z - +getMod(s.inst, "m_LocalPosition.z") };
   setMod(s.inst, "m_LocalPosition.x", fmt(g.c[0] - parent.x));
   setMod(s.inst, "m_LocalPosition.z", fmt(g.c[1] - parent.z));
+  let spawnY = s.pos.y;
+  if (Math.abs(spawnY - baseY) > 3) {
+    setMod(s.inst, "m_LocalPosition.y", fmt(baseY - (s.pos.y - +getMod(s.inst, "m_LocalPosition.y"))));
+    spawnY = baseY;
+  }
   if (!s.pattern || !s.pattern.path) throw new Error("パターンが無い: " + s.name);
   const name = (fs.readFileSync(s.pattern.path, "utf8").match(/m_Name: (.*)/) || [])[1] || s.pattern.name;
-  fs.writeFileSync(s.pattern.path, patternYaml(name, g, { x: g.c[0], y: s.pos.y, z: g.c[1] }));
+  fs.writeFileSync(s.pattern.path, patternYaml(name, g, { x: g.c[0], y: spawnY, z: g.c[1] }));
   const roles = { exec: 0, guard: 0, patrol: 0 }; for (const m of g.m) roles[m.t]++;
   report.push(`${s.name} → ${g.name} (${g.c.map(v => v.toFixed(1)).join(", ")}) 実行役${roles.exec} 見張り${roles.guard} 巡回${roles.patrol}`);
 }

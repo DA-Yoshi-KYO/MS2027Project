@@ -6,36 +6,47 @@
  * 2026-12-04 | 初回作成
  * ================================================ */
 
+/* ================================================
+ * 
+ * ================================================
+ * 制作者：元浪梨緒
+ * ------------------------------------------------
+ * 2026-12-04 | 初回作成
+ * 2026-12-07 | シェーダーの事前準備、先読みを追加
+ * ================================================ */
+
 using System.Collections;
 using UnityEngine;
+using UnityEngine.Experimental.Rendering;
 using UnityEngine.SceneManagement;
 
 /// <summary>
 /// ローディング画面の Controller
 /// ・Model を生成して Presenter に渡す
-/// ・次のシーンを、バックグラウンドで読み込み始める(読み込みが終わっても、すぐには切り替えない)
-/// ・ゲージは「実際の読み込みの進み具合」に合わせて進む
-///     AsyncOperation.progress は、切り替えを止めている間 0 → 0.9 までしか進まない。
-///     そこで 0.9 を「満タン(1)」として、割り算で 0〜1 に直して Model に渡す
-/// ・ゲージは、Model が決まった速さ(_fillSpeed)で動かす。読み込みが一瞬で終わっても、
-///   ゲージは瞬間移動せず、_fillSpeed の速さで満タンまで動く
-/// ・次のシーンへ切り替える条件(両方そろったら切り替える)
-///     1. 次のシーンの読み込みが終わった
-///     2. ゲージが満タンになった
-///
-/// 使い方(ソロ)
-///   タイトルの CS_TitleMenuController の _soloSceneName に、このローディングのシーン名を入れる。
-///   このシーンの _targetSceneName に、インゲームのシーン名を入れる。
-///   両方のシーンを Build Settings に登録する。
+/// ・次のシーンを裏で読み込む
+/// ・読み込み中に、次を先読みする(すべて任意)
+///     シェーダーの準備 / Resources のアセット / 音声 / プレハブのプール
+/// ・次の4つがそろったら、シーンを切り替える
+///     1. シーンの読み込みが終わった
+///     2. シェーダーの準備が終わった
+///     3. 先読みが終わった
+///     4. ゲージが満タンになった
 /// </summary>
 public class CS_LoadingController : MonoBehaviour
 {
+    // プールするプレハブと、その数
+    [System.Serializable]
+    private struct PoolEntry
+    {
+        public GameObject prefab;
+        [Min(1)] public int count;
+    }
+
     // =========================================================
     // 定数
     // =========================================================
 
-    // allowSceneActivation を false にしている間、AsyncOperation.progress は、この値で止まる
-    // (読み込みが終わって、切り替えの許可を待っている状態)
+    // 切り替えを止めている間、読み込みの進み具合は 0.9 で止まる
     private const float loadedProgress = 0.9f;
 
     // =========================================================
@@ -51,27 +62,45 @@ public class CS_LoadingController : MonoBehaviour
     private string _targetSceneName;
 
     [Header("ゲージの動き")]
-
-    [Tooltip("ゲージが1秒に進む最大の量。1 なら、0 から満タンまで最低でも1秒かかる。" +
-             "大きいほど速く追いつく(読み込みが一瞬でも、ゲージが瞬間移動するのを防ぐ)。小さいほどゆっくり")]
     [Min(0.05f)]
     [SerializeField]
     private float _fillSpeed = 1f;
 
-    [Tooltip("1フレームでゲージを進める時間の上限(秒)。読み込み中に画面が止まって(ヒッチ)、" +
-             "1フレームが長くなっても、ゲージが一気に満タンにならないようにする")]
     [Min(0.01f)]
     [SerializeField]
     private float _maxStepSeconds = 0.05f;
 
-    [Tooltip("ゲージが満タンになってから、シーンを切り替えるまでの待ち(秒)。満タンの状態を少し見せる")]
     [Min(0f)]
     [SerializeField]
     private float _holdAfterFull = 0.3f;
 
-    [Header("診断")]
+    [Header("シェーダーの事前準備(任意)")]
+    [SerializeField]
+    private GraphicsStateCollection _shaderCollection;
 
-    [Tooltip("ON: 読み込みの様子を Console に出す(0.5秒ごと)。動作が確認できたら OFF にする")]
+    [Min(1)]
+    [SerializeField]
+    private int _warmUpPerFrame = 5;
+
+    [Header("先読み(任意)")]
+    [Tooltip("Resources フォルダ内のパス(拡張子なし)。例: Prefabs/Enemy")]
+    [SerializeField]
+    private string[] _resourcePaths;
+
+    [Tooltip("先に読み込んでおく音声")]
+    [SerializeField]
+    private AudioClip[] _audioClips;
+
+    [Tooltip("先に生成して、非表示で置いておくプレハブ")]
+    [SerializeField]
+    private PoolEntry[] _pools;
+
+    [Tooltip("1フレームで生成する数。多いほど早いが、カクつきやすい")]
+    [Min(1)]
+    [SerializeField]
+    private int _instantiatePerFrame = 2;
+
+    [Header("診断")]
     [SerializeField]
     private bool _enableDebugLog = true;
 
@@ -80,6 +109,9 @@ public class CS_LoadingController : MonoBehaviour
     // =========================================================
 
     private CS_UILoadingModel _model;
+
+    // 先読みが終わったか
+    private bool _isPreloadDone;
 
     // =========================================================
     // 初期化
@@ -94,78 +126,140 @@ public class CS_LoadingController : MonoBehaviour
     {
         if (_presenter == null)
         {
-            Debug.LogError(
-                "[CS_LoadingController] _presenterが未設定です。"
-            );
+            Debug.LogError("[CS_LoadingController] _presenterが未設定です。");
             return;
         }
 
         _presenter.BindModel(_model);
 
-        if (_enableDebugLog)
-        {
-            Debug.Log(
-                "[CS_LoadingController] 開始: " +
-                $"読み込み先='{_targetSceneName}' / Fill Speed={_fillSpeed} / Max Step Seconds={_maxStepSeconds}"
-            );
-        }
-
+        // シーンの読み込みと、先読みを、同時に進める
+        StartCoroutine(PreloadRoutine());
         StartCoroutine(LoadRoutine());
     }
 
     // =========================================================
-    // 読み込み
+    // 先読み
+    // =========================================================
+
+    private IEnumerator PreloadRoutine()
+    {
+        // 先読みしたものを残す入れ物
+        CS_PreloadHolder holder = CS_PreloadHolder.GetOrCreate();
+
+        // Resources のアセットを、1つずつ読み込む
+        if (_resourcePaths != null)
+        {
+            foreach (string path in _resourcePaths)
+            {
+                if (string.IsNullOrEmpty(path))
+                {
+                    continue;
+                }
+
+                ResourceRequest request = Resources.LoadAsync<Object>(path);
+                yield return request;
+
+                if (request.asset == null)
+                {
+                    Debug.LogWarning($"[CS_LoadingController] Resources に見つかりません: {path}");
+                    continue;
+                }
+
+                holder.Keep(request.asset);
+            }
+        }
+
+        // 音声を、メモリに読み込む
+        if (_audioClips != null)
+        {
+            foreach (AudioClip clip in _audioClips)
+            {
+                if (clip == null)
+                {
+                    continue;
+                }
+
+                clip.LoadAudioData();
+
+                // 読み込みが終わるまで待つ
+                while (clip.loadState == AudioDataLoadState.Loading)
+                {
+                    yield return null;
+                }
+
+                holder.Keep(clip);
+            }
+        }
+
+        // プレハブを生成して、プールに入れる(1フレームの数を制限して、固まらないようにする)
+        if (_pools != null)
+        {
+            int createdThisFrame = 0;
+
+            foreach (PoolEntry entry in _pools)
+            {
+                for (int i = 0; i < entry.count; i++)
+                {
+                    holder.AddToPool(entry.prefab);
+                    createdThisFrame++;
+
+                    if (createdThisFrame >= _instantiatePerFrame)
+                    {
+                        createdThisFrame = 0;
+                        yield return null;
+                    }
+                }
+            }
+        }
+
+        _isPreloadDone = true;
+    }
+
+    // =========================================================
+    // シーンの読み込み
     // =========================================================
 
     private IEnumerator LoadRoutine()
     {
-        if (string.IsNullOrEmpty(_targetSceneName))
+        if (string.IsNullOrEmpty(_targetSceneName) ||
+            !Application.CanStreamedLevelBeLoaded(_targetSceneName))
         {
             Debug.LogError(
-                "[CS_LoadingController] 読み込むシーン名が未設定です。"
-            );
-            yield break;
-        }
-
-        // Build Settings に無いシーンは読み込めないので、先に確認する
-        if (!Application.CanStreamedLevelBeLoaded(_targetSceneName))
-        {
-            Debug.LogError(
-                "[CS_LoadingController] " +
-                $"シーンを読み込めません(Build Settings に登録されているか確認): {_targetSceneName}"
-            );
-            yield break;
-        }
-
-        AsyncOperation operation =
-            SceneManager.LoadSceneAsync(_targetSceneName);
-
-        if (operation == null)
-        {
-            Debug.LogError(
-                "[CS_LoadingController] 読み込みを始められませんでした: " +
+                "[CS_LoadingController] シーン名か Build Settings を確認してください: " +
                 _targetSceneName
             );
             yield break;
         }
 
-        // 読み込みが終わっても、こちらが許可するまでは、切り替えない
+        AsyncOperation operation = SceneManager.LoadSceneAsync(_targetSceneName);
+
+        if (operation == null)
+        {
+            Debug.LogError("[CS_LoadingController] 読み込みを始められませんでした。");
+            yield break;
+        }
+
+        // 許可するまで、切り替えない
         operation.allowSceneActivation = false;
 
         float logTimer = 0f;
 
-        // 「読み込みが終わる」と「ゲージが満タンになる」の、両方がそろうまで待つ
         while (true)
         {
-            // 実際の読み込みの進み具合(0〜0.9)を、0〜1 に直して、目標として渡す
             _model.SetTarget(operation.progress / loadedProgress);
-
-            // ゲージを、目標へ向けて動かす(決まった速さで)。
-            // unscaledDeltaTime = timeScale=0 でも進む時間。
-            // 画面が止まって1フレームが長くなった時に、一気に進まないよう、上限を付ける
             _model.Advance(Mathf.Min(Time.unscaledDeltaTime, _maxStepSeconds));
 
+            // シーンの読み込みが終わったか
             bool isLoaded = operation.progress >= loadedProgress;
+
+            // シェーダーの準備が終わったか(未設定なら、終わった扱い)
+            bool isShaderReady =
+                _shaderCollection == null || _shaderCollection.isWarmedUp;
+
+            if (!isShaderReady)
+            {
+                _shaderCollection.WarmUpProgressively(_warmUpPerFrame).Complete();
+            }
 
             if (_enableDebugLog)
             {
@@ -178,12 +272,15 @@ public class CS_LoadingController : MonoBehaviour
                     Debug.Log(
                         "[CS_LoadingController] " +
                         $"読み込み={operation.progress:F2} / ゲージ={_model.currentProgress:F2} / " +
-                        $"読み込み完了={isLoaded}"
+                        $"シェーダー={isShaderReady} / 先読み={_isPreloadDone}"
                     );
                 }
             }
 
+            // 4つそろったら、待つのを終える
             if (isLoaded &&
+                isShaderReady &&
+                _isPreloadDone &&
                 _model.isFull)
             {
                 break;
@@ -194,27 +291,19 @@ public class CS_LoadingController : MonoBehaviour
 
         if (_holdAfterFull > 0f)
         {
-            // WaitForSecondsRealtime = timeScale=0 でも進む待ち時間
             yield return new WaitForSecondsRealtime(_holdAfterFull);
         }
 
         if (_enableDebugLog)
         {
-            // 時刻(realtimeSinceStartup)とフレーム番号を付ける。切り替えの後に出る CS_SceneActivationProbe の行と比べて、
-            // 「許可してから、インゲームの Awake が始まるまで」の時間を測るため
             Debug.Log(
-                "[CS_LoadingController] ゲージが満タンで、読み込みも完了。切り替えを許可します。 " +
-                $"時刻={Time.realtimeSinceStartup:F2}s / フレーム={Time.frameCount}"
+                "[CS_LoadingController] 切り替えを許可します。 " +
+                $"時刻={Time.realtimeSinceStartup:F2}s"
             );
         }
 
-        // 切り替えを許可する
         operation.allowSceneActivation = true;
     }
-
-    // =========================================================
-    // OnDestroy
-    // =========================================================
 
     private void OnDestroy()
     {

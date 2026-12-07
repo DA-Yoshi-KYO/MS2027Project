@@ -88,8 +88,9 @@ module.exports = { build, AGENT_RADIUS };
 
 if (require.main === module) {
   const g = build(process.argv[2]);
-  // 生活区域の周り(grid.js と同じ範囲)を切り出す
-  const L = { X0: -20, X1: 330, Z0: -330, Z1: 190, C: g.C }; L.NX = Math.round((L.X1 - L.X0) / L.C); L.NZ = Math.round((L.Z1 - L.Z0) / L.C);
+  // 生活区域の周り(grid.js と同じ範囲)を切り出す。BOUNDS=x0,z0,x1,z1 で範囲を変えられる(エネルギー・インフラ区域など)
+  const b = process.env.BOUNDS ? process.env.BOUNDS.split(",").map(Number) : [-20, -330, 330, 190];
+  const L = { X0: b[0], X1: b[2], Z0: b[1], Z1: b[3], C: g.C }; L.NX = Math.round((L.X1 - L.X0) / L.C); L.NZ = Math.round((L.Z1 - L.Z0) / L.C);
   const reach = new Uint8Array(L.NX * L.NZ), walk = new Uint8Array(L.NX * L.NZ), hgt = new Float32Array(L.NX * L.NZ).fill(0.05), wd = new Float32Array(L.NX * L.NZ), crack = new Uint8Array(L.NX * L.NZ);
   const ox = Math.round((L.X0 - g.X0) / g.C), oz = Math.round((L.Z0 - g.Z0) / g.C);
   for (let iz = 0; iz < L.NZ; iz++) for (let ix = 0; ix < L.NX; ix++) {

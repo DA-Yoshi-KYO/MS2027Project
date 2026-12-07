@@ -22,7 +22,7 @@ using UnityEngine.Timeline;
  *                 一番上で、ゲームのスタート時に流すオープニングのムービーも選ぶ
  * ・ムービー(オープニング・キャラクターの必殺技): CreateOpeningシーンのTimelineを選ぶと、ゲームで流せるプレハブに書き出して設定する
  *   (CSED_TimelineMovieExporter。シーンを直した時は「書き出し直す」を押す)
- *   通常攻撃    : 5段コンボの各段の攻撃(CSO_AttackData)
+ *   通常攻撃    : 3段コンボの各段の攻撃(CSO_AttackData)
  * ・値の変更はUndo(Ctrl+Z)で戻せる。保存はCtrl+S、またはウィンドウ上部の「保存」ボタン
  * ・表示する項目は、下のFieldDefの一覧(項目名・表示名・説明)で決める。スクリプトの項目名が変わって見つからない時は、警告を出す
  *   項目を増やす時は、一覧に1行足すだけでよい
@@ -84,7 +84,7 @@ public class CSED_PlayerTuningWindow : EditorWindow
     {
         new FieldDef("_damage", "ダメージ", "1回当たった時のダメージ(攻撃力の倍率が掛かる)"),
         new FieldDef("_hitDelay", "当たるまでの時間(秒)", "攻撃を始めてから、当たり判定が出るまでの時間"),
-        new FieldDef("_duration", "モーションの長さ(秒)", "攻撃を始めてから、次の行動ができるまでの時間"),
+        new FieldDef("_duration", "次の行動ができるまで(秒)", "攻撃を始めてから、次の行動ができるまでの時間。通常攻撃では、この間は移動・ダッシュ・SA・ジャンプができず、過ぎると次の段へ移れる"),
         new FieldDef("_comboWindow", "次の段の受付(秒)", "この時間内に攻撃ボタンを押すと、次の段につながる(通常攻撃のみ)"),
         new FieldDef("_hitRange", "判定の前の距離(m)", "体の正面のどれだけ先に当たり判定を出すか"),
         new FieldDef("_hitRadius", "判定の半径(m)", "当たり判定(球)の大きさ"),
@@ -714,7 +714,7 @@ public class CSED_PlayerTuningWindow : EditorWindow
             return;
         }
 
-        EditorGUILayout.HelpBox("通常攻撃(5段コンボ)は全キャラクター共通です。ダメージには攻撃力(倍率)が掛かります", MessageType.None);
+        EditorGUILayout.HelpBox("通常攻撃(3段コンボ)は全キャラクター共通です。ダメージには攻撃力(倍率)が掛かります", MessageType.None);
         _scroll = EditorGUILayout.BeginScrollView(_scroll);
 
         SerializedProperty steps = GetSerialized(attack).FindProperty("_attackSteps");

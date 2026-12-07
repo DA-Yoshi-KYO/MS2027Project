@@ -14,29 +14,49 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CSO_VillainPatrolPattern
   _routes:
   - _color: {r: 0.8392157, g: 0.27058825, b: 0.23137255, a: 1}
-    _loopMode: 0
+    _loopMode: 1
     _speed: 1.5
-    _startAngle: 0
+    _startAngle: -36.9
     _points:
-    - _localPosition: {x: -5.5112762, y: -6.347804, z: 3.3746948}
-      _actions: []
-    - _localPosition: {x: -46.323883, y: -6.347804, z: 12.178513}
-      _actions: []
+    - _localPosition: {x: 0, y: -6.181, z: 4}
+      _actions:
+      - _type: 0
+        _seconds: 0.5
+        _angle: 0
+    - _localPosition: {x: -1.5, y: -6.181, z: 6}
+      _actions:
+      - _type: 0
+        _seconds: 2.5
+        _angle: 0
     _formation:
       _followerCount: 0
       _shape: 1
       _spacing: 1.5
   - _color: {r: 0.18431373, g: 0.43529412, b: 0.8392157, a: 1}
-    _loopMode: 0
+    _loopMode: 1
     _speed: 1.5
-    _startAngle: 0
+    _startAngle: -53.1
     _points:
-    - _localPosition: {x: -32.741455, y: -6.347804, z: -2.3839417}
-      _actions: []
-    - _localPosition: {x: -5.0673065, y: -6.347804, z: -1.2131195}
-      _actions: []
+    - _localPosition: {x: -1, y: -6.181, z: 2.5}
+      _actions:
+      - _type: 0
+        _seconds: 0.5
+        _angle: 0
+    - _localPosition: {x: -3, y: -6.181, z: 4}
+      _actions:
+      - _type: 0
+        _seconds: 2.5
+        _angle: 0
     _formation:
       _followerCount: 0
       _shape: 1
       _spacing: 1.5
-  _executors: []
+  _executors:
+  - _localPosition: {x: -1, y: -6.181, z: 0.5}
+    _angle: 174.4
+    _motion: 0
+    _carryLocalPosition: {x: -1, y: -6.181, z: 5.5}
+  - _localPosition: {x: -4, y: -6.181, z: 0.5}
+    _angle: -180
+    _motion: 0
+    _carryLocalPosition: {x: -4, y: -6.181, z: 5.5}

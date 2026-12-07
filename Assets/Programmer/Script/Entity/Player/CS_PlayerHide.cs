@@ -18,6 +18,8 @@ using UnityEngine;
  *      条件: 足元がそのハイドポイントのSAできる範囲の箱(CS_SAPoint.IsInSAReachBox)の中にある・画面に映っている・
  *            カメラから見て、そのハイドポイントの隠れられる箱が_requiredVisibleRatio(既定30%)以上見えている・カメラの正面に一番近い
  *            体の中心がそのハイドポイントの隠れられる箱の中にある(今いるハイドポイント)時は、そこへは飛ばない
+ *            見ている先(画面の真ん中から_lookAngle度以内・プレイヤーから_lookDistance m以内)にある(Issue #693)
+ *            見ている先に無い時は候補なし(強調UIは出ず、ダッシュボタンは今まで通りダッシュ)
  * ・見えている割合
  *   隠れられる箱の中に、1辺_sightSampleCount個(既定3。3×3×3 = 27点)の点を並べ、カメラから各点へレイを飛ばす
  *   壁などに遮られずに届いた点の割合が_requiredVisibleRatio以上なら見えているとみなす(大きな物の一部に隠れていても、見えていれば飛べる)
@@ -64,6 +66,8 @@ public class CS_PlayerHide : NetworkBehaviour
 {
     [Header("飛べるハイドポイントを探す")]
     [SerializeField] private float _pointHeight = 1f;                   // ハイドポイントの立つ位置から、画面に映っているか・カメラの正面に近いかを調べる点の高さ(m)
+    [SerializeField][Range(1f, 90f)] private float _lookAngle = 20f;    // 見ている先とみなす、画面の真ん中(カメラの正面)からの角度(度)。これより外のSAポイントは候補にしない
+    [SerializeField][Min(0f)] private float _lookDistance = 40f;        // 見ている先とみなす、プレイヤーからの距離(m)。これより遠いSAポイントは候補にしない
     [SerializeField][Range(0f, 1f)] private float _requiredVisibleRatio = 0.3f;   // 隠れられる箱がこの割合以上カメラから見えていれば飛べる
     [SerializeField][Range(2, 5)] private int _sightSampleCount = 3;              // 見えている割合を調べる点の、箱の1辺あたりの数(3なら27点)
     [SerializeField][Range(0f, 0.5f)] private float _sightSampleInset = 0.1f;     // 点を箱の端からどれだけ内側に置くか(箱の大きさに対する割合)
@@ -347,7 +351,10 @@ public class CS_PlayerHide : NetworkBehaviour
             Vector3 target = needsSight ? point.standPosition + Vector3.up * _pointHeight : point.markerTransform.position;
             if (!IsOnScreen(viewCamera, target)) continue;
 
+            // 見ている先(画面の真ん中から_lookAngle度以内・プレイヤーから_lookDistance m以内)のSAポイントだけを候補にする
             float angle = Vector3.Angle(cameraForward, target - viewCamera.transform.position);
+            if (angle > _lookAngle) continue;
+            if ((target - transform.position).sqrMagnitude > _lookDistance * _lookDistance) continue;
             if (angle >= bestAngle) continue;
 
             // 壁などに隠れて、隠れられる箱が十分に見えていないハイドポイントには飛べない

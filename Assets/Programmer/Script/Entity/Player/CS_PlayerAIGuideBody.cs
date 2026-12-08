@@ -33,6 +33,9 @@ using UnityEngine;
  * ・倒れている間も付いてくる
  * ・時間はTime.timeScaleの影響を受けない時間で数える(スタート時の演出でゲームの時間を止めている間も、肩の上へ付いてくるように。
  *   止まったままだと、ゲームが始まった時に足元にいて、すぐ出るスキャンの波が足元から出てしまう)
+ * ・画面の外にいる時のフクロウのアイコン(#681。CS_UIPoliceDetectionPresenter)へ、先導しているか(isLeading)と体のモデル(modelTransform)を渡す(Issue #700)
+ *   変わった時だけ渡す(SetOwlGuiding・SetOwlTransform)。UIはシーンに1つなので、自分のプレイヤーだけが渡す
+ *   UIが後から読み込まれることもあるので、見つかるまで_presenterSearchInterval秒ごとに探し直す
  */
 // ========================================
 
@@ -63,6 +66,7 @@ public class CS_PlayerAIGuideBody : MonoBehaviour
     [Header("タワーへ運ぶ間")]
     [SerializeField] private Vector3 _carryOffset = new Vector3(0f, 2.1f, 0f);   // プレイヤーの足元からの位置(m)
 
+    private const float _presenterSearchInterval = 1f;  // フクロウのアイコンのUIが見つからない時に、探し直す間隔(秒)
     private const float _castSkin = 0.05f;              // 当たった物から離して止める距離(m)
     private const int _slideIterations = 2;             // 壁に沿って滑る時に調べ直す回数(角で2面に当たる時のため)
 
@@ -73,6 +77,10 @@ public class CS_PlayerAIGuideBody : MonoBehaviour
     private Vector3 _velocity;
     private float _bobTime;
     private bool _isLeading;
+    private CS_UIPoliceDetectionPresenter _owlIconPresenter;   // 画面の外にいる時のフクロウのアイコンを出すUI
+    private float _presenterSearchTimer;                       // 次にUIを探すまでの残り時間(秒)
+    private bool _sentOwlGuiding;                              // UIへ最後に渡した、先導しているか
+    private Transform _sentOwlTransform;                        // UIへ最後に渡した、体のモデル
     private readonly RaycastHit[] _hits = new RaycastHit[16];
 
     // 点線に沿って先を飛んでいるか(頭上の「！」マークを出すのに使う)
@@ -100,6 +108,13 @@ public class CS_PlayerAIGuideBody : MonoBehaviour
     private void OnDestroy()
     {
         if (_body != null) Destroy(_body.gameObject);
+
+        // 消える時は、フクロウのアイコンも出さないようにする
+        if (_owlIconPresenter != null)
+        {
+            _owlIconPresenter.SetOwlGuiding(false);
+            _owlIconPresenter.SetOwlTransform(null);
+        }
     }
 
     private void LateUpdate()
@@ -116,6 +131,40 @@ public class CS_PlayerAIGuideBody : MonoBehaviour
         else if (!_body.gameObject.activeSelf) _body.gameObject.SetActive(true);
 
         Follow(Time.unscaledDeltaTime);
+        SendOwlIconState(Time.unscaledDeltaTime);
+    }
+
+    // 画面の外にいる時のフクロウのアイコンのUIへ、先導しているかと体のモデルを渡す(変わった時だけ)
+    private void SendOwlIconState(float deltaTime)
+    {
+        if (_owlIconPresenter == null)
+        {
+            _presenterSearchTimer -= deltaTime;
+            if (_presenterSearchTimer > 0f) return;
+
+            _presenterSearchTimer = _presenterSearchInterval;
+            _owlIconPresenter = FindAnyObjectByType<CS_UIPoliceDetectionPresenter>();
+            if (_owlIconPresenter == null) return;
+
+            // 見つかったばかりのUIには、今の状態を必ず渡す
+            _owlIconPresenter.SetOwlTransform(_sentOwlTransform = modelTransform);
+            _owlIconPresenter.SetOwlGuiding(_sentOwlGuiding = isLeading);
+            return;
+        }
+
+        Transform model = modelTransform;
+        if (model != _sentOwlTransform)
+        {
+            _sentOwlTransform = model;
+            _owlIconPresenter.SetOwlTransform(model);
+        }
+
+        bool leading = isLeading;
+        if (leading != _sentOwlGuiding)
+        {
+            _sentOwlGuiding = leading;
+            _owlIconPresenter.SetOwlGuiding(leading);
+        }
     }
 
     private void CreateBody()

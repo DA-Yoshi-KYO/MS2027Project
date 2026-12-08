@@ -73,13 +73,17 @@ GameObject:
   - component: {fileID: 338409013222301893}
   - component: {fileID: 6719901807448412688}
   - component: {fileID: 5767155461765081608}
+  - component: {fileID: 6950183274615027413}
   - component: {fileID: 1004532188241099823}
   - component: {fileID: 7845246467344540114}
   - component: {fileID: 2612349614095301788}
   - component: {fileID: 3300460165887165310}
   - component: {fileID: 1936167833307413430}
   - component: {fileID: 4170533431791597495}
+  - component: {fileID: 7364920185730426911}
   - component: {fileID: 4790209637242720914}
+  - component: {fileID: 2584745050257508591}
+  - component: {fileID: 3447263824247158469}
   m_Layer: 31
   m_Name: Player
   m_TagString: PlayerNoTransformation
@@ -254,8 +258,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 16c61d084960ba64dae2ed5da664b045, type: 2}
   - {fileID: 11400000, guid: 76c0a9a32dc0bd048ba495ed3ab9c27b, type: 2}
   - {fileID: 11400000, guid: e44d5cf926290df4fbed9120d78f05da, type: 2}
-  - {fileID: 11400000, guid: 6d33f5bcc470dc9b6dfc409a03e6f071, type: 2}
-  - {fileID: 11400000, guid: b9e90e24082cda255ec79bb4590ab452, type: 2}
   _targetLayers:
     serializedVersion: 2
     m_Bits: 4294967295
@@ -412,7 +414,7 @@ MonoBehaviour:
     m_Bits: 4294967295
   _airborneDelay: 0.15
   _attackMotionCount: 3
-  _attackMotionForStep: 0000000001000000020000000000000002000000
+  _attackMotionForStep: 000000000100000002000000
   _ambushImpactTime: 1.0666667
   _minAmbushSpeed: 0.3
   _maxAmbushSpeed: 6
@@ -718,10 +720,6 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 4294967295
   _invincibleTime: 0.6
-  _counterDamage: 1
-  _counterKnockbackPower: 2
-  _policeStunTime: 2
-  _playerStunTime: 1
 --- !u!114 &2641957380172645918
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -836,6 +834,7 @@ MonoBehaviour:
   _expandTime: 1
   _fadeTime: 0.3
   _revealDuration: 10
+  _keepShowingRadius: 50
   _autoScanEnabled: 1
   _autoScanInterval: 20
   _autoScanOnStart: 1
@@ -962,7 +961,7 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
-  _slowWithoutChain: 1
+  _slowWithoutChain: 0
   _playerMotionRealTime: 0
   _holdUntilRelease: 1
   _splashRadius: 1
@@ -1411,6 +1410,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerSpecialEffectCue
   _font: {fileID: 11400000, guid: e30c1b888243f8b42930f1a1c3601a06, type: 2}
   _cutInTime: 0.9
+--- !u!114 &6950183274615027413
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1825699444668748530}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ab3b90864adc46b7925b223d58114df1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerSpecialVisualEffect
 --- !u!114 &1004532188241099823
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1492,6 +1503,13 @@ MonoBehaviour:
   _bobHeight: 0.08
   _bobSpeed: 0.8
   _turnSpeed: 360
+  _leadDistance: 5
+  _leadHeight: 0.1
+  _leadFollowTime: 0.25
+  _blockMask:
+    serializedVersion: 2
+    m_Bits: 2147483649
+  _bodyRadius: 0.25
   _carryOffset: {x: 0, y: 2.1, z: 0}
 --- !u!114 &3300460165887165310
 MonoBehaviour:
@@ -1522,8 +1540,8 @@ MonoBehaviour:
   _forwardLength: 30
   _dotSpacing: 1
   _heightFromGround: 0.9
+  _hideDistanceFromPlayer: 3
   _preparePerFrame: 4
-  _buildMsPerFrame: 2
 --- !u!114 &4170533431791597495
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1541,6 +1559,18 @@ MonoBehaviour:
   _iconPrefab: {fileID: 6809950262064474974, guid: 2cdaf67fe866f9d47b0afdcd876dccf0, type: 3}
   _iconWorldSize: 0.35
   _iconOffset: {x: 0, y: 0.55, z: 0}
+--- !u!114 &7364920185730426911
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1825699444668748530}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f70ff7c531458e34086bb7b2bf08661d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerAIGuideAlertIcon
 --- !u!114 &4790209637242720914
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1553,6 +1583,123 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8a773d1a62fdaaf4f9ca2d759eadf3d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerSpecialMovie
+--- !u!114 &2584745050257508591
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1825699444668748530}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f0f1a9bf5268f0947bac886ec5df1312, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerTowerDescentFlight
+  _standTime: 1
+  _runSpeed: 14
+  _runAccelerateTime: 0.4
+  _duration: 3
+  _progressCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  _startBlend: 0.2
+--- !u!114 &3447263824247158469
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1825699444668748530}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bdafe10461b799d4f9df2321775a8c72, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerTowerDescentCamera
+  _cameraOffset: {x: -0.15, y: -1.9, z: 1.8}
+  _lookOffset: {x: 0, y: 1, z: 0}
+  _screenUp: 0
+  _fieldOfView: 30
+  _groundClearance: 1
+  _useWideShot: 1
+  _wideCameraOffset: {x: 10, y: -20, z: 25}
+  _wideLookOffset: {x: 0, y: 1, z: 0}
+  _wideFieldOfView: 40
+  _slowMotionTime: 2
+  _slowMotionCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 2
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  _zoomInTime: 0.3
+  _handShakeAngle: 0.8
+  _handShakeFrequency: 3
+  _useWideShotFocus: 1
+  _focusRange: 5
+  _farBlurRange: 30
+  _focusFadeInTime: 0.1
+  _focusFadeOutTime: 0.3
+  _focusPriority: 120
+  _buildingMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  _buildingProbeHeight: 3
+  _liftReturnTime: 0.3
+  _runCameraOffset: {x: 0, y: 0.3, z: -3.5}
+  _runLookOffset: {x: 0, y: 1.5, z: 3}
+  _windShakeAngle: 0.2
+  _windShakeFrequency: 10
+  _windSwayAngle: 0.7
+  _windSwayFrequency: 1.5
+  _windRampTime: 1
+  _trackPlayer: 1
+  _shakeAngle: 6
+  _shakeFrequency: 18
+  _shakeTime: 0.6
+  _fixedReturnDelay: 0.8
+  _returnHeight: 115
+  _returnTime: 1
+  _activePriority: 100
+  _idlePriority: -100
 --- !u!1 &3298430547158640491
 GameObject:
   m_ObjectHideFlags: 0

@@ -57,7 +57,7 @@ using UnityEngine.InputSystem;
  *   段差を下りる(_stepDownHeight): 低い段差を下りた瞬間は、宙に浮かず下の地面へ吸い付く(1物理フレームで下りる)。高い段差は普通に落ちる
  *   段差を登る(_suppressStepBounce): ジャンプしていないのに付いた上向きの勢い(段差の角で押し上げられた分)を消す。走って段差を登った時に跳ねない
  *   ジャンプの猶予: 足場から出て_coyoteTime秒以内なら跳べる。着地前_jumpBufferTime秒以内に押したジャンプは、着地した時に跳ぶ
- *   カメラ: 追う高さだけ_cameraVerticalSmoothTime秒遅らせる(ジャンプ・段差でカクッと動かない)。SAで飛んでいる間・3m以上離れた時はすぐ合わせる
+ *   カメラ: 追う高さだけ_cameraVerticalSmoothTime秒遅らせる(ジャンプ・段差でカクッと動かない)。SAで飛んでいる間・運ばれている間(タワーからの降下も)・3m以上離れた時はすぐ合わせる
  *   接地の状態はFixedUpdateの最初に1回だけ調べる(UpdateGrounded。_isGroundedNow)
  * ・ジャンプ
  *   接地中にジャンプボタンを押すと、CS_PlayerStats.jumpPowerを初速として真上に飛ぶ
@@ -92,6 +92,8 @@ using UnityEngine.InputSystem;
  *   飛べるハイドポイントがある時のダッシュボタンは、ダッシュの代わりにハイドポイントへ飛ぶ(TryBeginHide)
  *   SAで飛んでいる間は、ダッシュ・スプリント・通常の移動をしない。ジャンプボタンで飛ぶのをやめてジャンプする
  *   着いた後は普通の状態に戻る(歩ける・ジャンプできる。Issue #381)
+ * ・通常攻撃の動けない時間(isAttackLocked。CS_PlayerAttackのメモに時間の図がある)は、
+ *   移動の入力を0にし、ダッシュ・SA・スプリント・ジャンプを受け付けない(落下とエイムアシストの踏み込みはそのまま)
  *   飛ぶ時は高さも含めてまっすぐ進む(Fly)。張り付いている間は速度を0にする(重力はCS_PlayerHideが切る)
  */
 // ========================================
@@ -162,10 +164,21 @@ public class CS_Player : NetworkBehaviour
     [SerializeField] private float _mouseSensitivity = 0.1f;    // マウス移動量(ピクセル)に対する回転量
     [SerializeField] private float _stickSensitivity = 180f;    // スティック全開時の回転速度(度/秒)
 
+    [Header("視点の追従(ラグと慣性)")]
+    // 入力した回転量はいったん「まだ回していない分」として貯め、カメラはそれをなめらかに消化して追いかける(SmoothDamp)
+    // 貯めた分は必ず全部回すので、最終的な回転量は入力どおりになる(遅れて届くだけ)。Time.timeScaleの影響を受けない時間で動く
+    [SerializeField][Min(0f)] private float _lookFollowTime = 0.05f;    // 入力している間の追従の遅れ(秒。大きいほど遅れてついてくる。0で補間なし)
+    [SerializeField][Min(0f)] private float _lookInertiaTime = 0.09f;   // 入力を止めた後、慣性で流れて止まるまでの長さの目安(秒。大きいほど長く流れる)
+    [SerializeField][Min(0f)] private float _lookInputHoldTime = 0.05f; // 入力が途切れてもこの時間(秒)は「入力している間」とみなす(マウスの入力が0のフレームで、急に慣性側へ切り替わらないように)
+
     // 視点の重さ(演出用。連続奇襲のスローの間、CS_PlayerAmbushEffectがSetLookWeightで重くする)
     private float _lookScale = 1f;        // 視点の回転量の倍率(1で普段どおり)
     private float _lookSmoothTime;        // 視点の回転に付ける慣性の時間(秒。0で慣性なし)
     private Vector2 _smoothedLook;        // 慣性を付けた、1フレームの回転量
+    private Vector2 _pendingLook;         // 入力されたが、まだカメラに回していない回転量(x: 左右 / y: 上下。度)
+    private Vector2 _pendingLookVelocity; // _pendingLookを消化する速さ(SmoothDamp用)
+    private float _lookInputHoldRemaining; // 「入力している間」とみなす残り時間(秒)
+    private bool _isLookLocked;           // 視点の操作を止めているか(タワーから降下している間。CS_PlayerTowerDescentFlightがSetLookLockedで切り替える)
 
     // 視点を向ける先(演出用。連続奇襲のスローの間、CS_PlayerAmbushEffectがSetLookTargetで次の奇襲対象を指定する)
     private Transform _lookTarget;        // 向ける先(nullなら向けない)
@@ -186,6 +199,7 @@ public class CS_Player : NetworkBehaviour
     private CS_PlayerHide _hide;    // SA(ハイドポイントへ飛ぶ)。付いていなければSAしない
     private CS_PlayerRideSAPoint _ride;   // 動く足場に乗る処理。付いていれば、足場が運んだ速度を加速の計算から除く
     private CS_PlayerIntroCamera _introCamera;    // スタート時のカメラの演出。付いていなければ演出しない
+    private CS_PlayerAttack _attack;   // 通常攻撃。動けない時間かを見るのに使う(付いていなければ止めない)
     private NetworkTransform _networkTransform;
 
     private Vector3 _spawnPosition;     // 操作を始めた時の位置と向き(落ちた時に戻す先)
@@ -254,6 +268,8 @@ public class CS_Player : NetworkBehaviour
     public bool isPlayingIntro => _introCamera != null && _introCamera.isPlaying;   // スタート時のカメラの演出中か(自分のプレイヤーのみ。この間は動けない)
     public bool isStunned => _stun != null && _stun.isStunned;   // スタン中か(パリーされた時など。死亡中と同じく行動できない)
     public bool isHiding => _hide != null && _hide.isHiding;     // SAでハイドポイントへ飛んでいる最中か(操作しているマシンでだけ正しい)
+    public bool isAttackLocked => _attack != null && _attack.isActionLocked;   // 通常攻撃の動けない時間か(この間は移動・ダッシュ・SA・ジャンプをしない)
+    public bool isMovingByInput => _moveInput != Vector2.zero || _isDashing || isHiding;   // 移動・ダッシュ・SAで動こうとしているか(CS_PlayerAttackが、コンボを終えるのに使う)
     public bool isNpc => _isNpc.Value;                  // NPCか(全クライアントで分かる)
     // 自分の画面のプレイヤー(このマシンで人が操作しているプレイヤー)か。HUD・ミニマップの中心などに使う
     // NPCはホストではIsOwnerがtrueになるため、IsOwnerではなくこちらを使う
@@ -321,6 +337,7 @@ public class CS_Player : NetworkBehaviour
         _hide = GetComponent<CS_PlayerHide>();
         _ride = GetComponent<CS_PlayerRideSAPoint>();
         _introCamera = GetComponent<CS_PlayerIntroCamera>();
+        _attack = GetComponent<CS_PlayerAttack>();
         _networkTransform = GetComponent<NetworkTransform>();
 
         // 壁などとの衝突で回転しないよう、物理による回転はすべて止める
@@ -403,8 +420,17 @@ public class CS_Player : NetworkBehaviour
 
         ReadInput();
 
+        // 通常攻撃の動けない時間は、移動・ダッシュ・SA・スプリント・ジャンプをしない(その間に押した分は捨てる)
+        // 移動の入力を0にするのは攻撃の間だけ(スタン中も0にすると、スタンのコマンド入力ができなくなるため)
+        bool canMove = canAct && !isAttackLocked;
+        if (isAttackLocked)
+        {
+            _moveInput = Vector2.zero;
+            _jumpRequested = false;   // 攻撃の直前に押したジャンプも、攻撃の間に出ないように捨てる
+        }
+
         // ジャンプ・ダッシュは死亡中に予約されても復帰後に発動しないよう、ここでもcanActを見る
-        if (canAct && _jumpButton.WasPressedThisFrame())
+        if (canMove && _jumpButton.WasPressedThisFrame())
         {
             // SAで飛んでいる途中なら、飛ぶのをやめてからジャンプする
             if (isHiding) _hide.ExitHide();
@@ -413,7 +439,7 @@ public class CS_Player : NetworkBehaviour
         }
 
         // 飛べるハイドポイントがあれば、ダッシュの代わりにそこへ飛ぶ(クールタイム中でも飛べる)
-        if (canAct && _dashButton.WasPressedThisFrame())
+        if (canMove && _dashButton.WasPressedThisFrame())
         {
             if (_hide != null && _hide.TryBeginHide())
             {
@@ -427,7 +453,7 @@ public class CS_Player : NetworkBehaviour
 
         // ダッシュ中でない間にダッシュボタンを押し続けていればスプリント(ZZZのような挙動。クールタイムとは無関係)
         bool wasSprinting = _isSprinting;
-        _isSprinting = canAct && !isHiding && !_isDashing && _dashButton.IsPressed();
+        _isSprinting = canMove && !isHiding && !_isDashing && _dashButton.IsPressed();
 
         // スプリントに入った瞬間(ブリンクのあとも押し続けて、速く走り始めた時)
         if (_playSprintSe && _isSprinting && !wasSprinting)
@@ -569,6 +595,22 @@ public class CS_Player : NetworkBehaviour
     public void ClearAimFacing()
     {
         _hasAimFacing = false;
+    }
+
+    // 視点の操作(マウス・スティック)を止める・戻す(CS_PlayerTowerDescentFlightが使う)。止めている間は視点を回さず、慣性の残りも消す
+    public void SetLookLocked(bool locked)
+    {
+        _isLookLocked = locked;
+        _smoothedLook = Vector2.zero;
+        ClearPendingLook();
+    }
+
+    // まだカメラに回していない回転量を捨てる(視点を止めた・向きを決め直した時に、後から勝手に回らないように)
+    private void ClearPendingLook()
+    {
+        _pendingLook = Vector2.zero;
+        _pendingLookVelocity = Vector2.zero;
+        _lookInputHoldRemaining = 0f;
     }
 
     // 運ばれている状態にする・戻す(CS_PlayerTowerCarryが使う)。運ばれている間は移動・攻撃・ジャンプ・ダッシュをしない
@@ -869,6 +911,7 @@ public class CS_Player : NetworkBehaviour
 
         // 今向いている方向を視点の初期値にする
         _yaw = transform.eulerAngles.y;
+        ClearPendingLook();
 
         // スタート時のカメラの演出(プレイヤーの周りを下から上へ螺旋状に回る)
         if (_introCamera != null) _introCamera.Play();
@@ -998,10 +1041,19 @@ public class CS_Player : NetworkBehaviour
         if (isPlayingIntro)
         {
             _moveInput = Vector2.zero;
+            ClearPendingLook();
             return;
         }
 
         _moveInput = _moveAction.ReadValue<Vector2>();
+
+        // 視点の操作を止めている間は、視点を回さない(降下のカメラから戻った時に、向きがずれないように)
+        if (_isLookLocked)
+        {
+            _smoothedLook = Vector2.zero;
+            ClearPendingLook();
+            return;
+        }
 
         // マウスは「1フレームの移動量」なのでdeltaTimeを掛けない
         // スティックは「傾き」なので速度として扱いdeltaTimeを掛ける
@@ -1022,9 +1074,58 @@ public class CS_Player : NetworkBehaviour
         // マルチで全員のスタート時の演出が終わるまでは、動けない(視点は動かせる)
         if (CS_PlayerIntroCamera.isMatchHeld) _moveInput = Vector2.zero;
 
+        look = ConsumePendingLook(look);
+
         _yaw += look.x;
         _pitch = Mathf.Clamp(_pitch - look.y, _minPitch, _maxPitch);
+
+        // 上下の限界を超える分は貯めておかない(限界に当てたまま逆へ振った時に、すぐ戻り始めるように。補間なしと同じ結果)
+        _pendingLook.y = Mathf.Clamp(_pendingLook.y, _pitch - _maxPitch, _pitch - _minPitch);
+
         UpdateLookTarget();
+    }
+
+    // 入力した回転量(input)を貯め、このフレームにカメラへ回す分を返す(ラグと慣性)
+    // 貯めた分をSmoothDampで0へ近づけ、減った分だけ回す。最後は必ず貯めた分を全部回すので、合計の回転量は入力どおり
+    private Vector2 ConsumePendingLook(Vector2 input)
+    {
+        _pendingLook += input;
+
+        // 補間しない設定なら、そのまま全部回す
+        if (_lookFollowTime <= 0f && _lookInertiaTime <= 0f)
+        {
+            Vector2 all = _pendingLook;
+            ClearPendingLook();
+            return all;
+        }
+
+        // 時間が止まっている間(Time.timeScale = 0)は消化しない(貯めた分は時間が戻ってから回す)
+        // 奇襲のスロー中などは、Time.timeScaleの影響を受けない時間でいつもどおりの速さで追う
+        if (Time.timeScale <= 0f) return Vector2.zero;
+        float deltaTime = Time.unscaledDeltaTime;
+        if (deltaTime <= 0f) return Vector2.zero;
+
+        // 入力している間は_lookFollowTime、止めた後は_lookInertiaTimeで追う(止めた後は少し長く流れて止まる)
+        if (input.sqrMagnitude > 0f) _lookInputHoldRemaining = _lookInputHoldTime;
+        else _lookInputHoldRemaining = Mathf.Max(0f, _lookInputHoldRemaining - deltaTime);
+        float smoothTime = _lookInputHoldRemaining > 0f ? _lookFollowTime : _lookInertiaTime;
+        smoothTime = Mathf.Max(0.0001f, smoothTime);
+
+        Vector2 remaining = new Vector2(
+            Mathf.SmoothDamp(_pendingLook.x, 0f, ref _pendingLookVelocity.x, smoothTime, Mathf.Infinity, deltaTime),
+            Mathf.SmoothDamp(_pendingLook.y, 0f, ref _pendingLookVelocity.y, smoothTime, Mathf.Infinity, deltaTime));
+
+        // ほぼ追いついたら、残りを全部回して止める(わずかな残りで動き続けないように)
+        const float SnapAngle = 0.001f;
+        if (remaining.sqrMagnitude < SnapAngle * SnapAngle && _pendingLookVelocity.sqrMagnitude < 0.01f)
+        {
+            remaining = Vector2.zero;
+            _pendingLookVelocity = Vector2.zero;
+        }
+
+        Vector2 applied = _pendingLook - remaining;
+        _pendingLook = remaining;
+        return applied;
     }
 
     // 向ける先(SetLookTarget)があれば、視点をそちらへなめらかに向ける(Time.timeScaleの影響を受けない時間で動かす)
@@ -1321,7 +1422,8 @@ public class CS_Player : NetworkBehaviour
     private float SmoothCameraPivotY(float targetY)
     {
         const float teleportDistance = 5f;   // 1フレームでこれ以上動いたら、ワープとみなしてすぐ合わせる
-        bool isFlying = isHiding || (_lungeRemaining > 0f && _isLungeVertical);   // SAで飛んでいる間は、遅らせない(高さが大きく変わるため)
+        // SAで飛んでいる間・運ばれている間(タワーへ運ばれる・タワーからの降下)は、遅らせない(高さが大きく変わるため。速く落ちる間ずっと遅れて、ギロが画面の下へずれる)
+        bool isFlying = isHiding || (_lungeRemaining > 0f && _isLungeVertical) || _isCarried;
         bool isTeleported = _hasCameraPivotY && Mathf.Abs(targetY - _lastCameraTargetY) > teleportDistance;
         _lastCameraTargetY = targetY;
         if (_cameraVerticalSmoothTime <= 0f || isFlying || !_hasCameraPivotY || isTeleported)

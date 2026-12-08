@@ -16,7 +16,8 @@ using UnityEngine;
  * ■ ネットワークの考え方
  *   Animatorは全クライアントが「自分のもの」をローカルで動かす(NetworkAnimatorは使わない)。
  *   ・移動、接地、死亡 : 全クライアントで、座標の変化や同期済みのHPから自分で計算する(通信なし)
- *     走っているか(Sprint)も、座標の変化の速さが通常の移動より速いかで決める
+ *     走っているか(Sprint)は、操作している本人はCS_Player.isSprintingで、他の人は座標の変化の速さで決める
+ *     (他の人は、走り始め・やめるしきい値に差を付け、少しの間下回っても走りのままにする。斜めに走ると歩きに戻るバグ #692)
  *     接地(Grounded)は、ちょっとした段差を下りただけで空中のモーションにならないよう、
  *     落ちている(上がっていない)間は足元から_stepHeight以内に地面があれば接地とみなす(見た目だけ。ゲームの接地判定は変えない)
  *     さらに、接地していない状態が_airborneDelay秒(既定0.15秒)続くまでは接地のままにする(段差の角で一瞬浮いた時に、空中のモーションへ切り替わらないように)
@@ -27,6 +28,7 @@ using UnityEngine;
  *     奇襲は当たるまでの時間(CS_PlayerAmbush.EstimateTimeToHit、ミリ秒)を一緒に送り、各クライアントが、モーションの当たる瞬間
  *     (Ambush Impact Time)がちょうど当たる時に来る速さ(AmbushSpeed)で再生する。飛び込んでいる間に構えから振り抜きまでが進む
  *     通常攻撃の各段に使うモーションはAttack Motion For Step(ツールが、段ごとのタイミングに合うモーションを選んで書き込む)
+ *     通常攻撃のモーションの途中で動いてコンボが終わった時(CS_PlayerAttack.onCanceled)は、AttackCancelで攻撃のモーションを止める
  *   ・パリー(反撃) : CS_PlayerParry.onParriedが全クライアントで発生するので、各クライアントが再生する(通信なし)
  *   後から参加したクライアントには単発の動作は再生されないが、死亡は状態から判定するので反映される
  *   ・復活直後の無敵の点滅 : 同期済みの無敵終了時刻(CS_PlayerRespawn.isRespawnInvincible)から全クライアントで判定する
@@ -60,25 +62,34 @@ public class CS_PlayerVisual : NetworkBehaviour
         Special,
         Parry,
         Ambush,
+        AttackCancel,
     }
 
     [SerializeField] private Animator _animator;                // 見た目のAnimator(空なら子オブジェクトから探す)
     [SerializeField] private float _locomotionDamping = 0.08f;  // 移動パラメータのなめらかさ(小さいほど素早く追従)
     [SerializeField] private float _maxTrackedSpeed = 40f;      // これを超える座標の変化はテレポートとみなして無視する(m/秒)
+    [Header("走りのモーション(他の人のプレイヤーは座標の変化の速さで決める)")]
+    [SerializeField][Range(0f, 1f)] private float _sprintEnterRate = 0.3f;    // 通常の移動の速さ〜走る速さのこの割合を超えたら、走りのモーションにする
+    [SerializeField][Range(0f, 1f)] private float _sprintExitRate = 0.05f;    // 走りのモーション中は、この割合を下回るまで走りのまま
+    [SerializeField][Min(0f)] private float _sprintExitDelay = 0.2f;          // 走りをやめる速さをこの秒数続けて下回ったら、走りのモーションをやめる
+    [SerializeField][Range(0f, 1f)] private float _sprintMinMoveRate = 0.3f;  // 本人: 走っている間でも、通常の移動の速さのこの割合より遅ければ(ほぼ止まっていれば)走りのモーションにしない
     [SerializeField] private float _blinkInterval = 0.1f;       // 復活直後の無敵中に点滅する間隔(秒)
     [SerializeField][Min(0f)] private float _stepHeight = 0.4f; // この高さまでの段差は、下りても空中のモーションにしない(m)
     [SerializeField] private LayerMask _stepGroundLayers = ~0;  // 段差の判定で地面とみなすレイヤー
     [SerializeField][Min(0f)] private float _airborneDelay = 0.15f;   // 接地していない状態がこの秒数続くまでは、空中のモーションにしない(段差の角で一瞬浮いただけで切り替わらないように。ジャンプは除く)
-    [SerializeField][Min(1)] private int _attackMotionCount = 3;    // Animatorにある通常攻撃のモーションの数。これを超えた段(5段コンボの4・5段目など)は先頭から使い回す
+    [SerializeField][Min(1)] private int _attackMotionCount = 3;    // Animatorにある通常攻撃のモーションの数。これを超えた段(4段目以降など)は先頭から使い回す
     [SerializeField] private int[] _attackMotionForStep;          // 通常攻撃の各段に使うモーションの番号(空なら段の番号をAttack Motion Countで割った余り)。ツールが書き込む
     [SerializeField][Min(0f)] private float _ambushImpactTime = 0.5f;  // 奇襲のモーションの頭から当たる瞬間までの秒数(等倍の時)。ツールが書き込む
     [SerializeField][Min(0.01f)] private float _minAmbushSpeed = 0.3f; // 奇襲のモーションの速さの下限・上限(倍)
     [SerializeField][Min(0.01f)] private float _maxAmbushSpeed = 6f;
 
     private float _notGroundedTime;      // 見た目の上で、接地していない状態が続いている秒数
+    private bool _isSprintVisual;        // 今、走りのモーションにしているか
+    private float _sprintBelowTime;      // 走りのモーション中に、走りをやめる速さを下回っている秒数
     private CS_Player _player;
     private CS_PlayerStats _stats;
     private CS_PlayerHealth _health;
+    private CS_PlayerTowerDescentFlight _descentFlight;   // タワーから降下している間は、落下のモーションにする
     private CS_PlayerAttack _attack;
     private CS_PlayerSpecialAttack _special;
     private CS_PlayerRespawn _respawn;
@@ -98,6 +109,7 @@ public class CS_PlayerVisual : NetworkBehaviour
         _player = GetComponent<CS_Player>();
         _stats = GetComponent<CS_PlayerStats>();
         _health = GetComponent<CS_PlayerHealth>();
+        _descentFlight = GetComponent<CS_PlayerTowerDescentFlight>();
         _attack = GetComponent<CS_PlayerAttack>();
         _special = GetComponent<CS_PlayerSpecialAttack>();
         _respawn = GetComponent<CS_PlayerRespawn>();
@@ -128,6 +140,7 @@ public class CS_PlayerVisual : NetworkBehaviour
         _health.onHpChanged += HandleHpChanged;
 
         if (_attack != null) _attack.onStepStarted += HandleAttackStepStarted;
+        if (_attack != null) _attack.onCanceled += HandleAttackCanceled;
         if (_special != null) _special.onSpecialStarted += HandleSpecialStarted;
         if (_parry != null) _parry.onParried += HandleParried;
         if (_ambush != null) _ambush.onAmbushStarted += HandleAmbushStarted;
@@ -140,6 +153,7 @@ public class CS_PlayerVisual : NetworkBehaviour
         _health.onHpChanged -= HandleHpChanged;
 
         if (_attack != null) _attack.onStepStarted -= HandleAttackStepStarted;
+        if (_attack != null) _attack.onCanceled -= HandleAttackCanceled;
         if (_special != null) _special.onSpecialStarted -= HandleSpecialStarted;
         if (_parry != null) _parry.onParried -= HandleParried;
         if (_ambush != null) _ambush.onAmbushStarted -= HandleAmbushStarted;
@@ -155,6 +169,7 @@ public class CS_PlayerVisual : NetworkBehaviour
         UpdateLocomotion(Time.deltaTime);
         SetBool(CS_PlayerAnimatorParams.groundedHash, UpdateVisualGrounded(verticalSpeed, Time.deltaTime));
         SetBool(CS_PlayerAnimatorParams.deadHash, _health.isDead);
+        SetBool(CS_PlayerAnimatorParams.fallingHash, _descentFlight != null && _descentFlight.isFlying);   // 降下は本人の手元だけ(ソロ)
         if (Has(CS_PlayerAnimatorParams.attackSpeedHash)) _animator.SetFloat(CS_PlayerAnimatorParams.attackSpeedHash, _stats.comboSpeedRate);
     }
 
@@ -236,14 +251,44 @@ public class CS_PlayerVisual : NetworkBehaviour
         SetFloat(CS_PlayerAnimatorParams.moveZHash, move.y, deltaTime);
         SetFloat(CS_PlayerAnimatorParams.speedHash, move.magnitude, deltaTime);
 
-        // 通常の移動の速さと、走る速さ(ダッシュボタンを押し続けている間)の中間より速ければ走っている
-        float sprintThreshold = Mathf.Max(reference * 1.1f, (reference + _stats.currentSprintSpeed) * 0.5f);
-        SetBool(CS_PlayerAnimatorParams.sprintHash, velocity.magnitude > sprintThreshold);
+        SetBool(CS_PlayerAnimatorParams.sprintHash, UpdateSprintVisual(velocity.magnitude, reference, deltaTime));
+    }
+
+    // 走りのモーションにするか(Issue #692。斜めに走ると歩きのモーションに戻ることがあったため)
+    // ・操作している本人: 実際に走っている(CS_Player.isSprinting)間は、動いていれば走りのモーション(速さの揺れ・斜め入力の強さに左右されない)
+    // ・他の人のプレイヤー・NPC: 座標の変化の速さで決める。走り始めは_sprintEnterRate、走りをやめるのは_sprintExitRateと、しきい値に差を付け、
+    //   さらに_sprintExitDelay秒続けて下回るまでは走りのままにする(フレームごとの速さの揺れで歩きに戻らないように)
+    private bool UpdateSprintVisual(float speed, float moveSpeed, float deltaTime)
+    {
+        if (_player.isLocalPlayer)
+        {
+            _isSprintVisual = _player.isSprinting && speed > moveSpeed * _sprintMinMoveRate;
+            _sprintBelowTime = 0f;
+            return _isSprintVisual;
+        }
+
+        float sprintSpeed = Mathf.Max(moveSpeed, _stats.currentSprintSpeed);
+        float enterThreshold = Mathf.Max(moveSpeed * 1.05f, Mathf.Lerp(moveSpeed, sprintSpeed, _sprintEnterRate));
+        float exitThreshold = Mathf.Max(moveSpeed * 1.01f, Mathf.Lerp(moveSpeed, sprintSpeed, _sprintExitRate));
+
+        if (!_isSprintVisual)
+        {
+            _isSprintVisual = speed > enterThreshold;
+            _sprintBelowTime = 0f;
+            return _isSprintVisual;
+        }
+
+        if (speed >= exitThreshold) _sprintBelowTime = 0f;
+        else _sprintBelowTime += deltaTime;
+
+        if (_sprintBelowTime >= _sprintExitDelay) _isSprintVisual = false;
+        return _isSprintVisual;
     }
 
     private void HandleJumped() => PerformOwnerAction(ActionType.Jump, 0);
     private void HandleDashStarted() => PerformOwnerAction(ActionType.Dash, 0);
     private void HandleAttackStepStarted(int step) => PerformOwnerAction(ActionType.Attack, step);
+    private void HandleAttackCanceled() => PerformOwnerAction(ActionType.AttackCancel, 0);
     private void HandleSpecialStarted() => PerformOwnerAction(ActionType.Special, 0);
     // 奇襲は、当たるまでの時間(ミリ秒)を一緒に送る(当たる瞬間に打撃が来るよう、各クライアントがモーションの速さを決める)
     private void HandleAmbushStarted(CS_VillainHealth villain) => PerformOwnerAction(ActionType.Ambush, Mathf.RoundToInt(_ambush.EstimateTimeToHit(villain) * 1000f));
@@ -294,7 +339,11 @@ public class CS_PlayerVisual : NetworkBehaviour
                 break;
             case ActionType.Attack:
                 SetInteger(CS_PlayerAnimatorParams.comboStepHash, GetAttackMotion(parameter));
+                ResetTrigger(CS_PlayerAnimatorParams.attackCancelHash);   // 前に止めた合図が残っていて、始めたばかりの攻撃が止まらないように
                 SetTrigger(CS_PlayerAnimatorParams.attackHash);
+                break;
+            case ActionType.AttackCancel:
+                SetTrigger(CS_PlayerAnimatorParams.attackCancelHash);
                 break;
             case ActionType.Special:
                 SetTrigger(CS_PlayerAnimatorParams.specialHash);
@@ -348,6 +397,11 @@ public class CS_PlayerVisual : NetworkBehaviour
     private void SetTrigger(int hash)
     {
         if (Has(hash)) _animator.SetTrigger(hash);
+    }
+
+    private void ResetTrigger(int hash)
+    {
+        if (Has(hash)) _animator.ResetTrigger(hash);
     }
 
     private void SetBool(int hash, bool value)

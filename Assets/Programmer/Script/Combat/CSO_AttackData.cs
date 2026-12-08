@@ -29,8 +29,8 @@
  *
  * ■ 時間の考え方(秒)
  *   |-- hitDelay --|  ← 攻撃開始から判定が出るまで
- *   |------- duration -------|  ← 攻撃モーション全体(この間の入力は先行入力になる)
- *                            |-- comboWindow --|  ← 攻撃終了後、次の段へ派生できる受付時間
+ *   |------- duration -------|  ← 攻撃開始から次の行動ができるまで(この間の入力は先行入力になる)
+ *                            |-- comboWindow --|  ← durationの後、次の段へ派生できる受付時間
  */
 // ========================================
 
@@ -42,7 +42,7 @@ public class CSO_AttackData : ScriptableObject
 
     [Header("時間(秒)")]
     [SerializeField] private float _hitDelay = 0.15f;       // 攻撃開始から判定が出るまで
-    [SerializeField] private float _duration = 0.4f;        // 攻撃モーションの長さ
+    [SerializeField] private float _duration = 0.4f;        // 攻撃開始から次の行動ができるまで(モーションの長さとは限らない)
     [SerializeField] private float _comboWindow = 0.5f;     // 次の段へ派生できる受付時間
 
     [Header("攻撃範囲")]

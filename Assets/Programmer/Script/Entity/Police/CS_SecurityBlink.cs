@@ -5,6 +5,7 @@
  * ------------------------------------------------
  * 2026-10-21 | 初回作成
  * 2026-11-30 | 色を変える見た目(複数)と、マテリアルの番号を指定できるようにした(巡回ドローンのモデルの目に使う)
+ * 2026-12-04 | 今の色が赤かを、他のクラスから分かるようにした(ストリートライトのモデルの色に使う)
  * ================================================ */
 
 using UnityEngine;
@@ -57,6 +58,9 @@ public class CS_SecurityBlink : MonoBehaviour
 
     // 点滅中か
     public bool isFlashing => _flashRemaining > 0.0f;
+
+    // 今、赤(点滅の赤の側)か
+    public bool isShowingAlert => _isShowingAlert;
 
     private void Awake()
     {

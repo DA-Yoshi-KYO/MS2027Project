@@ -16,7 +16,8 @@ using UnityEngine;
  * ■ ネットワークの考え方
  *   Animatorは全クライアントが「自分のもの」をローカルで動かす(NetworkAnimatorは使わない)。
  *   ・移動、接地、死亡 : 全クライアントで、座標の変化や同期済みのHPから自分で計算する(通信なし)
- *     走っているか(Sprint)も、座標の変化の速さが通常の移動より速いかで決める
+ *     走っているか(Sprint)は、操作している本人はCS_Player.isSprintingで、他の人は座標の変化の速さで決める
+ *     (他の人は、走り始め・やめるしきい値に差を付け、少しの間下回っても走りのままにする。斜めに走ると歩きに戻るバグ #692)
  *     接地(Grounded)は、ちょっとした段差を下りただけで空中のモーションにならないよう、
  *     落ちている(上がっていない)間は足元から_stepHeight以内に地面があれば接地とみなす(見た目だけ。ゲームの接地判定は変えない)
  *     さらに、接地していない状態が_airborneDelay秒(既定0.15秒)続くまでは接地のままにする(段差の角で一瞬浮いた時に、空中のモーションへ切り替わらないように)
@@ -67,6 +68,11 @@ public class CS_PlayerVisual : NetworkBehaviour
     [SerializeField] private Animator _animator;                // 見た目のAnimator(空なら子オブジェクトから探す)
     [SerializeField] private float _locomotionDamping = 0.08f;  // 移動パラメータのなめらかさ(小さいほど素早く追従)
     [SerializeField] private float _maxTrackedSpeed = 40f;      // これを超える座標の変化はテレポートとみなして無視する(m/秒)
+    [Header("走りのモーション(他の人のプレイヤーは座標の変化の速さで決める)")]
+    [SerializeField][Range(0f, 1f)] private float _sprintEnterRate = 0.3f;    // 通常の移動の速さ〜走る速さのこの割合を超えたら、走りのモーションにする
+    [SerializeField][Range(0f, 1f)] private float _sprintExitRate = 0.05f;    // 走りのモーション中は、この割合を下回るまで走りのまま
+    [SerializeField][Min(0f)] private float _sprintExitDelay = 0.2f;          // 走りをやめる速さをこの秒数続けて下回ったら、走りのモーションをやめる
+    [SerializeField][Range(0f, 1f)] private float _sprintMinMoveRate = 0.3f;  // 本人: 走っている間でも、通常の移動の速さのこの割合より遅ければ(ほぼ止まっていれば)走りのモーションにしない
     [SerializeField] private float _blinkInterval = 0.1f;       // 復活直後の無敵中に点滅する間隔(秒)
     [SerializeField][Min(0f)] private float _stepHeight = 0.4f; // この高さまでの段差は、下りても空中のモーションにしない(m)
     [SerializeField] private LayerMask _stepGroundLayers = ~0;  // 段差の判定で地面とみなすレイヤー
@@ -78,6 +84,8 @@ public class CS_PlayerVisual : NetworkBehaviour
     [SerializeField][Min(0.01f)] private float _maxAmbushSpeed = 6f;
 
     private float _notGroundedTime;      // 見た目の上で、接地していない状態が続いている秒数
+    private bool _isSprintVisual;        // 今、走りのモーションにしているか
+    private float _sprintBelowTime;      // 走りのモーション中に、走りをやめる速さを下回っている秒数
     private CS_Player _player;
     private CS_PlayerStats _stats;
     private CS_PlayerHealth _health;
@@ -243,9 +251,38 @@ public class CS_PlayerVisual : NetworkBehaviour
         SetFloat(CS_PlayerAnimatorParams.moveZHash, move.y, deltaTime);
         SetFloat(CS_PlayerAnimatorParams.speedHash, move.magnitude, deltaTime);
 
-        // 通常の移動の速さと、走る速さ(ダッシュボタンを押し続けている間)の中間より速ければ走っている
-        float sprintThreshold = Mathf.Max(reference * 1.1f, (reference + _stats.currentSprintSpeed) * 0.5f);
-        SetBool(CS_PlayerAnimatorParams.sprintHash, velocity.magnitude > sprintThreshold);
+        SetBool(CS_PlayerAnimatorParams.sprintHash, UpdateSprintVisual(velocity.magnitude, reference, deltaTime));
+    }
+
+    // 走りのモーションにするか(Issue #692。斜めに走ると歩きのモーションに戻ることがあったため)
+    // ・操作している本人: 実際に走っている(CS_Player.isSprinting)間は、動いていれば走りのモーション(速さの揺れ・斜め入力の強さに左右されない)
+    // ・他の人のプレイヤー・NPC: 座標の変化の速さで決める。走り始めは_sprintEnterRate、走りをやめるのは_sprintExitRateと、しきい値に差を付け、
+    //   さらに_sprintExitDelay秒続けて下回るまでは走りのままにする(フレームごとの速さの揺れで歩きに戻らないように)
+    private bool UpdateSprintVisual(float speed, float moveSpeed, float deltaTime)
+    {
+        if (_player.isLocalPlayer)
+        {
+            _isSprintVisual = _player.isSprinting && speed > moveSpeed * _sprintMinMoveRate;
+            _sprintBelowTime = 0f;
+            return _isSprintVisual;
+        }
+
+        float sprintSpeed = Mathf.Max(moveSpeed, _stats.currentSprintSpeed);
+        float enterThreshold = Mathf.Max(moveSpeed * 1.05f, Mathf.Lerp(moveSpeed, sprintSpeed, _sprintEnterRate));
+        float exitThreshold = Mathf.Max(moveSpeed * 1.01f, Mathf.Lerp(moveSpeed, sprintSpeed, _sprintExitRate));
+
+        if (!_isSprintVisual)
+        {
+            _isSprintVisual = speed > enterThreshold;
+            _sprintBelowTime = 0f;
+            return _isSprintVisual;
+        }
+
+        if (speed >= exitThreshold) _sprintBelowTime = 0f;
+        else _sprintBelowTime += deltaTime;
+
+        if (_sprintBelowTime >= _sprintExitDelay) _isSprintVisual = false;
+        return _isSprintVisual;
     }
 
     private void HandleJumped() => PerformOwnerAction(ActionType.Jump, 0);

@@ -21,9 +21,12 @@ using UnityEngine.Splines;
  *   屋上のどこから飛んでも、始めの_startBlend(軌道の進み具合の割合)の間に、プレイヤーの位置から軌道へなめらかに寄せる
  *   軌道の終わりが着地点からずれていても、終わりの_startBlendの間に着地点へ寄せる(必ず着地点に着く)
  * ・飛んでいる間(タワーへ運ぶCS_PlayerTowerCarryと同じ)
- *   操作できない(CS_Player.SetCarried)・無敵(CS_PlayerHealth.SetInvincible)・警察に見つからない(CS_PlayerCharacterがisFlyingを見る)
- *   Rigidbodyはキネマティックにして、MovePositionで動かす。体は進む方(水平)へ向ける
+ *   操作できない(CS_Player.SetCarried)・視点も回せない(CS_Player.SetLookLocked)・無敵(CS_PlayerHealth.SetInvincible)・警察に見つからない(CS_PlayerCharacterがisFlyingを見る)
+ *   Rigidbodyはキネマティックにして、MovePositionで動かす。補間(Interpolate)をオンにして、画面のフレームの間でがくがくしないようにする(着いたら元に戻す)。体は進む方(travelDirection)へ向ける
+ * ・進む方(travelDirection)は、飛び始めに「飛び始めた所から着地点への水平の向き」に決め、飛んでいる間は変えない
+ *   (その時の速度の向きにすると、ほぼ真下に落ちる所で水平の向きが大きくぶれ、体やカメラが急に回るため)
  * ・モーション: 飛んでいる間は落下のモーション(Falling Idle)。CS_PlayerVisualがisFlyingを見て、AnimatorのFallingをオンにする
+ *   AnimatorのFallingの状態はSpeed 0で、Cycle Offsetのポーズで止まる(動かすとがくがくして見えたため)
  * ・カメラの演出はCS_PlayerTowerDescentCamera(このクラスのイベントを見て切り替える。このクラスはカメラを知らない)
  * ・位置は自分の手元で動かし、NetworkTransform(Owner)が他の人へ伝える(ソロなので他の人はいないが、作りは移動と同じ)
  */
@@ -36,7 +39,6 @@ public class CS_PlayerTowerDescentFlight : MonoBehaviour
     [SerializeField][Min(0.1f)] private float _duration = 3f;                                  // 屋上から着地点まで飛ぶ時間(秒)
     [SerializeField] private AnimationCurve _progressCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);   // 進み方(横: 時間の割合、縦: 軌道の進み具合。0〜1)
     [SerializeField][Range(0.01f, 0.5f)] private float _startBlend = 0.2f;                    // 始め・終わりで、プレイヤーの位置・着地点へ寄せる区間(軌道の進み具合の割合)
-    [SerializeField][Min(0f)] private float _minTurnSpeed = 0.5f;                            // 体を進む方へ向ける、水平の速さの下限(m/秒。これより遅い時は向きを変えない)
 
     private CS_Player _player;
     private CS_PlayerHide _hide;
@@ -52,12 +54,16 @@ public class CS_PlayerTowerDescentFlight : MonoBehaviour
     private Vector3 _arrivePosition; // 着く位置(プレイヤーの位置。足元が着地点に来る所)
     private float _footOffset;       // プレイヤーの位置から足元までの高さ
     private bool _wasKinematic;
-    private Vector3 _velocity;       // 今の速度(m/秒。カメラの向きなどに使う)
+    private RigidbodyInterpolation _originalInterpolation;   // 飛ぶ前のRigidbodyの補間(飛んでいる間だけ補間する)
+    private Vector3 _velocity;       // 今の速度(m/秒)
+    private Vector3 _travelDirection = Vector3.forward;   // 進む方(水平。飛び始めに決めて、飛んでいる間は変えない)
 
     public bool isFlying => _isFlying;                                 // 降下の軌道に沿って飛んでいる間か
     public float progress => _isFlying ? Mathf.Clamp01(_elapsed / _duration) : 0f;   // 飛んだ時間の割合(0〜1)
     public Vector3 velocity => _isFlying ? _velocity : Vector3.zero;   // 今の速度(m/秒)
+    public Vector3 travelDirection => _travelDirection;                // 進む方(水平。飛び始めに決まる。カメラの向きの基準)
     public Vector3 landingPosition => _point != null ? _point.standPosition : transform.position;   // 着地点(足元の位置)
+    public float footOffset => _footOffset;                           // プレイヤーの位置から足元までの高さ(飛び始めに測る。カメラが足元の高さを求めるのに使う)
     public float duration => _duration;                               // 飛ぶ時間(秒。エディタのプレビューも使う)
 
     public event Action<CS_TowerDescentSAPoint> onFlightStarted;      // 飛び始めた時
@@ -94,7 +100,7 @@ public class CS_PlayerTowerDescentFlight : MonoBehaviour
         Vector3 previous = _rigidbody.position;
         _velocity = (next - previous) / Time.fixedDeltaTime;
         _rigidbody.MovePosition(next);
-        TurnToVelocity();
+        _rigidbody.MoveRotation(Quaternion.LookRotation(_travelDirection, Vector3.up));
 
         if (timeRate >= 1f) Finish(true);
     }
@@ -117,14 +123,18 @@ public class CS_PlayerTowerDescentFlight : MonoBehaviour
 
         _startFoot = _rigidbody.position + Vector3.down * _footOffset;
         _arrivePosition = point.standPosition + Vector3.up * _footOffset;
+        _travelDirection = GetTravelDirection(_startFoot, point.standPosition, transform.forward);
         _elapsed = 0f;
         _velocity = Vector3.zero;
 
         _player.SetCarried(true);
+        _player.SetLookLocked(true);
         if (_health != null) _health.SetInvincible(this, true);
         _rigidbody.linearVelocity = Vector3.zero;
         _wasKinematic = _rigidbody.isKinematic;
         _rigidbody.isKinematic = true;
+        _originalInterpolation = _rigidbody.interpolation;
+        _rigidbody.interpolation = RigidbodyInterpolation.Interpolate;   // FixedUpdateで動かすので、画面のフレームの間を補間してがくがくしないようにする
         _isFlying = true;
 
         onFlightStarted?.Invoke(point);
@@ -140,12 +150,21 @@ public class CS_PlayerTowerDescentFlight : MonoBehaviour
 
         if (arrived) _rigidbody.position = _arrivePosition;
         _rigidbody.isKinematic = _wasKinematic;
+        _rigidbody.interpolation = _originalInterpolation;
         if (!_rigidbody.isKinematic) _rigidbody.linearVelocity = Vector3.zero;
         if (_health != null) _health.SetInvincible(this, false);
         _player.SetCarried(false);
+        _player.SetLookLocked(false);
         _velocity = Vector3.zero;
 
         onFlightFinished?.Invoke(point);
+    }
+
+    // 今の降下で、飛んだ時間の割合(0〜1)の時の足元の位置(飛んでいない時は今の足元)
+    public Vector3 EvaluateFoot(float timeRate)
+    {
+        if (!_isFlying) return _rigidbody.position + Vector3.down * _footOffset;
+        return EvaluateFootPosition(_path, _point.standPosition, _startFoot, EvaluateProgress(timeRate), _startBlend);
     }
 
     // 飛んだ時間の割合(0〜1)から、軌道の進み具合(0〜1)を求める(エディタのプレビューも使う)
@@ -168,12 +187,13 @@ public class CS_PlayerTowerDescentFlight : MonoBehaviour
         return onPath + (startFoot - pathStart) * startWeight + (standPosition - pathEnd) * endWeight;
     }
 
-    // 体を進む方(水平)へ向ける
-    private void TurnToVelocity()
+    // 進む方(水平): 飛び始めた所から着地点への向き。真上・真下で向きが決まらない時はfallback(ゲームとエディタのプレビューで同じ計算を使う)
+    public static Vector3 GetTravelDirection(Vector3 startFoot, Vector3 standPosition, Vector3 fallback)
     {
-        Vector3 horizontal = new Vector3(_velocity.x, 0f, _velocity.z);
-        if (horizontal.magnitude < _minTurnSpeed) return;
+        Vector3 horizontal = Vector3.ProjectOnPlane(standPosition - startFoot, Vector3.up);
+        if (horizontal.sqrMagnitude > 0.0001f) return horizontal.normalized;
 
-        _rigidbody.MoveRotation(Quaternion.LookRotation(horizontal, Vector3.up));
+        fallback = Vector3.ProjectOnPlane(fallback, Vector3.up);
+        return fallback.sqrMagnitude > 0.0001f ? fallback.normalized : Vector3.forward;
     }
 }

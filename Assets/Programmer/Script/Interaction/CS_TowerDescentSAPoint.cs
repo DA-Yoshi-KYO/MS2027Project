@@ -24,6 +24,8 @@ using UnityEngine.Splines;
  *   強調UIの位置(_markerPoint)が画面に映っていれば飛べる
  * ・_descentPath(SplineContainer): 降下の軌道(足元が通る線)。プランナーがシーンビューで点を動かして決める。終わりは着地点(StandPoint)に置く
  *   軌道があれば、CS_PlayerTowerDescentFlight(プレイヤー側)が軌道に沿って飛ばす(カメラはCS_PlayerTowerDescentCamera)
+ * ・_fixedCamera: 降下を映す固定カメラの位置・向き(空のオブジェクト)。置くと、降下の間はそこからギロを映す(CS_PlayerTowerDescentCamera)
+ *   空なら子の「DescentCamera」を使う。どちらも無ければ、カメラはプレイヤーに付いて一緒に落ちる
  * ・飛ぶ速さは_pullSpeed(m/秒)。軌道が無い時だけ使う(ふつうのSAと同じく、着地点へまっすぐ飛ぶ)
  */
 // ========================================
@@ -34,9 +36,13 @@ public class CS_TowerDescentSAPoint : CS_SAPoint
     [SerializeField] private Transform _markerPoint;                   // 強調UI(SAのボタン)を出す位置(屋上の端からエリアの方へ出た空中。空ならSAReachBoxの位置)
     [SerializeField] private SplineContainer _descentPath;             // 降下の軌道(足元が通る線。空ならふつうのSAで着地点へまっすぐ飛ぶ)
     [SerializeField][Min(1f)] private float _pullSpeed = 70f;         // 降下する速さ(m/秒。軌道が無い時だけ使う)
+    [SerializeField] private Transform _fixedCamera;                   // 降下を映す固定カメラの位置・向き(空なら子の「DescentCamera」。どちらも無ければプレイヤーに付いて落ちるカメラ)
+
+    public const string fixedCameraName = "DescentCamera";            // 固定カメラにする子の名前
 
     public CS_CrimeArea area => _area;
     public SplineContainer descentPath => _descentPath;
+    public Transform fixedCamera => _fixedCamera != null ? _fixedCamera : transform.Find(fixedCameraName);   // 降下を映す固定カメラ(無ければnull)
     public override float pullSpeed => _pullSpeed;
     public override bool needsSightToStandPoint => false;
     public override Transform markerTransform => _markerPoint != null ? _markerPoint : (reachBox != null ? reachBox : standTransform);

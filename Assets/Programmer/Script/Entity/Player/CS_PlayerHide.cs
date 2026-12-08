@@ -57,6 +57,8 @@ using UnityEngine;
  * ・飛び始め・飛び終わり(着いた時・途中でやめた時)をonFlyBegin・onFlyEndで知らせる(ロープの表示などが購読する。本人の手元でだけ起きる)
  * ・1つのハイドポイントに何人でも入れる(以前の予約は無くした)
  * ・SAで飛ぶのは人のプレイヤーだけ(NPCは使わない)。隠れている判定はNPCにも同じように効く
+ * ・ソロのオープニング(CS_PlayerOpening)では、SetOpeningPointで決めたSAポイントだけを候補にする(固定演出なので、見えているか・範囲の中かは調べない)
+ *   その間は動けない(canActがfalse)が、SAだけは使える(飛び終わるまで)
  */
 // ========================================
 
@@ -144,6 +146,8 @@ public class CS_PlayerHide : NetworkBehaviour
     }
     public CS_SAPoint currentCandidate => _candidate;     // 今ダッシュボタンを押したら飛ぶSAポイント(本人の手元。アイコン表示用)
 
+    private CS_SAPoint _openingPoint;   // ソロのオープニングで飛ぶ先に決めたSAポイント(nullなら普段どおり探す)
+
     // 体の中心(当たり判定の中心)
     private Vector3 bodyCenter => _collider != null ? _collider.bounds.center : transform.position;
 
@@ -196,7 +200,13 @@ public class CS_PlayerHide : NetworkBehaviour
             return;
         }
 
-        _candidate = FindCandidate();
+        _candidate = _openingPoint != null ? _openingPoint : FindCandidate();
+    }
+
+    // ソロのオープニングで、飛ぶ先のSAポイントを決める(nullで普段どおりに戻す)。CS_PlayerOpeningが使う
+    public void SetOpeningPoint(CS_SAPoint point)
+    {
+        _openingPoint = point;
     }
 
     // 飛んでいる間は、物理の1フレームごとに、着く位置へ向かう一定の速度をCS_Playerへ渡す(Fly/Lungeの残り時間は使わない)
@@ -318,10 +328,10 @@ public class CS_PlayerHide : NetworkBehaviour
     // SA(本人の手元)
     // ========================================
 
-    // SAを使えるか(自分が操作している人のプレイヤーで、動ける時だけ)
+    // SAを使えるか(自分が操作している人のプレイヤーで、動ける時だけ。オープニングで飛ぶ先が決まっている間は、動けなくても使える)
     private bool CanUse()
     {
-        return _player.isLocalPlayer && _player.canAct;
+        return _player.isLocalPlayer && (_player.canAct || _openingPoint != null);
     }
 
     // 飛べるハイドポイントのうち、カメラの正面に一番近いもの(無ければnull)

@@ -23,9 +23,12 @@ using UnityEngine.InputSystem;
  * ・オープニングのムービー(_openingMovie。CS_TimelineMovie。CreateOpeningシーンのOpeningを書き出したもの)があれば、螺旋の前に流す
  *   ムービー → 螺旋 → 操作できる、の順。ムービーの間、プレイヤーのカメラは螺旋の始めの位置で待つ(ムービーのカメラが手前に描くので見えない)
  *   ムービーは飛ばせない(攻撃ボタンの早送りは螺旋だけ)。ただしエディタでPlayした時だけ、左クリックでムービーを飛ばして螺旋へ移れる(確かめる時に待たなくてよいように。ビルドには入らない)。ゲームを始めるまでの扱い(時間を止める・全員を待つ)はムービーの間も同じ
+ * ・ソロ(オフライン)で、シーンにCS_OpeningStageがあり、CS_PlayerOpeningが付いている時は、ムービー1本の代わりにCS_PlayerOpeningのオープニングを流す(Issue #703)
+ *   映像①→SA→映像②→奇襲→映像③→鎌の遷移 → 螺旋 → 操作できる、の順。SA・奇襲を待つ間・SAで飛ぶ間は、いつものカメラで映す(TryGetPoseがfalseを返す)
  * ・演出中は動けない(CS_Player.canActがfalseになる)。視点の操作も受け付けない(終わりの位置がずれないように)
  * ・ゲームのスタートは演出が終わってから(_pauseGameがオンの時)
- *   ソロ(オフライン): 自分の演出中は、Time.timeScaleを0にしてゲームの時間を止める(タイマー・悪人・警察・NPCなど、ゲームの時間で動くものがすべて止まる)
+ *   ソロ(オフライン): 自分の演出中は、ゲームを始めない(CS_GameStartGate。タイマー・悪人・警察・警備・NPC・ランダムイベントが進まない)
+ *     Time.timeScaleは止めない(オープニングでSAを物理で動かすため。Issue #703で時間を止める形から変えた)
  *   マルチ(オンライン): 人のプレイヤー全員の演出が終わるまでゲームを始めない(isMatchHeld)
  *     各プレイヤーの「演出が終わったか」を_hasFinished(本人が書き込む。全員が読める)で同期し、各マシンが自分で判定する(判定のための通信は足さない)
  *     始まるまでの間は
@@ -35,7 +38,7 @@ using UnityEngine.InputSystem;
  *       ・演出が先に終わったプレイヤーも、全員がそろうまで動けない(CS_Player.canAct)。視点は動かせる
  *     一度始まったら、後から接続した人の演出では止めない(s_hasMatchStarted)。全員そろわなくても、待ち始めてから_maxHoldTime秒(実時間)で始める
  *     (切断・読み込みの遅れで止まり続けないように)
- *   止めている間も自分のプレイヤーのモーションは動くよう、自分のプレイヤーのAnimatorはTime.timeScaleの影響を受けない設定にし、戻す時に元に戻す
+ *   マルチのサーバーで止めている間も自分のプレイヤーのモーションは動くよう、自分のプレイヤーのAnimatorはTime.timeScaleの影響を受けない設定にし、戻す時に元に戻す
  *   プレイヤーがいなくなったら(ゲームシーンを出たら)、止めていた時間を戻し、次の試合のために状態を消す
  * ・攻撃ボタンで早送りする(_skipSpeed倍の速さで残りを回る。カットで切ると見た目が飛ぶため)
  *   押してすぐ攻撃が出ないよう、早送りは演出の終わりまで続け、終わった後に押し直すと攻撃になる
@@ -85,6 +88,8 @@ public class CS_PlayerIntroCamera : NetworkBehaviour
     private bool _isSkipping;
     private float _elapsed;     // 演出を始めてからの時間(早送り分も含む。秒)
     private CS_TimelineMovie _opening;   // 流しているオープニング(流していなければnull)
+    private CS_PlayerOpening _soloOpening;   // ソロのオープニング(SA・奇襲を操作する。付いていなければ使わない)
+    private bool _isInSoloOpening;           // ソロのオープニングを流している間か(この間は螺旋を進めない)
 
     public bool isPlaying => _isPlaying;    // 演出中か(この間はCS_Player.canActがfalse)
     // マルチで、人のプレイヤー全員の演出が終わるのを待っている間か(全マシン共通。この間は誰も動けず、タイマーも減らない)
@@ -106,6 +111,7 @@ public class CS_PlayerIntroCamera : NetworkBehaviour
     private void Awake()
     {
         _player = GetComponent<CS_Player>();
+        _soloOpening = GetComponent<CS_PlayerOpening>();
         s_instanceCount++;
     }
 
@@ -116,6 +122,7 @@ public class CS_PlayerIntroCamera : NetworkBehaviour
         {
             s_instanceCount = 0;
             SetGamePaused(false);
+            CS_GameStartGate.SetHeld(false);
             ResetMatchState();
         }
         base.OnDestroy();
@@ -136,7 +143,17 @@ public class CS_PlayerIntroCamera : NetworkBehaviour
         _isSkipping = false;
         _elapsed = 0f;
 
-        if (_openingMovie != null) StartOpening();
+        // ソロでオープニングの場所が用意されていれば、SA・奇襲を操作するオープニングを流す(無ければ今までどおりのムービー1本)
+        _isInSoloOpening = !CS_PlayerNetwork.isOnline && _soloOpening != null && _soloOpening.TryBegin(FinishSoloOpening);
+        if (!_isInSoloOpening && _openingMovie != null) StartOpening();
+    }
+
+    // ソロのオープニングが終わったら、螺旋を始めから流す
+    private void FinishSoloOpening()
+    {
+        _isInSoloOpening = false;
+        _isSkipping = false;
+        _elapsed = 0f;
     }
 
     // オープニングのムービーを流す(終わったら螺旋を始める)
@@ -172,7 +189,7 @@ public class CS_PlayerIntroCamera : NetworkBehaviour
         }
 #endif
 
-        if (!_isPlaying || _opening != null) return;   // オープニングの間は螺旋を進めない(飛ばせない)
+        if (!_isPlaying || _opening != null || _isInSoloOpening) return;   // オープニングの間は螺旋を進めない(飛ばせない)
 
         if (!_isSkipping && _player.attackAction != null && _player.attackAction.WasPressedThisFrame()) _isSkipping = true;
 
@@ -188,6 +205,9 @@ public class CS_PlayerIntroCamera : NetworkBehaviour
         position = Vector3.zero;
         rotation = Quaternion.identity;
         if (!_isPlaying) return false;
+
+        // ソロのオープニングで、止まって待つ間は待つ間のカメラ(置いてあれば)、SAで飛ぶ間はいつものカメラで映す
+        if (_isInSoloOpening && _soloOpening.usesPlayerCamera) return _soloOpening.TryGetWaitCameraPose(out position, out rotation);
 
         if (_elapsed >= _duration)
         {
@@ -211,6 +231,7 @@ public class CS_PlayerIntroCamera : NetworkBehaviour
     private void Finish()
     {
         _isPlaying = false;
+        _isInSoloOpening = false;
         if (IsSpawned && IsOwner) _hasFinished.Value = true;
     }
 
@@ -226,10 +247,10 @@ public class CS_PlayerIntroCamera : NetworkBehaviour
 
         if (!CS_PlayerNetwork.isOnline)
         {
-            // ソロ: 自分の演出の間だけ止める
+            // ソロ: 自分の演出の間だけ、ゲームを始めない(時間は止めない)
             CS_Player local = CS_Player.localPlayer;
             bool isLocalPlaying = local != null && local.TryGetComponent(out CS_PlayerIntroCamera intro) && intro._isPlaying;
-            SetGamePaused(pauseGame && isLocalPlaying);
+            CS_GameStartGate.SetHeld(pauseGame && isLocalPlaying);
             return;
         }
 

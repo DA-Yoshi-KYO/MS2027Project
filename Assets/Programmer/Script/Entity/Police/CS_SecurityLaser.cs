@@ -131,6 +131,7 @@ public class CS_SecurityLaser : MonoBehaviour
     private void FixedUpdate()
     {
         if (_data == null) return;
+        if (CS_GameStartGate.isHeld) return;   // ゲームが始まるまで(オープニングの間)は、プレイヤーを見つけない
 
         // レーザーの箱に入っているプレイヤーを調べる
         Vector3 halfExtents = new Vector3(_beamLength * 0.5f, _beamThickness * 0.5f, _beamThickness * 0.5f);

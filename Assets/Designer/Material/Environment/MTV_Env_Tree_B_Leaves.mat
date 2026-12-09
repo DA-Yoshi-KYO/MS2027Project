@@ -47,7 +47,7 @@ Material:
   - TransparentBackface
   - RayTracingPrepass
   - MOTIONVECTORS
-  m_LockedProperties: 
+  m_LockedProperties: _UseRoughness
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
@@ -83,9 +83,10 @@ Material:
     - _StencilRefMV: 32
     - _SupportDecals: 0
     - _Tiling: 1
-    - _UseAmbientOcclusion: 1
+    - _UseAmbientOcclusion: 0
     - _UseColorMap: 0
-    - _UseNormalMap: 1
+    - _UseMetallic: 0
+    - _UseNormalMap: 0
     - _UseRoughness: 0
     - _ZTestGBuffer: 3
     m_Colors:

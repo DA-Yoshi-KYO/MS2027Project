@@ -98,6 +98,7 @@ public class CS_SoloAreaProgression : MonoBehaviour
     private void Update()
     {
         if (isAllResolved || IsDescentPending()) return;
+        if (CS_GameStartGate.isHeld) return;   // ゲームが始まるまで(オープニングの間)はエリアの時間を進めない
 
         _areaElapsed += Time.deltaTime;
     }

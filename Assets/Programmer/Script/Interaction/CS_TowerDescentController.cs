@@ -89,6 +89,7 @@ public class CS_TowerDescentController : MonoBehaviour
     private void Update()
     {
         if (_current == null) return;
+        if (CS_GameStartGate.isHeld) return;   // ゲームが始まるまで(オープニングで地上へ移す間)は判定しない(落ちたとみなして着地にしないように)
         if (_localPlayer == null && Time.unscaledTime >= _nextFindTime) FindLocalPlayer();
         if (_localPlayer == null || !_localPlayer.isLocalPlayer) return;
 

@@ -12,7 +12,9 @@ using UnityEngine;
 
 /// <summary>
 /// タイトルメニューの描画を担当するView
-/// ・選択中の項目は「選択時の画像」、それ以外は「通常の画像」を表示する(ON/OFFの切り替え)
+/// ・選択中の項目は、明るい文字と下敷きの透明度を上げながら右へ動かし、グリッチをかける
+/// ・選択が外れた項目は、左へ戻しながら透明度を下げる
+/// ・暗い文字と下敷き(NotSelect)は常に表示したままにする
 /// ・選択フレーム(画像)を使う場合は、選択中の項目の位置へ移動する(未設定なら使わない)
 /// ・画面上の座標がどの項目の上かを調べる(マウス用)
 /// ・「いつ選択を変えるか」「決定するか」は判断しない(Presenter の仕事)
@@ -29,9 +31,8 @@ public sealed class CS_UITitleMenuView :
     /// メニュー項目1つ分の設定。
     /// 項目の種類と、その項目の見た目を対応づける。
     ///
-    /// ・rect           : 項目の範囲(マウスの当たり判定と、フレームの移動先に使う)
-    /// ・normalObject   : 通常の画像(選択されていない時だけ表示する)
-    /// ・selectedObject : 選択時の画像(選択されている時だけ表示する)
+    /// ・rect       : 項目の範囲(マウスの当たり判定と、フレームの移動先に使う)
+    /// ・buttonView : 明るい文字と下敷きの動きを担当する(項目ごとに1つ)
     /// </summary>
     [Serializable]
     private sealed class ItemSet
@@ -43,13 +44,10 @@ public sealed class CS_UITitleMenuView :
         [SerializeField]
         private RectTransform _rect;
 
-        [Tooltip("通常の画像のGameObject。選択されていない時に表示する")]
+        [Tooltip("この項目の選択/非選択の動きを担当するView。" +
+                 "SoloButtonなどに付けたCS_TitleSelectButtonViewを設定する")]
         [SerializeField]
-        private GameObject _normalObject;
-
-        [Tooltip("選択時の画像のGameObject。選択されている時に表示する")]
-        [SerializeField]
-        private GameObject _selectedObject;
+        private CS_TitleSelectButtonView _buttonView;
 
         public CSE_TitleMenuItem itemType =>
             _itemType;
@@ -57,11 +55,8 @@ public sealed class CS_UITitleMenuView :
         public RectTransform rect =>
             _rect;
 
-        public GameObject normalObject =>
-            _normalObject;
-
-        public GameObject selectedObject =>
-            _selectedObject;
+        public CS_TitleSelectButtonView buttonView =>
+            _buttonView;
     }
 
     // =========================================================
@@ -69,7 +64,7 @@ public sealed class CS_UITitleMenuView :
     // =========================================================
 
     [Header("メニュー項目(SoloMode / MultiMode / End)")]
-    [Tooltip("項目の種類と、通常/選択時の画像を対応づける。順番は問わない")]
+    [Tooltip("項目の種類と、選択時の動きを対応づける。順番は問わない")]
     [SerializeField]
     private ItemSet[] _items;
 
@@ -145,21 +140,11 @@ public sealed class CS_UITitleMenuView :
                 continue;
             }
 
-            if (item.normalObject == null ||
-                item.selectedObject == null)
+            if (item.buttonView == null)
             {
                 Debug.LogWarning(
                     $"{nameof(CS_UITitleMenuView)}: " +
-                    "通常の画像または選択時の画像が設定されていません: " +
-                    $"{(CSE_TitleMenuItem)i}",
-                    this
-                );
-            }
-            else if (item.normalObject == item.selectedObject)
-            {
-                Debug.LogWarning(
-                    $"{nameof(CS_UITitleMenuView)}: " +
-                    "通常の画像と選択時の画像に同じGameObjectが設定されています: " +
+                    "選択時の動きを担当するViewが設定されていません: " +
                     $"{(CSE_TitleMenuItem)i}",
                     this
                 );
@@ -179,8 +164,8 @@ public sealed class CS_UITitleMenuView :
                     : canvas.worldCamera;
         }
 
-        // Presenter から最初の選択が届くまでの間も、全項目を通常の画像にしておく
-        ApplySelectionVisual(-1);
+        // Presenter から最初の選択が届くまでの間も、全項目を非選択にしておく
+        ApplySelectionVisual(-1, false);
     }
 
     // =========================================================
@@ -189,25 +174,27 @@ public sealed class CS_UITitleMenuView :
 
     /// <summary>
     /// 選択中の項目を表示する。Presenter から呼ばれる。
-    /// ・選択中の項目は「選択時の画像」ON、「通常の画像」OFF
-    /// ・それ以外の項目は「選択時の画像」OFF、「通常の画像」ON
+    /// ・選択中の項目は、明るい文字と下敷きが右へ動き、グリッチがかかる
+    /// ・それ以外の項目は、明るい文字と下敷きが左へ戻る
     /// ・選択フレームを設定している場合は、フレームも選択中の項目へ移動する
-    /// animate が false なら、フレームを即座に移動する(最初の表示用)。
+    /// animate が false なら、動きをつけずに即座に切り替える(最初の表示用)。
     /// </summary>
     public void SetSelected(
         int index,
         bool animate)
     {
-        ApplySelectionVisual(index);
+        ApplySelectionVisual(index, animate);
         MoveFrame(index, animate);
     }
 
     /// <summary>
-    /// 全項目の「通常の画像」と「選択時の画像」を、ON/OFFで切り替える。
-    /// selectedIndex が範囲外(-1など)なら、全項目が通常の画像になる。
+    /// 全項目の選択/非選択を切り替える。
+    /// 暗い文字と下敷きは常に表示したままで、明るい側の透明度と位置だけを動かす。
+    /// selectedIndex が範囲外(-1など)なら、全項目が非選択になる。
     /// </summary>
     private void ApplySelectionVisual(
-        int selectedIndex)
+        int selectedIndex,
+        bool animate)
     {
         if (_itemSets == null)
         {
@@ -220,7 +207,8 @@ public sealed class CS_UITitleMenuView :
         {
             ItemSet item = _itemSets[i];
 
-            if (item == null)
+            if (item == null ||
+                item.buttonView == null)
             {
                 continue;
             }
@@ -228,19 +216,10 @@ public sealed class CS_UITitleMenuView :
             bool isSelected =
                 i == selectedIndex;
 
-            if (item.normalObject != null)
-            {
-                item.normalObject.SetActive(
-                    !isSelected
-                );
-            }
-
-            if (item.selectedObject != null)
-            {
-                item.selectedObject.SetActive(
-                    isSelected
-                );
-            }
+            item.buttonView.SetSelected(
+                isSelected,
+                !animate
+            );
         }
     }
 

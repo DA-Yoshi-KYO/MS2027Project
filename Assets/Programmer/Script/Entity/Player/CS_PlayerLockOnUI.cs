@@ -21,6 +21,8 @@ using UnityEngine;
  * ・オフライン(NetworkManagerが動いていない)のテストシーンでも単体で動く(自分のプレイヤー扱い、playerNumberは0)
  * ・探し直す間隔はTime.timeScaleの影響を受けない時間で数える(連続奇襲のスロー中も、表示が遅れないように)
  * ・奇襲を当てた瞬間(CS_PlayerAmbush.onAmbushHitTiming)は、待たずにすぐ探し直す(当てた悪人から、次の対象へすぐ移す)
+ * ・ソロのオープニング(CS_PlayerOpening)では、SetOverrideTargetで決めた物(オープニング用の見た目だけの悪人)をロックオンする(探さない)
+ *   それ以外のスタート時の演出の間(CS_Player.isPlayingIntro)は、ロックオンしない
  */
 // ========================================
 
@@ -34,6 +36,7 @@ public class CS_PlayerLockOnUI : NetworkBehaviour
     private CS_PlayerAmbush _ambush;
     private CS_UILockOnModel _lockOnModel;
     private float _searchTimer;
+    private Transform _overrideTarget;   // 探さずにロックオンする物(ソロのオープニング用。nullなら普段どおり探す)
 
     private void Awake()
     {
@@ -119,9 +122,32 @@ public class CS_PlayerLockOnUI : NetworkBehaviour
         _lockOnModel = null;
     }
 
+    // 探さずに、決めた物をロックオンする(nullで普段どおりに戻す)。CS_PlayerOpeningが使う
+    public void SetOverrideTarget(Transform target)
+    {
+        _overrideTarget = target;
+        if (_lockOnModel == null) return;
+
+        _searchTimer = _searchInterval;
+        UpdateTarget();
+    }
+
     // 今奇襲できる悪人をロックオンする(いなければ外す)
     private void UpdateTarget()
     {
+        if (_overrideTarget != null)
+        {
+            _lockOnModel.SetTarget(_overrideTarget);
+            return;
+        }
+
+        // スタート時の演出(オープニング・螺旋)の間は、本物の悪人をロックオンしない(奇襲できないため)
+        if (_player.isPlayingIntro)
+        {
+            _lockOnModel.ClearTarget();
+            return;
+        }
+
         CS_VillainHealth villain = _ambush.FindAmbushTarget();
         if (villain == null)
         {

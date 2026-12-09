@@ -184,6 +184,7 @@ public class CS_VillainSpawner : MonoBehaviour
     private void Update()
     {
         if (!_isRunning) return;
+        if (CS_GameStartGate.isHeld) return;   // ゲームが始まるまで(オープニングの間)は、犯罪も出現も進めない
 
         // 犯罪の進行は毎フレーム行う
         TickCrimeAreas(Time.deltaTime);
@@ -341,6 +342,7 @@ public class CS_VillainSpawner : MonoBehaviour
             group.spawnPoint.StartCooldown(_respawnCooldown);
             SetGauge(group.spawnPoint, 0f, false);   // ゲージを隠して0に戻す
             SetSmoke(group.spawnPoint, false);
+            SetAlleyLight(group.spawnPoint, false);
             _groups.RemoveAt(i);
         }
 
@@ -397,6 +399,12 @@ public class CS_VillainSpawner : MonoBehaviour
     private static void SetSmoke(CS_VillainSpawnPoint point, bool isActive)
     {
         if (point.TryGetComponent(out CS_VillainAreaSmoke smoke)) smoke.SetActive(isActive);
+    }
+
+    // スポーン位置に路地裏の赤い光(CS_VillainAlleyLight)が付いていれば、光らせる・消す
+    private static void SetAlleyLight(CS_VillainSpawnPoint point, bool isActive)
+    {
+        if (point.TryGetComponent(out CS_VillainAlleyLight alleyLight)) alleyLight.SetActive(isActive);
     }
 
     // 同時に存在させるグループ数を下回っていたら、空きがある限り生成する(足りなければリスポーン待ちの位置も使う)
@@ -475,6 +483,7 @@ public class CS_VillainSpawner : MonoBehaviour
         _groups.Add(spawned);
         AddSpawnedCount(spawned);
         SetSmoke(point, true);
+        SetAlleyLight(point, true);
         return true;
     }
 

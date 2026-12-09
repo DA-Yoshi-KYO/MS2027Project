@@ -15,14 +15,14 @@ using UnityEngine.Rendering;
 public static class CSED_BomEffectVariants
 {
     const string Root = "Assets/Programmer/Scene/Test/Effect/bomEffect";
-    const string ScenePath = Root + "/bom_ffect.unity";
+    const string ScenePath = Root + "/BomEffectTest.unity";
     const string APath = Root + "/prefab/BomExplosion_Scatter.prefab";
     const string BPath = Root + "/prefab/BomExplosion_Puffs.prefab";
     const string FireMatPath = Root + "/material/MT_BomExplosion.mat";
     const string SmokeMatPath = Root + "/material/MT_BomSmoke.mat";
     const string HazeMatPath = Root + "/material/MT_BomGroundHaze.mat";
-    static readonly string[] PuffFireTex = { Root + "/texture/BomPuff_Fire_0.png", Root + "/texture/BomPuff_Fire_1.png", Root + "/texture/BomPuff_Fire_2.png" };
-    const string PuffSmokeTex = Root + "/texture/BomPuff_Smoke_0.png";
+    static readonly string[] PuffFireTex = { Root + "/texture/T_BomPuffFire_0.png", Root + "/texture/T_BomPuffFire_1.png", Root + "/texture/T_BomPuffFire_2.png" };
+    const string PuffSmokeTex = Root + "/texture/T_BomPuffSmoke_0.png";
 
     const float Life = 64f / 30f;     // 64コマ / 30fps
     const float Size = 9.317f;        // BomExplosion の大きさに合わせる

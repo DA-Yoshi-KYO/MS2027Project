@@ -185,6 +185,9 @@ public class CS_TimerController : NetworkBehaviour
         if (_isFinished)
             return;
 
+        // ゲームが始まるのを待っている間(ソロのオープニング)は、終わりの時刻を後ろへずらして残り時間を減らさない
+        if (CS_GameStartGate.isHeld && !IsOnline()) _offlineEndTime += Time.deltaTime;
+
         // ソロは、全体の残り時間ではなく、今のエリアの残り時間を表示・通知する(終了はCS_SoloGameJudgeが決める)
         bool isSoloArea = TryGetSoloAreaRemainTime(out float soloRemainTime);
         float remainTime = isSoloArea ? soloRemainTime : GetRemainTimeInternal();

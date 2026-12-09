@@ -20,10 +20,11 @@ using UnityEngine.Rendering.HighDefinition;
               2026/11/22 SDF・ハイトマップはリニアで読む / 書き出したコピーへのパス差し替え
               2026/11/22 トゥーンは特定キャラの調整値ではなくシェーダーの初期値から始める
               2026/11/22 シェーダー内蔵の画像（布の織り目など）を空にしない
+              2026/12/09 マスクで塗り分け（色ごとに別シェーダーのレイヤー）。.Mask.cs
 =====================================+
 */
 
-public class CS_MayaPreviewMaterialLibrary : IDisposable
+public partial class CS_MayaPreviewMaterialLibrary : IDisposable
 {
     // =========================================================
     // 受信データ（Maya → Unity）: Mayaのマテリアルから自動で取れる物だけ
@@ -70,6 +71,8 @@ public class CS_MayaPreviewMaterialLibrary : IDisposable
         public VectorValue[] colors;
         public VectorValue[] vectors;
         public TextureValue[] textures;
+        public string mask;                   // マスク画像（色ごとにレイヤーを割り当てる）
+        public SavedLayer[] layers;           // マスクの色ごとのシェーダーと値
     }
 
 
@@ -103,7 +106,20 @@ public class CS_MayaPreviewMaterialLibrary : IDisposable
         public string mayaBase;
         public string mayaNormal;
         public bool dirty;
+
+        // マスクのレイヤー（.Mask.cs）。レイヤーは名前 "<マテリアル>@mask1" で、Mayaの値は parent の物を使う
+        public Record parent;                 // レイヤーなら描く先のマテリアル、それ以外 null
+        public int index;                     // レイヤーの番号（0から）
+        public Color layerColor = Color.red;  // このレイヤーになるマスクの色
+        public float tolerance;               // 色の許容差（0〜1）
+        public bool hidden;                   // 一時的に描かない（そこはベースになる）
+        public readonly List<Record> layers = new List<Record>();
+        public string mask;                   // マスク画像のファイル
+        public MaskState state;               // 色分け・合成した画像
     }
+
+    // Mayaの値（色・ベースマップ・ノーマル）はレイヤーも親マテリアルの物を使う
+    private static Record MayaSource(Record record) => record.parent ?? record;
 
     private class CachedTexture
     {
@@ -202,12 +218,19 @@ public class CS_MayaPreviewMaterialLibrary : IDisposable
             return null;
         }
 
+        // レイヤーは親マテリアルが作る（名前だけで作らない）
+        if (IsLayerKey(materialName))
+        {
+            return TryFind(materialName, out Record layer) ? layer.material : null;
+        }
+
         if (!_records.TryGetValue(materialName, out Record record))
         {
             record = new Record { name = materialName };
             _records.Add(materialName, record);
             LoadSaved(record);
             Rebuild(record, false);
+            foreach (Record layer in record.layers) Rebuild(layer, false);
         }
 
         return record.material;
@@ -227,18 +250,19 @@ public class CS_MayaPreviewMaterialLibrary : IDisposable
 
     public bool IsOverridden(string materialName, string prop)
     {
-        return _records.TryGetValue(materialName, out Record r) &&
+        return TryFind(materialName, out Record r) &&
             (r.floats.ContainsKey(prop) || r.colors.ContainsKey(prop) || r.vectors.ContainsKey(prop) || r.textures.ContainsKey(prop));
     }
 
     // Inspectorに出すテクスチャパス（変更した物 → Mayaの物 → なし）
     public string TexturePath(string materialName, string prop)
     {
-        if (!_records.TryGetValue(materialName, out Record r)) return "";
+        if (!TryFind(materialName, out Record r)) return "";
         if (r.textures.TryGetValue(prop, out string path)) return path;
         ShaderInfo info = InfoOf(r);
-        if (prop == info.baseProp && !string.IsNullOrEmpty(r.mayaBase)) return r.mayaBase;
-        if (prop == info.normalProp && !string.IsNullOrEmpty(r.mayaNormal)) return r.mayaNormal;
+        Record maya = MayaSource(r);
+        if (prop == info.baseProp && !string.IsNullOrEmpty(maya.mayaBase)) return maya.mayaBase;
+        if (prop == info.normalProp && !string.IsNullOrEmpty(maya.mayaNormal)) return maya.mayaNormal;
         return "";
     }
 
@@ -249,7 +273,7 @@ public class CS_MayaPreviewMaterialLibrary : IDisposable
 
     public void SetMayaData(MaterialDef def)
     {
-        if (def == null || string.IsNullOrEmpty(def.name))
+        if (def == null || string.IsNullOrEmpty(def.name) || IsLayerKey(def.name))
         {
             return;
         }
@@ -285,13 +309,18 @@ public class CS_MayaPreviewMaterialLibrary : IDisposable
             changed |= record.textures.Remove(info.normalProp);
         if (changed)
         {
-            Rebuild(record, true);
+            RebuildAll(record);     // レイヤーもMayaの値を使う
             MarkDirty(record);
             return;
         }
 
-        ApplyMaya(record, record.material, InfoOf(record));
-        Validate(record.material);
+        foreach (Record target in WithLayers(record))
+        {
+            ShaderInfo targetInfo = InfoOf(target);
+            ApplyMaya(target, target.material, targetInfo);
+            ApplyMask(target, target.material, targetInfo, true);   // 画像が書き直されたかもしれない
+            Validate(target.material);
+        }
     }
 
 
@@ -309,7 +338,7 @@ public class CS_MayaPreviewMaterialLibrary : IDisposable
 
     public void SetShader(string materialName, string shaderName)
     {
-        if (!_records.TryGetValue(materialName, out Record record)) return;
+        if (!TryFind(materialName, out Record record)) return;
         record.shader = string.Equals(shaderName, DefaultShader, StringComparison.OrdinalIgnoreCase) ? null : shaderName;
         Rebuild(record, true);
         MarkDirty(record);
@@ -317,35 +346,32 @@ public class CS_MayaPreviewMaterialLibrary : IDisposable
 
     public void SetFloat(string materialName, string prop, float value)
     {
-        if (!_records.TryGetValue(materialName, out Record record)) return;
+        if (!TryFind(materialName, out Record record)) return;
         record.floats[prop] = value;
         SetNumber(record.material, prop, value);
-        Validate(record.material);
-        MarkDirty(record);
+        AfterEdit(record);
     }
 
     public void SetColor(string materialName, string prop, Color value)
     {
-        if (!_records.TryGetValue(materialName, out Record record)) return;
+        if (!TryFind(materialName, out Record record)) return;
         record.colors[prop] = value;
         record.material.SetColor(prop, value);
-        Validate(record.material);
-        MarkDirty(record);
+        AfterEdit(record);
     }
 
     public void SetVector(string materialName, string prop, Vector4 value)
     {
-        if (!_records.TryGetValue(materialName, out Record record)) return;
+        if (!TryFind(materialName, out Record record)) return;
         record.vectors[prop] = value;
         record.material.SetVector(prop, value);
-        Validate(record.material);
-        MarkDirty(record);
+        AfterEdit(record);
     }
 
     // path が空 = 変更を取り消す（Mayaのテクスチャ / なし に戻る）
     public void SetTexture(string materialName, string prop, string path)
     {
-        if (!_records.TryGetValue(materialName, out Record record)) return;
+        if (!TryFind(materialName, out Record record)) return;
 
         if (string.IsNullOrEmpty(path))
         {
@@ -361,6 +387,13 @@ public class CS_MayaPreviewMaterialLibrary : IDisposable
             record.material.SetTexture(prop, texture);
         }
 
+        AfterEdit(record);
+    }
+
+    // 値を変えた後: マスクで切り抜く設定を保ち（ベースマップを変えたら合成し直す）、キーワードを合わせて保存
+    private void AfterEdit(Record record)
+    {
+        ApplyMask(record, record.material, InfoOf(record), false);
         Validate(record.material);
         MarkDirty(record);
     }
@@ -369,41 +402,26 @@ public class CS_MayaPreviewMaterialLibrary : IDisposable
     // Undo / 書き出し用: シェーダーと変更値をJSONで取り出す / 戻す
     // =========================================================
 
+    // レイヤーの名前でも、親マテリアル（マスクとレイヤー全部を含む）の状態を返す
     public string Snapshot(string materialName)
     {
-        if (!_records.TryGetValue(materialName, out Record record)) return "";
-        var saved = new SavedMaterial
-        {
-            name = record.name,
-            shader = record.shader ?? DefaultShader,
-            floats = ToArray(record.floats, (k, v) => new FloatValue { prop = k, value = v }),
-            colors = ToArray(record.colors, (k, v) => new VectorValue { prop = k, value = v }),
-            vectors = ToArray(record.vectors, (k, v) => new VectorValue { prop = k, value = v }),
-            textures = ToArray(record.textures, (k, v) => new TextureValue { prop = k, path = v })
-        };
-        return JsonUtility.ToJson(saved);
+        if (!TryFind(materialName, out Record record)) return "";
+        return JsonUtility.ToJson(ToSaved(MayaSource(record)));
     }
 
     public void Restore(string materialName, string json)
     {
         if (string.IsNullOrEmpty(materialName)) return;
+        materialName = OwnerOf(materialName);
         GetOrCreate(materialName);
         if (!_records.TryGetValue(materialName, out Record record)) return;
-        record.shader = null;
-        record.floats.Clear(); record.colors.Clear(); record.vectors.Clear(); record.textures.Clear();
+        ClearValues(record);
         if (!string.IsNullOrEmpty(json))
         {
             var saved = JsonUtility.FromJson<SavedMaterial>(json);
-            if (saved != null)
-            {
-                record.shader = string.IsNullOrEmpty(saved.shader) || saved.shader == DefaultShader ? null : saved.shader;
-                if (saved.floats != null) foreach (var v in saved.floats) record.floats[v.prop] = v.value;
-                if (saved.colors != null) foreach (var v in saved.colors) record.colors[v.prop] = v.value;
-                if (saved.vectors != null) foreach (var v in saved.vectors) record.vectors[v.prop] = v.value;
-                if (saved.textures != null) foreach (var v in saved.textures) record.textures[v.prop] = v.path;
-            }
+            if (saved != null) ReadSaved(record, saved);
         }
-        Rebuild(record, true);
+        RebuildAll(record);
         MarkDirty(record);
     }
 
@@ -423,26 +441,26 @@ public class CS_MayaPreviewMaterialLibrary : IDisposable
     public IEnumerable<string> MaterialNames => _records.Keys;
 
     public Material MaterialOf(string materialName) =>
-        _records.TryGetValue(materialName, out Record record) ? record.material : null;
+        TryFind(materialName, out Record record) ? record.material : null;
 
     // テクスチャのファイルパス（変更した物 → Mayaの物）。無ければ ""
     public string SourcePath(string materialName, string prop) => TexturePath(materialName, prop);
 
     public bool IsNormalProp(string materialName, string prop) =>
-        _records.TryGetValue(materialName, out Record record) && InfoOf(record)?.normalProp == prop;
+        TryFind(materialName, out Record record) && InfoOf(record)?.normalProp == prop;
 
     public bool IsLinearProp(string materialName, string prop) =>
-        _records.TryGetValue(materialName, out Record record) && IsLinear(prop, InfoOf(record));
+        TryFind(materialName, out Record record) && IsLinear(prop, InfoOf(record));
 
 
     // SESSION から最初のメッシュまで = そのmbの今の状態（編集ではない）
     public void BeginSceneSync() => _sceneSync = true;
     public void EndSceneSync() => _sceneSync = false;
 
-    // 変更を全て捨てて HDRP/Lit + Maya の状態に戻す
+    // シェーダーと値の変更を捨てて HDRP/Lit + Maya の状態に戻す（マスクとレイヤーは残す。レイヤーはそのレイヤーだけ）
     public void ResetMaterial(string materialName)
     {
-        if (!_records.TryGetValue(materialName, out Record record)) return;
+        if (!TryFind(materialName, out Record record)) return;
         record.shader = null;
         record.floats.Clear(); record.colors.Clear(); record.vectors.Clear(); record.textures.Clear();
         Rebuild(record, true);
@@ -464,27 +482,28 @@ public class CS_MayaPreviewMaterialLibrary : IDisposable
 
         foreach (Record record in new List<Record>(_records.Values))
         {
-            record.shader = null;
-            record.floats.Clear(); record.colors.Clear(); record.vectors.Clear(); record.textures.Clear();
+            ClearValues(record);
             LoadSaved(record);
-            Rebuild(record, true);
+            RebuildAll(record);
         }
 
         Debug.Log("Maya Preview Material : 保存先 " + (_folder ?? "(なし)"));
     }
 
-    // 毎フレーム呼ぶ。変更から少し待ってまとめて保存
+    // 毎フレーム呼ぶ。変更から少し待ってまとめて保存。マスク画像が描き直されたら読み直す
     public void Tick(float time)
     {
         if (_saveAt >= 0f && time >= _saveAt)
         {
             SaveDirty();
         }
+        PollMasks(time);
     }
 
+    // レイヤーの変更は親マテリアルのファイルに保存する
     private void MarkDirty(Record record)
     {
-        record.dirty = true;
+        MayaSource(record).dirty = true;
         _saveAt = Time.unscaledTime + SaveDelay;
     }
 
@@ -502,24 +521,16 @@ public class CS_MayaPreviewMaterialLibrary : IDisposable
             try
             {
                 bool empty = record.shader == null && record.floats.Count == 0 && record.colors.Count == 0 &&
-                    record.vectors.Count == 0 && record.textures.Count == 0;
+                    record.vectors.Count == 0 && record.textures.Count == 0 &&
+                    string.IsNullOrEmpty(record.mask) && record.layers.Count == 0;
                 if (empty)
                 {
                     if (File.Exists(path)) File.Delete(path);
                     continue;
                 }
 
-                var saved = new SavedMaterial
-                {
-                    name = record.name,
-                    shader = record.shader ?? DefaultShader,
-                    floats = ToArray(record.floats, (k, v) => new FloatValue { prop = k, value = v }),
-                    colors = ToArray(record.colors, (k, v) => new VectorValue { prop = k, value = v }),
-                    vectors = ToArray(record.vectors, (k, v) => new VectorValue { prop = k, value = v }),
-                    textures = ToArray(record.textures, (k, v) => new TextureValue { prop = k, path = v })
-                };
                 Directory.CreateDirectory(_folder);
-                File.WriteAllText(path, JsonUtility.ToJson(saved, true));
+                File.WriteAllText(path, JsonUtility.ToJson(ToSaved(record), true));
             }
             catch (Exception exception)
             {
@@ -538,11 +549,7 @@ public class CS_MayaPreviewMaterialLibrary : IDisposable
         {
             var saved = JsonUtility.FromJson<SavedMaterial>(File.ReadAllText(path));
             if (saved == null) return;
-            record.shader = string.IsNullOrEmpty(saved.shader) || saved.shader == DefaultShader ? null : saved.shader;
-            if (saved.floats != null) foreach (var v in saved.floats) record.floats[v.prop] = v.value;
-            if (saved.colors != null) foreach (var v in saved.colors) record.colors[v.prop] = v.value;
-            if (saved.vectors != null) foreach (var v in saved.vectors) record.vectors[v.prop] = v.value;
-            if (saved.textures != null) foreach (var v in saved.textures) record.textures[v.prop] = v.path;
+            ReadSaved(record, saved);
         }
         catch (Exception exception)
         {
@@ -607,6 +614,7 @@ public class CS_MayaPreviewMaterialLibrary : IDisposable
             if (texture != null) material.SetTexture(pair.Key, texture);
         }
 
+        ApplyMask(record, material, info, false);   // マスクがあれば、ベースマップをこの部分だけに切り抜く
         Validate(material);
 
         Material previous = record.material;
@@ -614,7 +622,8 @@ public class CS_MayaPreviewMaterialLibrary : IDisposable
         record.material = material;
         _byMaterial[material] = record;
 
-        if (notify) MaterialReplaced?.Invoke(record.name);
+        // レイヤーは親マテリアルの名前で知らせる（そのマテリアルを使うメッシュが描き直す）
+        if (notify) MaterialReplaced?.Invoke(MayaSource(record).name);
         if (previous != null) UnityEngine.Object.Destroy(previous);
     }
 
@@ -654,18 +663,19 @@ public class CS_MayaPreviewMaterialLibrary : IDisposable
     private void ApplyMaya(Record record, Material material, ShaderInfo info)
     {
         if (material == null || info == null) return;
+        Record maya = MayaSource(record);
 
-        if (record.mayaColor != null && record.mayaColor.Length >= 3)
+        if (maya.mayaColor != null && maya.mayaColor.Length >= 3)
         {
             // Maya stores colours scene-linear (colour management on); SetColor expects sRGB.
-            Color color = new Color(record.mayaColor[0], record.mayaColor[1], record.mayaColor[2],
-                record.mayaColor.Length > 3 ? record.mayaColor[3] : 1f).gamma;
+            Color color = new Color(maya.mayaColor[0], maya.mayaColor[1], maya.mayaColor[2],
+                maya.mayaColor.Length > 3 ? maya.mayaColor[3] : 1f).gamma;
             string colorProp = material.HasProperty("_BaseColor") ? "_BaseColor" : material.HasProperty("_Color") ? "_Color" : null;
             if (colorProp != null && !record.colors.ContainsKey(colorProp)) material.SetColor(colorProp, color);
         }
 
-        SetMayaTexture(record, material, info.baseProp, record.mayaBase, false);
-        SetMayaTexture(record, material, info.normalProp, record.mayaNormal, true);
+        SetMayaTexture(record, material, info.baseProp, maya.mayaBase, false);
+        SetMayaTexture(record, material, info.normalProp, maya.mayaNormal, true);
     }
 
     private void SetMayaTexture(Record record, Material material, string prop, string path, bool linear)
@@ -772,8 +782,11 @@ public class CS_MayaPreviewMaterialLibrary : IDisposable
         SaveDirty();
         foreach (Record record in _records.Values)
         {
+            foreach (Record layer in record.layers) Forget(layer);
+            DropMaskState(record);
             if (record.material != null) UnityEngine.Object.Destroy(record.material);
         }
+        if (_gapMaterial != null) UnityEngine.Object.Destroy(_gapMaterial);
         foreach (CachedTexture cached in _textures.Values)
         {
             if (cached.texture != null) UnityEngine.Object.Destroy(cached.texture);

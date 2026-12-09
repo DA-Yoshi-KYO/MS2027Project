@@ -9,6 +9,10 @@
  * 2026-11-06 | 追跡・目撃・照射されている時間による減点の設定(間隔・点数)と、レーザーに当たった時の減点を追加
  * 2026-11-09 | レーザー・ライトに触れた時に発見中にする秒数と、増援を出す間隔を追加
  * 2026-11-28 | 悪人グループとプレイヤーの戦闘に駆け付ける警察の設定を追加(Issue #569)
+ * 2026-12-07 | プレイヤーの行く先(道案内の点線)の道路に、ちょうど着く頃に警察を巡回させる設定を追加
+ * 2026-12-07 | 行く先の巡回を「道路に出る所を、出る頃に警察が通りかかる」に変え、確かめる用のログの設定を追加
+ * 2026-12-07 | 行く先の巡回の警察が、道路に出る所の前で立ち止まる時間の設定を追加
+ * 2026-12-07 | 道路の出口の巡回を出すきっかけ(悪人を倒した後 / 行く先)と、悪人を倒した後に今いる場所の出口すべてへ出す設定を追加
  * ================================================ */
 
 using UnityEngine;
@@ -112,6 +116,116 @@ public class CSO_PoliceAlertData : ScriptableObject
 
     // 戦闘の駆け付けの警察を出せるだけの設定が揃っているか
     public bool hasBattlePolice => _useBattlePolice && _battlePoliceCount > 0 && _reinforcePolice != null && _reinforceStatus != null && _playerBaseStats != null;
+
+    [Header("＝＝＝ 道路の出口の巡回(裏路地などから道路に出る所に警察が来て、少し立ち止まって見回し、道路に沿って去る) ＝＝＝")]
+    [SerializeField]
+    [Tooltip("道路の出口に、警察を巡回させるか(オフで無効)。出す警察のプレハブ・ステータス・基準ステータスは、増援と同じものを使う")]
+    private bool _useRoutePatrol = true;
+
+    [SerializeField]
+    [Tooltip("確かめる用: 警察を出した時と、出さなかった理由(変わった時だけ)をログに出し、出した時はSceneビューに線を引く"
+        + "(黄の縦線: 警察を出した出口 / 灰の縦線: 出せなかった出口 / 赤: 出した場所→出口 / 青: 歩いて行く先まで / 白: 調べた行く先(行く先の時))。出した警察の頭の上には、ピンクの玉を付ける")]
+    private bool _routePatrolDebug = false;
+    public bool routePatrolDebug => _routePatrolDebug;
+
+    /// <summary>
+    /// 道路の出口の巡回を出すきっかけ
+    /// </summary>
+    public enum RoutePatrolTrigger
+    {
+        VillainDefeated,   // 悪人(グループ)を倒した後に、プレイヤーが今いる場所の出口すべてへ出す(CS_PoliceExitPatrol)
+        RouteAhead,        // 道案内の点線の先の出口へ、プレイヤーが出る頃に着くように出す(CS_PoliceRoutePatrol)
+    }
+
+    [SerializeField]
+    [Tooltip("警察を出すきっかけ。VillainDefeated: 悪人グループを全員倒した後に、プレイヤーが今いる場所の出口すべてへ出す / RouteAhead: 道案内の点線の先の出口へ、プレイヤーが出る頃に着くように出す")]
+    private RoutePatrolTrigger _routePatrolTrigger = RoutePatrolTrigger.VillainDefeated;
+    public RoutePatrolTrigger routePatrolTrigger => _routePatrolTrigger;
+
+    [SerializeField, Min(0f)]
+    [Tooltip("同じプレイヤーには、この時間(秒)をあけないと、次の警察を出さない")]
+    private float _routePatrolCooldown = 20.0f;
+    public float routePatrolCooldown => _routePatrolCooldown;
+
+    [SerializeField, Min(0f)]
+    [Tooltip("警察が、出口の前に着いてから、立ち止まって見回す時間(秒)。見回す向きは、道路の先 → 道路の向こう側 → 来た方の順(出口の中(路地裏)の方は見ない)")]
+    private float _routePatrolWaitDuration = 3.0f;
+    public float routePatrolWaitDuration => _routePatrolWaitDuration;
+
+    [SerializeField, Min(0f)]
+    [Tooltip("立ち止まり終えた後、道路に沿って歩き続ける距離(m)。歩き終えたら、消える演出のあとに消える(見つけた時は、いつもの警察と同じく追う)")]
+    private float _routePatrolPassDistance = 20.0f;
+    public float routePatrolPassDistance => _routePatrolPassDistance;
+
+    [SerializeField, Min(0f)]
+    [Tooltip("出口のこの距離(m)以内に、もう警察がいる時は出さない")]
+    private float _routePatrolPoliceNearby = 15.0f;
+    public float routePatrolPoliceNearby => _routePatrolPoliceNearby;
+
+    [SerializeField, Min(0.1f)]
+    [Tooltip("警察が出口に着く時刻が、狙った時刻からこの秒数以内にずれる場所にだけ出す")]
+    private float _routePatrolTimingTolerance = 1.5f;
+    public float routePatrolTimingTolerance => _routePatrolTimingTolerance;
+
+    [SerializeField]
+    [Tooltip("道路とみなす床の当たり判定の名前(前方一致)。これ以外の床(裏路地・広場のBG_Areaや屋上など)から、これらの床に変わる所を「道路に出る所」とする")]
+    private string[] _routePatrolRoadNames = { "BG_Road", "BG_Sidewalk", "Highway_Roaf", "Road" };
+    public string[] routePatrolRoadNames => _routePatrolRoadNames;
+
+    // 道路の出口の巡回の警察を出せるだけの設定が揃っているか
+    public bool hasRoutePatrol => _useRoutePatrol && _reinforcePolice != null && _reinforceStatus != null && _playerBaseStats != null;
+
+    [Header("＝＝＝ 道路の出口の巡回: 悪人を倒した後(きっかけがVillainDefeatedの時) ＝＝＝")]
+    [SerializeField, Min(0)]
+    [Tooltip("出口1つに出す警察の人数(並んで同じ道を歩く)")]
+    private int _exitPatrolCountPerExit = 1;
+    public int exitPatrolCountPerExit => _exitPatrolCountPerExit;
+
+    [SerializeField, Min(1)]
+    [Tooltip("警察を出す出口の数の上限(プレイヤーに近い出口から出す)")]
+    private int _exitPatrolMaxExits = 6;
+    public int exitPatrolMaxExits => _exitPatrolMaxExits;
+
+    [SerializeField, Min(5f)]
+    [Tooltip("プレイヤーが今いる場所(道路でない床の、歩いてつながっている所)の出口を、この距離(m。水平)以内で探す")]
+    private float _exitPatrolSearchRadius = 40.0f;
+    public float exitPatrolSearchRadius => _exitPatrolSearchRadius;
+
+    [SerializeField, Min(0.5f)]
+    [Tooltip("悪人グループを倒してから、警察が出口の前に着くまでの時間(秒)。警察は、この時間ちょうどで歩いて来られる、見えない場所に出る")]
+    private float _exitPatrolArriveTime = 4.0f;
+    public float exitPatrolArriveTime => _exitPatrolArriveTime;
+
+    [SerializeField, Min(1f)]
+    [Tooltip("倒された悪人からこの距離(m)以内にいる、一番近いプレイヤーを、倒したプレイヤーとみなす")]
+    private float _exitPatrolPlayerDistance = 20.0f;
+    public float exitPatrolPlayerDistance => _exitPatrolPlayerDistance;
+
+    [Header("＝＝＝ 道路の出口の巡回: 行く先(きっかけがRouteAheadの時) ＝＝＝")]
+    [SerializeField, Min(0)]
+    [Tooltip("1回に出す警察の人数(並んで同じ道を歩く)")]
+    private int _routePatrolCount = 2;
+    public int routePatrolCount => _routePatrolCount;
+
+    [SerializeField, Min(1f)]
+    [Tooltip("プレイヤーから、道に沿ってこの距離(m)より先の、道路に出る所を選ぶ(近すぎると、警察が間に合わない)")]
+    private float _routePatrolMinAhead = 15.0f;
+    public float routePatrolMinAhead => _routePatrolMinAhead;
+
+    [SerializeField, Min(5f)]
+    [Tooltip("プレイヤーから、道に沿ってこの距離(m)までの、道路に出る所を選ぶ。点線は前方30mまでなので、その先は、行き先の悪人までの歩く道で補う")]
+    private float _routePatrolLookAhead = 60.0f;
+    public float routePatrolLookAhead => Mathf.Max(_routePatrolLookAhead, _routePatrolMinAhead);
+
+    [SerializeField]
+    [Tooltip("警察が、プレイヤーより何秒早く、道路に出る所の前に着くようにするか(大きいほど、出る前に警察が見えて、待つ・隠れる余裕ができる)")]
+    private float _routePatrolArriveEarly = 1.5f;
+    public float routePatrolArriveEarly => _routePatrolArriveEarly;
+
+    [SerializeField, Min(0f)]
+    [Tooltip("プレイヤーがこの速さ(m/秒。水平)より遅い時は、着く時刻が読めないので出さない")]
+    private float _routePatrolMinPlayerSpeed = 2.0f;
+    public float routePatrolMinPlayerSpeed => _routePatrolMinPlayerSpeed;
 
     [Header("＝＝＝ 巡回する警察の出現範囲(軽量化。プレイヤーから遠い警察のグループは出さない) ＝＝＝")]
     [SerializeField]

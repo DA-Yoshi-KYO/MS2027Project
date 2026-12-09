@@ -4,6 +4,7 @@
  * 制作者：宇留野陸斗
  * ------------------------------------------------
  * 2026-11-16 | 初回作成
+ * 2026-12-09 | 「プレハブへ反映」の反映先を、Field_Solo1.prefab から Field.prefab に変えた
  * ================================================ */
 
 using System.Collections.Generic;
@@ -27,7 +28,7 @@ public static partial class CSED_PlacementBuilder
     public const string grapplePrefabPath = _prefabFolder + "GrapplePoint/GrapplePoint.prefab";
     private const string _headMaterialPath = "Assets/Programmer/Material/MT_SAPoint.mat";                       // SAObjectの頭のマテリアル
     private const string _poleMaterialPath = "Assets/Programmer/PlaceholderAsset/Field/Material/Road.mat";      // SAObjectの柱のマテリアル
-    public const string fieldPrefabPath = _prefabFolder + "Field_Solo1.prefab";
+    public const string fieldPrefabPath = "Assets/Programmer/Prefab/Field/Field.prefab";      // 「プレハブへ反映」の反映先
 
     // ---- 置く場所(親) ----
     private const string _fieldName = "Field_Solo1";            // 分布の表示・番号付けで、探す範囲にするフィールドの名前
@@ -613,11 +614,11 @@ public static partial class CSED_PlacementBuilder
     // =====================================================================
 
     /// <summary>
-    /// このツールで置いた物のうち、Field_Solo1 のインスタンスに足された物(オーバーライド)を、Field_Solo1.prefab へ反映する(Apply)メソッド
+    /// このツールで置いた物のうち、Field.prefab のインスタンスに足された物(オーバーライド)を、指定したプレハブ(標準は Field.prefab)へ反映する(Apply)メソッド。「調整」で直したルートの、動かした点・消した点も反映する
     /// プレハブを開いて編集している間に置いた物は、すでにプレハブの中なので、対象にしない
     /// </summary>
     /// <returns>反映した数</returns>
-    public static int ApplyCreatedToPrefab(out string message)
+    public static int ApplyCreatedToPrefab(out string message, string prefabPath = fieldPrefabPath)
     {
         int applied = 0;
         int skipped = 0;
@@ -631,18 +632,19 @@ public static partial class CSED_PlacementBuilder
 
             try
             {
-                PrefabUtility.ApplyAddedGameObject(created, fieldPrefabPath, InteractionMode.UserAction);
+                PrefabUtility.ApplyAddedGameObject(created, prefabPath, InteractionMode.UserAction);
                 applied++;
             }
             catch (System.Exception exception)
             {
-                Debug.LogWarning($"CSED_PlacementBuilder: {created.name} を Field_Solo1.prefab へ反映できませんでした({exception.Message})");
+                Debug.LogWarning($"CSED_PlacementBuilder: {created.name} を Field.prefab へ反映できませんでした({exception.Message})");
                 skipped++;
             }
         }
 
+        int edited = CSED_PlacementRouteEdit.ApplyEditedRoutes(prefabPath, out int editFailed);
         CSED_PlacementState.ClearCreated();
-        message = $"Field_Solo1.prefab へ反映した物 {applied}個 / 反映しなかった物(すでにプレハブの中・反映できなかった) {skipped}個";
+        message = $"Field.prefab へ反映した物 {applied}個 / 反映しなかった物(すでにプレハブの中・反映できなかった) {skipped}個 / 「調整」で動かした点・消した点 {edited}個(反映できなかった {editFailed}個)";
         return applied;
     }
 }

@@ -12,6 +12,8 @@
  * 2026-11-13 | 復活後の無敵中のプレイヤーは、見つかっても警戒状態にせず、減点もしないようにした(仕様書「リスポーン」: この間は警察に視認されない。Issue #453)
  * 2026-11-28 | 悪人グループとプレイヤーの戦闘に駆け付ける警察を出すようにした(CS_PoliceBattleResponse。Issue #569)
  * 2026-12-04 | 増援に、出した時点で見つかった場所へ向かう指示を渡すようにした(防犯レーザー・ライトで出た増援が、出てすぐ帰ることがないように)
+ * 2026-12-07 | プレイヤーの行く先(道案内の点線)の道路に、着く頃に警察を巡回させるようにした(CS_PoliceRoutePatrol)
+ * 2026-12-07 | 悪人グループを倒した後に、プレイヤーが今いる場所の出口すべてへ警察を来させるようにした(CS_PoliceExitPatrol)
  * ================================================ */
 
 using System.Collections.Generic;
@@ -41,6 +43,10 @@ using UnityEngine;
 ///   点数は、スコアの結果(CS_PlayerResultDataHolder)の「警察に見つかった」へ加える
 /// ・警戒状態が解除されたら(CS_PlayerAlertが「なし」に戻って、少し待っても見つからなければ)、そのプレイヤーへの指示をやめる
 /// ・悪人グループとプレイヤーの戦闘が始まったら、遠くの見えない場所に警察を出して、現場へ向かわせる(CS_PoliceBattleResponse。警戒状態とは別)
+/// ・道路の出口(裏路地などから道路に出る所)に警察を来させ、少し立ち止まって見回させる。きっかけは設定(routePatrolTrigger)で選ぶ
+///   悪人を倒した後: 悪人グループを倒したプレイヤーが今いる場所の、出口すべてへ出す(CS_PoliceExitPatrol)
+///   行く先: 道案内の点線の先の出口へ、プレイヤーが出る頃に着くように出す(CS_PoliceRoutePatrol。警戒状態でない時だけ)
+///   行く先は全マシンで調べ、クライアントはサーバーへ送る。警察を出すのはサーバー(またはオフライン)だけ
 /// 警察への指示はサーバー(またはオフライン)だけで行う
 /// </summary>
 public class CS_PoliceAlertManager : MonoBehaviour
@@ -148,6 +154,12 @@ public class CS_PoliceAlertManager : MonoBehaviour
     // 悪人グループとプレイヤーの戦闘に、警察を駆け付けさせる処理
     private CS_PoliceBattleResponse _battleResponse = null;
 
+    // プレイヤーの行く先で道路に出る所に、警察を通りかからせる処理
+    private CS_PoliceRoutePatrol _routePatrol = null;
+
+    // 悪人グループを倒した後に、今いる場所の出口すべてへ、警察を来させる処理
+    private CS_PoliceExitPatrol _exitPatrol = null;
+
     [Header("＝＝＝ 警戒状態 ＝＝＝")]
     [SerializeField]
     [Tooltip("警戒状態の設定(付近の範囲・防犯装置に触れた時・増援・減点)。警戒状態は、警察・巡回ドローンの実際の状態から決まる")]
@@ -237,6 +249,20 @@ public class CS_PoliceAlertManager : MonoBehaviour
     }
 
     /// <summary>
+    /// プレイヤーの行く先(道案内の点線のうち、プレイヤーより先の点)を受け取るメソッド(サーバー、またはオフラインで呼ぶこと)
+    /// クライアントのプレイヤーの行く先は、CS_PoliceRouteSyncが受け取って渡す
+    /// </summary>
+    /// <param name="player">プレイヤー</param>
+    /// <param name="velocity">プレイヤーの今の速度(水平)</param>
+    /// <param name="points">プレイヤーの今の位置から、行く先へ順に並べた点</param>
+    public static void ReceivePlayerRoute(CS_Player player, Vector3 velocity, List<Vector3> points)
+    {
+        if (_instance == null || CS_PoliceSquad.IsNetworkClientOnly()) return;
+
+        _instance._routePatrol?.SetPlayerRoute(player, velocity, points);
+    }
+
+    /// <summary>
     /// プレイヤーが警戒状態かを判定するメソッド
     /// </summary>
     /// <param name="player">判定するプレイヤー</param>
@@ -255,7 +281,12 @@ public class CS_PoliceAlertManager : MonoBehaviour
         }
 
         _instance = this;
-        if (_alertData != null) _battleResponse = new CS_PoliceBattleResponse(_alertData);
+        if (_alertData != null)
+        {
+            _battleResponse = new CS_PoliceBattleResponse(_alertData);
+            _routePatrol = new CS_PoliceRoutePatrol(_alertData);
+            _exitPatrol = new CS_PoliceExitPatrol(_alertData);
+        }
     }
 
     private void OnDestroy()
@@ -267,6 +298,8 @@ public class CS_PoliceAlertManager : MonoBehaviour
         _touchedUntil.Clear();
         _lastReinforceTimes.Clear();
         _battleResponse?.Clear();
+        _routePatrol?.Clear();
+        _exitPatrol?.Clear();
     }
 
     private void Update()
@@ -277,6 +310,8 @@ public class CS_PoliceAlertManager : MonoBehaviour
         UpdateAlertStates();
         UpdateExposurePenalty(Time.deltaTime);
         if (!CS_PoliceSquad.IsNetworkClientOnly()) _battleResponse?.Tick(Time.deltaTime);
+        _routePatrol?.Tick(Time.deltaTime);   // 行く先を調べるのは全マシン、警察を出すのはサーバー(またはオフライン)だけ
+        if (!CS_PoliceSquad.IsNetworkClientOnly()) _exitPatrol?.Tick();
         if (_states.Count == 0) return;
 
         _dispatchTimer -= Time.deltaTime;

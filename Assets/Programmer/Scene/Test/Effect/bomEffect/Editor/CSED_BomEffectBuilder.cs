@@ -13,12 +13,12 @@ using UnityEngine.Rendering;
 public static class CSED_BomEffectBuilder
 {
     const string Root = "Assets/Programmer/Scene/Test/Effect/bomEffect";
-    const string FireTex = Root + "/texture/BomExplosion_8x8.png";
-    const string SmokeTex = Root + "/texture/BomSmoke_8x8.png";
+    const string FireTex = Root + "/texture/T_BomExplosion_8x8.png";
+    const string SmokeTex = Root + "/texture/T_BomSmoke_8x8.png";
     const string FireMat = Root + "/material/MT_BomExplosion.mat";
     const string SmokeMat = Root + "/material/MT_BomSmoke.mat";
     const string PrefabPath = Root + "/prefab/BomExplosion.prefab";
-    const string ScenePath = Root + "/bom_ffect.unity";
+    const string ScenePath = Root + "/BomEffectTest.unity";
 
     // Houdini 側のフリップブック情報(bom_flipbook_info.json と同じ値)
     const int Grid = 8;          // 8x8

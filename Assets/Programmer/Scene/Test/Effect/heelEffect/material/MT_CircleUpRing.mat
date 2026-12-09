@@ -23,7 +23,7 @@ Material:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: MT_down_cross_01
+  m_Name: MT_CircleUpRing
   m_Shader: {fileID: 4800000, guid: 1bc5c6a70411243779ce486a98012125, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
@@ -41,7 +41,7 @@ Material:
   - _NORMALMAP_TANGENT_SPACE
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
-  m_DoubleSidedGI: 0
+  m_DoubleSidedGI: 1
   m_CustomRenderQueue: 3000
   stringTagMap:
     RenderType: Transparent
@@ -89,7 +89,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: f5755115d216f814b9010727235be9a4, type: 3}
+        m_Texture: {fileID: 2800000, guid: 8b80d1cc40b57e245804755ebcc183a0, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BaseMap2DArray:
@@ -296,7 +296,7 @@ Material:
     - _BaseMapProgressCoord: 0
     - _BaseMapRandomRowCoord: 0
     - _BaseMapRandomRowSelectionEnabled: 0
-    - _BaseMapRotation: 0
+    - _BaseMapRotation: 0.66
     - _BaseMapRotationCoord: 0
     - _BaseMapRowCount: 1
     - _BaseMapSliceCount: 4
@@ -317,9 +317,9 @@ Material:
     - _BlendSrc: 5
     - _CoatMask: 0
     - _ColorCorrectionMode: 2
-    - _Cull: 2
-    - _CullMode: 2
-    - _CullModeForward: 2
+    - _Cull: 0
+    - _CullMode: 0
+    - _CullModeForward: 0
     - _Cutoff: 0.5
     - _DepthFadeEnabled: 0
     - _DepthFadeFar: 10
@@ -343,7 +343,7 @@ Material:
     - _DstBlend2: 0
     - _EmissionAreaType: 1
     - _EmissionColorType: 1
-    - _EmissionIntensity: 50
+    - _EmissionIntensity: 30
     - _EmissionIntensityCoord: 0
     - _EmissionMapChannelsX: 0
     - _EmissionMapMode: 0

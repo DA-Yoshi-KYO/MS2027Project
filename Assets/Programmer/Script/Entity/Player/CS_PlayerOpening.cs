@@ -27,7 +27,9 @@ using UnityEngine.InputSystem;
  *           飛び終わったら(CS_PlayerHide.onFlyEnd)映像②へ
  *   奇襲待ち: オープニング用の悪人を出し、CS_PlayerLockOnUI.SetOverrideTargetでロックオンの目印を出す。攻撃ボタンで奇襲のムービーへ
  *             (本物の奇襲は使わない。必ず成功する)
- * ・映像の途中は飛ばせない。ただしエディタでPlayした時だけ、左クリックで今の映像を飛ばせる(確かめる時に待たなくてよいように。ビルドには入らない)
+ * ・映像の途中は飛ばせない。ただしエディタでPlayした時だけ、左クリックでオープニングを全部飛ばせる(確かめる時に待たなくてよいように。ビルドには入らない)
+ *   どこで押しても、終わった時と同じ後片付けをして開始地点へ戻す。続く螺旋のカメラも飛ばす(wasSkippedをCS_PlayerIntroCameraが見る)
+ *   SAで飛んでいる最中に押した時は、着いてから飛ばす(飛んでいる途中で移すとSAの処理が崩れるため)
  * ・終わったら、プレイヤーを操作を始めた位置(ソロの開始地点)へ戻し、視点の向きも始めの向きに戻す
  * ・ゲームが始まるまでの扱い(CS_GameStartGate)はCS_PlayerIntroCameraが行う
  * ・カメラの動き・アニメーションは映像(Timeline)側で作る。ここでは決めない
@@ -79,8 +81,11 @@ public class CS_PlayerOpening : MonoBehaviour
     private readonly List<Canvas> _disabledHudCanvases = new List<Canvas>();    // HUDを隠すために無効にした、元からあるCanvas(終わったら戻す)
     private bool _isHudHidden;
     private CS_UILetterboxModel _letterbox;
+    private bool _isSkipRequested;          // SAで飛んでいる間に飛ばすよう押されたか(着いたら飛ばす)
+    private bool _wasSkipped;               // 左クリックで飛ばして終えたか(螺旋のカメラも飛ばす)
 
     public bool isPlaying => _step != Step.None;
+    public bool wasSkipped => _wasSkipped;
     // いつものカメラで映す場面か(止まって待つ間・SAで飛んでいる間。映像の間は映像のカメラが映す)
     public bool usesPlayerCamera => _step == Step.WaitSA || _step == Step.SAFlying || _step == Step.WaitAmbush;
 
@@ -121,7 +126,7 @@ public class CS_PlayerOpening : MonoBehaviour
         if (!enabled || isPlaying) return false;
 
         _stage = CS_OpeningStage.instance;
-        if (_stage == null) return false;
+        if (_stage == null || !_stage.playOpening) return false;
         if (!_stage.isReady || _hide == null || _lockOn == null)
         {
             Debug.LogWarning("[CS_PlayerOpening] オープニングに要る物がそろっていないため、流しません(CS_OpeningStageの参照・CS_PlayerHide・CS_PlayerLockOnUI)", _stage);
@@ -129,6 +134,8 @@ public class CS_PlayerOpening : MonoBehaviour
         }
 
         _onFinished = onFinished;
+        _isSkipRequested = false;
+        _wasSkipped = false;
         _startYaw = _player.viewYaw;
         _startPitch = _player.viewPitch;
         _stage.Begin();
@@ -144,10 +151,10 @@ public class CS_PlayerOpening : MonoBehaviour
         if (!isPlaying) return;
 
 #if UNITY_EDITOR
-        // エディタだけ: 左クリックで今の映像を飛ばす
-        if (_movie != null && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+        // エディタだけ: 左クリックでオープニングを全部飛ばす
+        if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
         {
-            FinishMovie();
+            SkipAll();
             return;
         }
 #endif
@@ -176,6 +183,28 @@ public class CS_PlayerOpening : MonoBehaviour
             case Step.Movie3:      PlayMovie(_stage.movie3, () => GoTo(Step.SlashMovie));      break;
             case Step.SlashMovie:  PlayMovie(_stage.slashMovie, Finish);                       break;
         }
+    }
+
+    // 残りを全部飛ばす(エディタの左クリック)。SAで飛んでいる間は、着いてから飛ばす
+    private void SkipAll()
+    {
+        if (_step == Step.SAFlying)
+        {
+            _isSkipRequested = true;
+            return;
+        }
+        SkipNow();
+    }
+
+    // 今の場面の物を片付けて、終える
+    private void SkipNow()
+    {
+        _isSkipRequested = false;
+        _wasSkipped = true;
+        StopMovie();
+        if (_hide != null) _hide.SetOpeningPoint(null);
+        if (_lockOn != null) _lockOn.SetOverrideTarget(null);
+        Finish();
     }
 
     // 終える(プレイヤーをソロの開始地点へ戻して、CS_PlayerIntroCameraへ返す)
@@ -263,6 +292,11 @@ public class CS_PlayerOpening : MonoBehaviour
         if (_step != Step.SAFlying) return;
 
         _hide.SetOpeningPoint(null);
+        if (_isSkipRequested)
+        {
+            SkipNow();
+            return;
+        }
         GoTo(Step.Movie2);
     }
 

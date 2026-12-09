@@ -14,6 +14,7 @@ using UnityEditor;
 /*
  * メモ
  * ・シーンに1つだけ置く(instanceで公開する)。無ければオープニングは今までどおりのムービー1本になる(CS_PlayerIntroCamera)
+ * ・_playOpeningがオフなら、オープニングの映像は何も流さない(ムービー1本も流さない)。螺旋のカメラ(スタート時の演出)だけ流れる
  * ・_openingOnlyObjectsはオープニングの間だけ出す(SAポイント・監視カメラなど)。ゲームが始まったら隠す(普段のゲームに残さない)
  *   マルチではオープニングを流さないので、ずっと隠れたまま
  * ・オープニング用の悪人(_villain)は、奇襲を待つ間だけ出す(映像の中の悪人はムービー側の複製が映る)
@@ -32,6 +33,9 @@ using UnityEditor;
 
 public class CS_OpeningStage : MonoBehaviour
 {
+    [Header("再生")]
+    [SerializeField] private bool _playOpening = false;   // オープニングを流すか(オフなら映像は何も流さない。螺旋のカメラだけ流れる)
+
     [Header("SA")]
     [SerializeField] private Transform _saWaitPoint;      // SAの入力を待つ位置と向き(映像①の終わりにプレイヤーがいる所。足元)
     [SerializeField] private CS_SAPoint _saPoint;         // 入力で飛ぶSAポイント
@@ -56,6 +60,7 @@ public class CS_OpeningStage : MonoBehaviour
     private static CS_OpeningStage s_instance;
 
     public static CS_OpeningStage instance => s_instance;   // シーンに置いたもの(無ければnull)
+    public bool playOpening => _playOpening;
     public Transform saWaitPoint => _saWaitPoint;
     public CS_SAPoint saPoint => _saPoint;
     public Transform ambushWaitPoint => _ambushWaitPoint;

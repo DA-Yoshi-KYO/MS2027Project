@@ -25,6 +25,8 @@ using UnityEngine.InputSystem;
  *   ムービーは飛ばせない(攻撃ボタンの早送りは螺旋だけ)。ただしエディタでPlayした時だけ、左クリックでムービーを飛ばして螺旋へ移れる(確かめる時に待たなくてよいように。ビルドには入らない)。ゲームを始めるまでの扱い(時間を止める・全員を待つ)はムービーの間も同じ
  * ・ソロ(オフライン)で、シーンにCS_OpeningStageがあり、CS_PlayerOpeningが付いている時は、ムービー1本の代わりにCS_PlayerOpeningのオープニングを流す(Issue #703)
  *   映像①→SA→映像②→奇襲→映像③→鎌の遷移 → 螺旋 → 操作できる、の順。SA・奇襲を待つ間・SAで飛ぶ間は、いつものカメラで映す(TryGetPoseがfalseを返す)
+ *   CS_OpeningStageの「オープニングを流す」がオフなら、オープニングもムービー1本も流さず、螺旋だけ流す
+ *   エディタの左クリックでオープニングを飛ばした時は、螺旋も飛ばしてすぐ操作できるようにする(CS_PlayerOpening.wasSkipped)
  * ・演出中は動けない(CS_Player.canActがfalseになる)。視点の操作も受け付けない(終わりの位置がずれないように)
  * ・ゲームのスタートは演出が終わってから(_pauseGameがオンの時)
  *   ソロ(オフライン): 自分の演出中は、ゲームを始めない(CS_GameStartGate。タイマー・悪人・警察・警備・NPC・ランダムイベントが進まない)
@@ -145,12 +147,24 @@ public class CS_PlayerIntroCamera : NetworkBehaviour
 
         // ソロでオープニングの場所が用意されていれば、SA・奇襲を操作するオープニングを流す(無ければ今までどおりのムービー1本)
         _isInSoloOpening = !CS_PlayerNetwork.isOnline && _soloOpening != null && _soloOpening.TryBegin(FinishSoloOpening);
-        if (!_isInSoloOpening && _openingMovie != null) StartOpening();
+        if (!_isInSoloOpening && _openingMovie != null && !IsOpeningTurnedOff()) StartOpening();
     }
 
-    // ソロのオープニングが終わったら、螺旋を始めから流す
+    // オープニングの場所(CS_OpeningStage)で「オープニングを流す」がオフにされているか(オフならムービー1本も流さない)
+    private static bool IsOpeningTurnedOff()
+    {
+        return CS_OpeningStage.instance != null && !CS_OpeningStage.instance.playOpening;
+    }
+
+    // ソロのオープニングが終わったら、螺旋を始めから流す(エディタの左クリックで飛ばした時は、螺旋も飛ばす)
     private void FinishSoloOpening()
     {
+        if (_soloOpening != null && _soloOpening.wasSkipped)
+        {
+            Finish();
+            return;
+        }
+
         _isInSoloOpening = false;
         _isSkipping = false;
         _elapsed = 0f;

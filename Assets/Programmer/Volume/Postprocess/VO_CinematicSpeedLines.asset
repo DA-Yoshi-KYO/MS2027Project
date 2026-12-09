@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d7fd9488000d3734a9e00ee676215985, type: 3}
+  m_Name: VO_CinematicSpeedLines
+  m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.VolumeProfile
+  components:
+  - {fileID: 2598923370048414697}
+--- !u!114 &2598923370048414697
+MonoBehaviour:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6740cee879e941afb7fdae91a82cf430, type: 3}
+  m_Name: CSV_SpeedLines
+  m_EditorClassIdentifier: Assembly-CSharp::CSV_SpeedLines
+  active: 1
+  intensity:
+    m_OverrideState: 1
+    m_Value: 0.9
+  color:
+    m_OverrideState: 1
+    m_Value: {r: 1, g: 1, b: 1, a: 0.85}
+  center:
+    m_OverrideState: 1
+    m_Value: {x: 0.5, y: 0.5}
+  lineCount:
+    m_OverrideState: 1
+    m_Value: 140
+  density:
+    m_OverrideState: 1
+    m_Value: 0.45
+  lineWidth:
+    m_OverrideState: 1
+    m_Value: 0.5
+  streakLength:
+    m_OverrideState: 1
+    m_Value: 0.3
+  innerRadius:
+    m_OverrideState: 1
+    m_Value: 0.3
+  softness:
+    m_OverrideState: 1
+    m_Value: 0.25
+  flickerRate:
+    m_OverrideState: 1
+    m_Value: 12
+  flowSpeed:
+    m_OverrideState: 1
+    m_Value: 4

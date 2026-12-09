@@ -184,6 +184,7 @@ public class CS_VillainSpawner : MonoBehaviour
     private void Update()
     {
         if (!_isRunning) return;
+        if (CS_GameStartGate.isHeld) return;   // ゲームが始まるまで(オープニングの間)は、犯罪も出現も進めない
 
         // 犯罪の進行は毎フレーム行う
         TickCrimeAreas(Time.deltaTime);

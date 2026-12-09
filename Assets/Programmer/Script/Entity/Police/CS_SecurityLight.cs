@@ -312,6 +312,7 @@ public class CS_SecurityLight : MonoBehaviour, ISecurityChaser, ISecurityBeamSou
     private void FixedUpdate()
     {
         if (_data == null || (!isChasing && !IsLit(GetTime()))) return;
+        if (CS_GameStartGate.isHeld) return;   // ゲームが始まるまで(オープニングの間)は、プレイヤーを見つけない
 
         // ライトの円の上(床の探索範囲)にいるプレイヤーを集める
         float radius = _diameter * 0.5f;

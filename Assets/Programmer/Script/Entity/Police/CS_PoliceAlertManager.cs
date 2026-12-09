@@ -272,6 +272,7 @@ public class CS_PoliceAlertManager : MonoBehaviour
     private void Update()
     {
         if (_instance != this) return;
+        if (CS_GameStartGate.isHeld) return;   // ゲームが始まるまで(オープニングの間)は、警戒も応援も進めない
 
         UpdateAlertStates();
         UpdateExposurePenalty(Time.deltaTime);

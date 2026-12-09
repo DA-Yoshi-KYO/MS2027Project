@@ -19,6 +19,9 @@ using UnityEngine.Playables;
  * ・ゲームの時間を止めていても流れるよう、Timelineは自分で時間を進める(時間の速さの影響を受けない時間で、1フレームに_maxFrameStep秒まで)
  *   (ゲームシーンを読み込んだ直後は1フレームが何秒もかかることがあり、そのまま進めると始めが飛んでしまうため)
  * ・流している間は、画面のUI(HUD)を隠す。終わったら元に戻す
+ *   ただしCS_UIKeepVisibleのDuring Movieが付いたキャンバス(ムービー用の黒い帯など)は隠さない
+ * ・Hold(秒)で、その秒数だけ止める(画面演出トラックの止め。CS_CinematicFreezeClip)
+ * ・置いたままの物を使い回してもよい(ソロのオープニングは、OpeningStageの子に置いたものを出して流し、終わったら隠す)
  * ・ゲームの時間を止めるかどうかは、使う側が決める(オープニングはCS_PlayerIntroCamera、必殺技はCS_PlayerSpecialMovie)
  * ・見た目の演出だけなので通信はしない(自分の画面だけで流れる)
  */
@@ -34,6 +37,7 @@ public class CS_TimelineMovie : MonoBehaviour
     private readonly List<Canvas> _hiddenCanvases = new List<Canvas>();
     private Action _onFinished;
     private bool _isPlaying;
+    private float _holdTime;     // 止めている残りの秒数
 
     public bool isPlaying => _isPlaying;
     public double duration => _director != null ? _director.duration : 0d;
@@ -51,6 +55,7 @@ public class CS_TimelineMovie : MonoBehaviour
     {
         _onFinished = onFinished;
         _isPlaying = true;
+        _holdTime = 0f;
 
         foreach (Camera movieCamera in GetComponentsInChildren<Camera>(true)) movieCamera.depth = _cameraDepth;
         HideOtherUI();
@@ -63,6 +68,12 @@ public class CS_TimelineMovie : MonoBehaviour
     private void Update()
     {
         if (!_isPlaying) return;
+
+        if (_holdTime > 0f)
+        {
+            _holdTime -= Time.unscaledDeltaTime;
+            return;
+        }
 
         double next = _director.time + Mathf.Min(Time.unscaledDeltaTime, _maxFrameStep);
         if (next < _director.duration)
@@ -80,6 +91,24 @@ public class CS_TimelineMovie : MonoBehaviour
     private void OnDestroy()
     {
         RestoreUI();
+    }
+
+    // 流している途中で止められた(オブジェクトごと隠された)時も、UIを戻す。次にPlayされたら頭から流す
+    private void OnDisable()
+    {
+        if (!_isPlaying) return;
+
+        _isPlaying = false;
+        _holdTime = 0f;
+        _onFinished = null;
+        _director.Stop();
+        RestoreUI();
+    }
+
+    // seconds秒だけ止める(実時間。止めている間にまた呼ばれたら、長い方にする)
+    public void Hold(float seconds)
+    {
+        _holdTime = Mathf.Max(_holdTime, seconds);
     }
 
     private void Finish()
@@ -101,6 +130,7 @@ public class CS_TimelineMovie : MonoBehaviour
         {
             if (!canvas.enabled || !canvas.isRootCanvas || canvas.renderMode == RenderMode.WorldSpace) continue;
             if (canvas.transform.IsChildOf(transform)) continue;
+            if (CS_UIKeepVisible.KeepsDuringMovie(canvas)) continue;
 
             canvas.enabled = false;
             _hiddenCanvases.Add(canvas);

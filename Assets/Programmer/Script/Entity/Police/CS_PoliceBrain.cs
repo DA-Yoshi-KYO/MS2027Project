@@ -295,6 +295,13 @@ public class CS_PoliceBrain : MonoBehaviour, IStunnable
             return;
         }
 
+        // ゲームが始まるまで(オープニングの間)は、その場で止まったまま何もしない(始まると下のSetStoppedで動き出す)
+        if (CS_GameStartGate.isHeld)
+        {
+            _move.SetStopped(true);
+            return;
+        }
+
         // 追跡している間は、毎フレーム、追跡されている時間として知らせる(スコアの減点)
         if (_state == CSE_PoliceMoveState.Chase && _chasedPlayer != null) CS_PoliceAlertManager.ReportExposure(_chasedPlayer);
 

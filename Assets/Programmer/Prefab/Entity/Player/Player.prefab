@@ -73,6 +73,7 @@ GameObject:
   - component: {fileID: 338409013222301893}
   - component: {fileID: 6719901807448412688}
   - component: {fileID: 5767155461765081608}
+  - component: {fileID: 6950183274615027413}
   - component: {fileID: 1004532188241099823}
   - component: {fileID: 7845246467344540114}
   - component: {fileID: 2612349614095301788}
@@ -1409,6 +1410,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerSpecialEffectCue
   _font: {fileID: 11400000, guid: e30c1b888243f8b42930f1a1c3601a06, type: 2}
   _cutInTime: 0.9
+--- !u!114 &6950183274615027413
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1825699444668748530}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ab3b90864adc46b7925b223d58114df1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerSpecialVisualEffect
 --- !u!114 &1004532188241099823
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -15,13 +15,14 @@ using UnityEditor.SceneManagement;
  * ・OpeningStage(Field.prefab > Field_Solo1 > OpeningStage)を選ぶと出る
  * ・映像の場面(①③⑤⑥⑦)は、OpeningStageの子に置いた映像(PF_Opening〜のプレハブ)を見る
  *   「今の視点に合わせる」は、PF_の本体(プレハブのファイル)の中の一番上のCameraを書き換える(Field.prefab側の上書きにしない)
- *   「開く」でPF_の本体を開く
+ *   「開く」でPF_の本体を開く。MainSceneで選んでいる時は、街を背景に出したまま開く(In Context)
  *   本素材(CreateOpeningシーンから書き出したもの)に差し替えた後は、CreateOpeningシーンのTimelineで直すこと(書き出し直すと上書きされるため)
  * ・待つ場面(②④)は、OpeningStageの子(2_SAWait・4_AmbushWait)に置いた物を見る
  * ・映像の子は普段は非アクティブ(ゲーム画面に出さないため)。中を見たい時は、一時的にアクティブにしてよい(保存前に戻す)
  * ・カメラの合わせ方: シーンビューを映したい絵にしてから「今の視点に合わせる」を押す。「カメラから見る」で、シーンビューをそのカメラの視点にする
  * ・参照の欄(いつものインスペクター)は、一番下の「参照」を開くと出る(普段は触らなくてよい)
  * ・MainSceneの中で動かした時は、一番上の「OpeningStage.prefab に保存」で、動かした分をOpeningStage.prefabだけに書き込む
+ *   動かした所の数は、Field全体の上書きを調べるので重い。選んだ時と「数え直す」を押した時だけ数える(保存は押した時に調べ直す)
  *   (Field.prefabは重いので開かずに済むように。Field.prefab・MainSceneには書き込まない)
  */
 // ========================================
@@ -32,6 +33,15 @@ public class CSED_OpeningStageEditor : Editor
     private const float _labelWidth = 90f;
 
     private static bool s_showReferences;
+
+    // 動かした所の数(毎回数えると重いので、覚えておく)
+    private static CS_OpeningStage s_countedStage;
+    private static int s_changeCount;
+
+    private void OnEnable()
+    {
+        s_countedStage = null;  // 選び直したら数え直す
+    }
 
     public override void OnInspectorGUI()
     {
@@ -86,13 +96,24 @@ public class CSED_OpeningStageEditor : Editor
         string path = GetStagePrefabPath(stage);
         if (string.IsNullOrEmpty(path)) return;
 
-        int count = CountChanges(stage.transform);
+        // Field全体の上書きを調べるので重い。選んだ時と「数え直す」の時だけ数える
+        if (s_countedStage != stage)
+        {
+            s_countedStage = stage;
+            s_changeCount = CountChanges(stage.transform);
+        }
+
         using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
         {
-            EditorGUILayout.LabelField(count > 0 ? $"このシーンで動かした所: {count}件(まだ OpeningStage.prefab に入っていません)" : "このシーンで動かした所はありません", EditorStyles.miniLabel);
-            using (new EditorGUI.DisabledScope(count == 0))
+            using (new EditorGUILayout.HorizontalScope())
             {
-                if (GUILayout.Button("OpeningStage.prefab に保存", GUILayout.Height(28f))) SaveToStagePrefab(stage.transform, path);
+                EditorGUILayout.LabelField(s_changeCount > 0 ? $"このシーンで動かした所: {s_changeCount}件(まだ OpeningStage.prefab に入っていません)" : "このシーンで動かした所はありません", EditorStyles.miniLabel);
+                if (GUILayout.Button("数え直す", GUILayout.Width(70f))) s_changeCount = CountChanges(stage.transform);
+            }
+            if (GUILayout.Button("OpeningStage.prefab に保存", GUILayout.Height(28f)))
+            {
+                SaveToStagePrefab(stage.transform, path);
+                s_changeCount = CountChanges(stage.transform);
             }
         }
     }
@@ -174,6 +195,14 @@ public class CSED_OpeningStageEditor : Editor
     // 映像の場面
     // ========================================
 
+    // シーンに置かれた物から開く時は、街(シーン)を背景に出したまま開く。それ以外はいつも通り開く
+    public static void OpenInContext(GameObject instance, GameObject prefab)
+    {
+        bool isSceneInstance = instance != null && !EditorUtility.IsPersistent(instance) && PrefabStageUtility.GetPrefabStage(instance) == null && PrefabUtility.IsPartOfPrefabInstance(instance);
+        if (isSceneInstance) PrefabStageUtility.OpenPrefab(AssetDatabase.GetAssetPath(prefab), instance, PrefabStage.Mode.InContext);
+        else AssetDatabase.OpenAsset(prefab);
+    }
+
     private static void DrawMovieStep(string title, CS_TimelineMovie movie)
     {
         BeginStep(title);
@@ -206,7 +235,7 @@ public class CSED_OpeningStageEditor : Editor
             EditorGUILayout.LabelField("プレハブ", GUILayout.Width(_labelWidth));
             using (new EditorGUI.DisabledScope(moviePrefab == null))
             {
-                if (GUILayout.Button(moviePrefab != null ? $"開く({moviePrefab.name})" : "開く(プレハブではありません)")) AssetDatabase.OpenAsset(moviePrefab);
+                if (GUILayout.Button(moviePrefab != null ? $"開く({moviePrefab.name})" : "開く(プレハブではありません)")) OpenInContext(movie.gameObject, moviePrefab);
             }
         }
 

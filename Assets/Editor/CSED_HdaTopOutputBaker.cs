@@ -11,9 +11,9 @@ using UnityEngine;
 /// HDAルートの Bake ボタンは TOP の結果を対象にしないため、
 /// 「Nothing to bake as no geometry available!」になる問題の回避用。
 ///
-/// 出力先(エリア名は、HEU_GeoSync の親オブジェクトの名前):
-///   Assets/Designer/Prefab/Background/エリア名/エリア名.prefab   ← エリアPrefab
-///   Assets/Designer/Prefab/Background/エリア名/地区/地区.prefab  ← 地区Prefab(全地区をここに集める)
+/// 出力先(エリア名は、ベイク前に出す名前入力ウィンドウで決める):
+///   Assets/Designer/Prefab/Background/エリア名/エリア名.prefab           ← エリアPrefab
+///   Assets/Designer/Prefab/Background/エリア名/エリア名Elements/地区.prefab ← 地区Prefab(全地区をここに集める)
 ///
 /// Houdini Engine の Bake() は保存先が固定(HoudiniEngineAssetCache/Baked)なので、
 /// ベイク後にアセットを地区フォルダへ移動する(GUIDは変わらないので参照は壊れない)。
@@ -23,18 +23,25 @@ using UnityEngine;
 ///
 /// 使い方:
 ///   1. Hierarchy で「〇〇_OUTPUTS」(または HEU_GeoSync を子に持つ親)を選ぶ
-///   2. メニュー Tools/HDA/TOP出力をベイクしてPrefab化 を実行
+///   2. メニュー Tools/HDA/TOP出力をベイクしてPrefab化 を実行(Hierarchy の右クリックメニューからも実行できる)
+///   3. 出てきたウィンドウで保存先(既存のエリアか、新しく作る名前)を決めて「ベイク」を押す
 ///   ・ベイクし直さずに当たり判定だけ作り直すときは、Tools/HDA/地区Prefabの当たり判定を作り直す を実行
 /// </summary>
 public static class CSED_HdaTopOutputBaker
 {
     private const string menuPath = "Tools/HDA/TOP出力をベイクしてPrefab化";
 
-    // 出力先の基準フォルダ
-    private const string baseFolder = "Assets/Designer/Prefab/Background";
+    // Hierarchy の右クリックメニューに出す項目
+    private const string contextMenuPath = "GameObject/TOP出力をベイクしてPrefab化";
 
-    // エリアのフォルダの下に作る、地区Prefabの置き場所
-    private const string districtFolderName = "Area_01";
+    // 出力先の基準フォルダ
+    public const string baseFolder = "Assets/Designer/Prefab/Background";
+
+    // エリアのフォルダの下に作る、地区Prefabの置き場所の名前の後ろ(エリア名 + これ)
+    public const string districtFolderSuffix = "Elements";
+
+    // 以前の地区Prefabの置き場所の名前。作り直すときに中身を片付ける
+    private const string legacyDistrictFolderName = "Area_01";
 
     private const string rebuildMenuPath = "Tools/HDA/地区Prefabの当たり判定を作り直す";
 
@@ -56,7 +63,15 @@ public static class CSED_HdaTopOutputBaker
         return Selection.activeGameObject != null;
     }
 
+    [MenuItem(contextMenuPath, true)]
+    private static bool ValidateBakeFromContext()
+    {
+        GameObject root = Selection.activeGameObject;
+        return root != null && root.GetComponentInChildren<HEU_GeoSync>(true) != null;
+    }
+
     [MenuItem(menuPath)]
+    [MenuItem(contextMenuPath, false, 0)]
     private static void BakeSelectedOutputs()
     {
         GameObject root = Selection.activeGameObject;
@@ -70,15 +85,24 @@ public static class CSED_HdaTopOutputBaker
             return;
         }
 
-        // 同じ親(エリア)ごとにまとめる
-        Dictionary<string, List<HEU_GeoSync>> areas = GroupByArea(syncs, root);
+        // 同じ親(エリア)ごとにまとめ、保存先の名前をウィンドウで決めてからベイクする
+        CSED_HdaBakeAreaNameWindow.Open(GroupByArea(syncs, root));
+    }
 
+    /// <summary>
+    /// 名前を決めたエリアをまとめてベイクする。名前入力ウィンドウから呼ぶ。
+    /// </summary>
+    /// <param name="areas">保存先のエリア名と、そのエリアの HEU_GeoSync</param>
+    public static void BakeAreas(List<KeyValuePair<string, List<HEU_GeoSync>>> areas)
+    {
         int bakedCount = 0;
+        int syncCount = 0;
         Object originalSelection = Selection.activeObject;
         try
         {
             foreach (KeyValuePair<string, List<HEU_GeoSync>> area in areas)
             {
+                syncCount += area.Value.Count;
                 bakedCount += BakeArea(area.Key, area.Value);
             }
         }
@@ -90,7 +114,25 @@ public static class CSED_HdaTopOutputBaker
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
-        Debug.Log($"[HdaTopOutputBaker] {bakedCount}/{syncs.Length} 個の地区をベイクしました({baseFolder})。");
+        Debug.Log($"[HdaTopOutputBaker] {bakedCount}/{syncCount} 個の地区をベイクしました({baseFolder})。");
+    }
+
+    /// <summary>
+    /// 出力先にある、エリアのフォルダ名の一覧を返す。
+    /// </summary>
+    public static List<string> GetAreaFolderNames()
+    {
+        return AssetDatabase.GetSubFolders(baseFolder).Select(Path.GetFileName).ToList();
+    }
+
+    /// <summary>
+    /// エリア名がフォルダ名として使えるかを返す。
+    /// </summary>
+    public static bool IsValidAreaName(string areaName)
+    {
+        if (string.IsNullOrWhiteSpace(areaName)) return false;
+        if (areaName != areaName.Trim() || areaName.EndsWith(".")) return false;
+        return areaName.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
     }
 
     /// <summary>
@@ -115,11 +157,13 @@ public static class CSED_HdaTopOutputBaker
     private static int BakeArea(string areaName, List<HEU_GeoSync> syncs)
     {
         string areaFolder = baseFolder + "/" + areaName;
-        string districtFolder = areaFolder + "/" + districtFolderName;
+        string districtFolder = areaFolder + "/" + areaName + districtFolderSuffix;
+        string legacyFolder = areaFolder + "/" + legacyDistrictFolderName;
         EnsureFolder(districtFolder);
 
-        // 前回のベイクで作ったアセット(エリアPrefabを保存してから削除する)
+        // 前回のベイクで作ったアセット(エリアPrefabを保存してから削除する)。以前の置き場所の分も含める
         List<string> oldAssetPaths = GetFilePaths(districtFolder);
+        if (AssetDatabase.IsValidFolder(legacyFolder)) oldAssetPaths.AddRange(GetFilePaths(legacyFolder));
 
         List<GameObject> districtPrefabs = new List<GameObject>();
         for (int i = 0; i < syncs.Count; i++)
@@ -162,6 +206,12 @@ public static class CSED_HdaTopOutputBaker
             AssetDatabase.DeleteAsset(oldPath);
         }
 
+        // 以前の置き場所が空になったら、フォルダごと消す
+        if (AssetDatabase.IsValidFolder(legacyFolder) && AssetDatabase.FindAssets("", new[] { legacyFolder }).Length == 0)
+        {
+            AssetDatabase.DeleteAsset(legacyFolder);
+        }
+
         return districtPrefabs.Count;
     }
 
@@ -190,7 +240,9 @@ public static class CSED_HdaTopOutputBaker
     }
 
     /// <summary>
-    /// 出力先の基準フォルダにある、地区Prefabのパスを返す(地区フォルダの中のPrefabだけ)。
+    /// 出力先の基準フォルダにある、地区Prefabのパスを返す。
+    /// 地区Prefabは「基準フォルダ/エリア名/地区フォルダ/地区.prefab」にあるので、この深さのPrefabだけを集める
+    /// (エリアPrefabや、基準フォルダ直下のPrefabは除く)。
     /// </summary>
     public static List<string> GetDistrictPrefabPaths()
     {
@@ -198,7 +250,8 @@ public static class CSED_HdaTopOutputBaker
         foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { baseFolder }))
         {
             string path = AssetDatabase.GUIDToAssetPath(guid);
-            if (Path.GetFileName(Path.GetDirectoryName(path)) == districtFolderName) paths.Add(path);
+            string relativePath = path.Substring(baseFolder.Length + 1);
+            if (relativePath.Split('/').Length == 3) paths.Add(path);
         }
         return paths;
     }

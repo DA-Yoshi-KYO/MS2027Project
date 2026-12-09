@@ -43583,7 +43583,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3132245281664870053, guid: e69cb4f45fa6464fbfbaaa916c8b5143, type: 3}
       propertyPath: _raiseAngle
-      value: 45
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3132245281664870053, guid: e69cb4f45fa6464fbfbaaa916c8b5143, type: 3}
       propertyPath: _delayFrames
@@ -43721,11 +43721,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3132245281664870053, guid: e69cb4f45fa6464fbfbaaa916c8b5143, type: 3}
       propertyPath: _raiseAngle
-      value: 43.4
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3132245281664870053, guid: e69cb4f45fa6464fbfbaaa916c8b5143, type: 3}
       propertyPath: _taperPower
-      value: 0.27
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 3132245281664870053, guid: e69cb4f45fa6464fbfbaaa916c8b5143, type: 3}
       propertyPath: _delayFrames
@@ -43737,11 +43737,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3132245281664870053, guid: e69cb4f45fa6464fbfbaaa916c8b5143, type: 3}
       propertyPath: _alignToCenter
-      value: 0.878
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 3132245281664870053, guid: e69cb4f45fa6464fbfbaaa916c8b5143, type: 3}
       propertyPath: _extendOutward
-      value: 0.88
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3132245281664870053, guid: e69cb4f45fa6464fbfbaaa916c8b5143, type: 3}
+      propertyPath: _layers.Array.data[0].inner
+      value: 0.2
       objectReference: {fileID: 0}
     - target: {fileID: 3132245281664870053, guid: e69cb4f45fa6464fbfbaaa916c8b5143, type: 3}
       propertyPath: _motions.Array.data[0].endFrame
@@ -43863,7 +43867,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3132245281664870053, guid: e69cb4f45fa6464fbfbaaa916c8b5143, type: 3}
       propertyPath: _raiseAngle
-      value: 45
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3132245281664870053, guid: e69cb4f45fa6464fbfbaaa916c8b5143, type: 3}
       propertyPath: _delayFrames
@@ -43879,7 +43883,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3132245281664870053, guid: e69cb4f45fa6464fbfbaaa916c8b5143, type: 3}
       propertyPath: _motions.Array.data[0].endFrame
-      value: 11
+      value: 12
       objectReference: {fileID: 0}
     - target: {fileID: 3132245281664870053, guid: e69cb4f45fa6464fbfbaaa916c8b5143, type: 3}
       propertyPath: _motions.Array.data[0].startFrame

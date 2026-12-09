@@ -26,6 +26,17 @@
 //   にじみは帯のメッシュの中にしか出ない。もっと外まで光らせたい時は、層の 根元側 / 先端側 を広げる
 //   Glow Intensity / Intensity を上げると色が 1 を超えて明るくなるので、画面の Bloom もそのぶん強くかかる
 //   (画面の Bloom そのものの強さは、シーンの Volume の Bloom の Intensity / Scatter で決まる。画面全体に効く)
+// ・横から見た時にうすくする(Side Fade): 帯は厚みの無い板なので、真横から見ると平べったい板が潰れて見える
+//   「振りの平面をすれすれ(横)から見ている」かつ「帯の面を真横に近い角度で見ている」所だけ、うすくして消す
+//   振りの平面より上(や下)から見ている時(いつものゲームのカメラ)は何も変わらない。帯の面を正面に近く見ている所も変わらない
+//   Side View Angle : カメラが振りの平面からこの角度より上(下)にいる時は効かない。その半分の角度より低い(横から)と全部効く
+//                     (角度は 振りの円の中心 から見たカメラの高さ。ゲームで変わってしまう時は下げる。横から見てまだ変な時は上げる)
+//   Side Fade Angle : 帯の面をこの角度より真横に近く見ている所をうすくする(0° で消えきる)
+//   振りの平面の向きと中心は CS_SlashRibbonEmitter がメッシュの UV1 / UV2 に入れる(入っていないメッシュでは効かない)
+// ・横から見た時に帯を寝かせる(Side Flatten): 帯は「帯を起こす角度」で内側を持ち上げてある(上からのカメラで太さが見えるように)
+//   そのままだと横から見た時に斜めの板に見えるので、横から見ている時だけ、帯を振りの平面へ寝かせる(Side View Angle と同じ角度で切り替わる)
+//   軸は先端の道(UV3)。形(長さ・太さ・三日月の形)は変えずに、持ち上げた角度だけを 0 にする。1 で全部寝かせる、0 で今まで通り
+//   寝かせた帯は真横からは線になるので、Side Fade でうすくなって消える
 Shader "MS2027/Effect/SH_SlashTrail"
 {
     Properties
@@ -59,6 +70,12 @@ Shader "MS2027/Effect/SH_SlashTrail"
         _GlowThreshold("Glow Threshold (にじませる熱さ)", Range(0, 1)) = 0.5
         [HDR] _GlowColor("Glow Color", Color) = (1, 0.3, 0.15, 1)
         _GlowEdgeFade("Glow Edge Fade (帯の端でうすく)", Range(0.001, 0.5)) = 0.15
+
+        [Header(Side Fade)]
+        _SideFade("Side Fade (横から見た時にうすくする強さ)", Range(0, 1)) = 1
+        _SideViewAngle("Side View Angle (振りの平面をこの角度より横から見た時だけ)", Range(1, 45)) = 8
+        _SideFadeAngle("Side Fade Angle (帯の面をこの角度より真横から見たらうすく)", Range(1, 89)) = 30
+        _SideFlatten("Side Flatten (横から見た時に帯を寝かせる)", Range(0, 1)) = 1
     }
 
     SubShader
@@ -106,20 +123,29 @@ Shader "MS2027/Effect/SH_SlashTrail"
                 float _GlowThreshold;
                 float4 _GlowColor;
                 float _GlowEdgeFade;
+                float _SideFade;
+                float _SideViewAngle;
+                float _SideFadeAngle;
+                float _SideFlatten;
             CBUFFER_END
 
             struct Attributes
             {
                 float3 positionOS : POSITION;
                 float2 uv         : TEXCOORD0;
+                float4 plane      : TEXCOORD1;   // xyz: 振りの平面の向き  w: 1 なら入っている(CS_SlashRibbonEmitter が入れる)
+                float3 center     : TEXCOORD2;   // 振りの円の中心
+                float3 hinge      : TEXCOORD3;   // 帯を起こす軸の点(先端の道を振りの平面に乗せた所)
                 float4 color      : COLOR;
             };
 
             struct Varyings
             {
-                float4 positionCS : SV_POSITION;
-                float2 uv         : TEXCOORD0;
-                float4 color      : COLOR;
+                float4 positionCS  : SV_POSITION;
+                float2 uv          : TEXCOORD0;
+                float3 positionRWS : TEXCOORD1;
+                float  sideView    : TEXCOORD2;   // 振りの平面を横から見ている度合い(0 上・下から 〜 1 真横から)
+                float4 color       : COLOR;
             };
 
             Varyings Vert(Attributes input)
@@ -127,9 +153,38 @@ Shader "MS2027/Effect/SH_SlashTrail"
                 Varyings output;
                 // HDRPはカメラ相対のワールド座標を使う
                 float3 positionRWS = TransformObjectToWorld(input.positionOS);
+
+                // 振りの円の中心から見て、カメラが振りの平面からどれだけ上(下)にいるか
+                float3 planeNormalWS = TransformObjectToWorldNormal(input.plane.xyz);
+                float3 toCamera = GetWorldSpaceNormalizeViewDir(TransformObjectToWorld(input.center));
+                float viewSin = abs(dot(planeNormalWS, toCamera));
+                float viewAngle = radians(_SideViewAngle);
+                float sideView = 1.0 - smoothstep(sin(viewAngle * 0.5), sin(viewAngle), viewSin);
+                bool hasPlane = input.plane.w > 0.5 && dot(input.plane.xyz, input.plane.xyz) > 0.25;
+                sideView = hasPlane ? sideView : 0.0;   // 入っていないメッシュ(CS_SlashTrail など)では効かない
+
+                // 横から見た時に帯を寝かせる: 軸の点から見た帯の点の、振りの平面からの角度を 0 に近づける(長さと向きはそのまま)
+                float flatten = saturate(_SideFlatten * sideView);
+                if (flatten > 0.0)
+                {
+                    float3 hingeRWS = TransformObjectToWorld(input.hinge);
+                    float3 offset = positionRWS - hingeRWS;
+                    float height = dot(offset, planeNormalWS);
+                    float3 along = offset - planeNormalWS * height;
+                    float alongLength = length(along);
+                    if (alongLength > 1e-5)
+                    {
+                        float radius = length(offset);
+                        float angle = atan2(height, alongLength) * (1.0 - flatten);
+                        positionRWS = hingeRWS + along * (radius * cos(angle) / alongLength) + planeNormalWS * (radius * sin(angle));
+                    }
+                }
+
                 output.positionCS = TransformWorldToHClip(positionRWS);
+                output.positionRWS = positionRWS;
                 output.uv = input.uv;
                 output.color = input.color;
+                output.sideView = sideView;
                 return output;
             }
 
@@ -137,6 +192,14 @@ Shader "MS2027/Effect/SH_SlashTrail"
             {
                 float2 uv = saturate(input.uv);
                 float life = saturate(input.color.a);
+
+                // 横から見た時にうすくする: 帯の面(三角形の向き)を真横に近く見ている所だけ
+                float3 faceNormal = cross(ddy(input.positionRWS), ddx(input.positionRWS));
+                float faceLength2 = dot(faceNormal, faceNormal);
+                float3 viewDir = GetWorldSpaceNormalizeViewDir(input.positionRWS);
+                float faceSin = faceLength2 > 1e-30 ? abs(dot(faceNormal, viewDir)) * rsqrt(faceLength2) : 1.0;
+                float edgeOn = 1.0 - smoothstep(0.0, sin(radians(_SideFadeAngle)), faceSin);
+                float sideFade = 1.0 - saturate(_SideFade * edgeOn * saturate(input.sideView));
 
                 float4 shape = SAMPLE_TEXTURE2D(_ShapeTex, sampler_ShapeTex, uv);
                 float2 noiseUV = uv * _NoiseTex_ST.xy + _NoiseTex_ST.zw + float2(-_TimeParameters.x * _NoiseScroll, 0.0);
@@ -170,7 +233,7 @@ Shader "MS2027/Effect/SH_SlashTrail"
                     glowColor = _GlowColor.rgb * _GlowIntensity * glow;
                 }
 
-                return float4((color * alpha + glowColor) * exposure, alpha * _Darken);
+                return float4((color * alpha + glowColor) * exposure, alpha * _Darken) * sideFade;
             }
             ENDHLSL
         }

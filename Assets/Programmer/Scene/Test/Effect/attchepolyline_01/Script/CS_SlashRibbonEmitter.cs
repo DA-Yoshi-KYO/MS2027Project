@@ -58,6 +58,11 @@ using UnityEngine.Rendering;
  * ・面のメッシュの値(SH_SlashTrail の決まりに合わせてある)
  *   UV.x : その層の 頭 0 → 尾 1     UV.y : その層の 根元側 0 → 先端側 1
  *   頂点カラーの α : 残り(出している間は 1、消え始め〜消え終わりで 0 になる)。シェーダーが崩して消す
+ *   UV1 : 振りの平面の向き(w = 1 なら入っている)  UV2 : 振りの円の中心(全部の頂点に同じ値)
+ *         シェーダーが「振りの平面を横から見ている時」に、帯を真横から見ている所をうすくするのに使う(Side Fade)
+ *   UV3 : 帯を起こす軸の点(先端の道を振りの平面に乗せた所)
+ *         シェーダーが「振りの平面を横から見ている時」に、帯をこの点を軸に振りの平面へ寝かせるのに使う(Side Flatten)
+ *         (帯を起こす角度 は ゲームのカメラ(上から)で太さが見えるためのもの。横から見ると斜めの板に見えるので、横からの時だけ寝かせる)
  * ・メッシュはこのオブジェクトから見た位置で毎フレーム作り直す(止めた後もその場に残るように)
  * ・プレハブの変更を実行中に反映する時は、層(マテリアルも)と、根元・先端の位置も写す
  */
@@ -115,8 +120,8 @@ public class CS_SlashRibbonEmitter : CS_MotionTrailBase
     private float _flatten = 1.0f;
     [SerializeField, CS_Label("幅を円の中心へ向ける", 0.0f, 1.0f), Tooltip("帯の幅の向きを、武器の向き(根元→先端)ではなく、先端が描く円の中心へ向ける。1 できれいな三日月。帯がねじれる・ぐにゃっと曲がる時に上げる")]
     private float _alignToCenter = 1.0f;
-    [SerializeField, CS_Label("帯を起こす角度", -90.0f, 90.0f), Tooltip("0 なら帯は振りの平面に寝たまま(低いカメラからは薄く見える)。上げると内側(根元の側)を上へ起こして、ゲームのカメラから太さが見えるようにする。マイナスで下へ。「幅を円の中心へ向ける」が 1 の時に効く")]
-    private float _raiseAngle = 30.0f;
+    [SerializeField, CS_Label("帯を起こす角度", -90.0f, 90.0f), Tooltip("0 なら帯は振りの平面に寝たまま(斜めにならない。低いカメラからは薄く見える)。上げると内側(根元の側)を上へ起こして、低いカメラからも太さが見えるようにする。ただし横から見ると斜めの板に見える。マイナスで下へ。「幅を円の中心へ向ける」が 1 の時に効く")]
+    private float _raiseAngle = 0.0f;
 
     [Header("太さの変わり方(出し始め → 止める)")]
     [SerializeField, CS_Label("変わり方"), Tooltip("振りの 出し始め → 止める で、帯の太さをどう変えるか。全部の層に効く")]
@@ -144,6 +149,9 @@ public class CS_SlashRibbonEmitter : CS_MotionTrailBase
     private readonly List<Vector3> _vertices = new List<Vector3>();
     private readonly List<Vector2> _uvs = new List<Vector2>();
     private readonly List<Color> _colors = new List<Color>();
+    private readonly List<Vector4> _planeUVs = new List<Vector4>();    // UV1: 振りの平面の向き(w = 1 なら入っている)
+    private readonly List<Vector3> _centerUVs = new List<Vector3>();   // UV2: 振りの円の中心
+    private readonly List<Vector3> _hingeUVs = new List<Vector3>();    // UV3: 帯を起こす軸の点(横から見た時に寝かせる軸)
     private readonly List<List<int>> _layerTriangles = new List<List<int>>();
     private readonly List<Material> _materials = new List<Material>();       // Mesh Renderer の Materials(1つ = 1枚の帯)
     private readonly List<Material> _checkMaterials = new List<Material>();  // 変わったかを見る用
@@ -247,6 +255,7 @@ public class CS_SlashRibbonEmitter : CS_MotionTrailBase
         _vertices.Clear();
         _uvs.Clear();
         _colors.Clear();
+        _hingeUVs.Clear();
         for (int i = 0; i < _materials.Count; i++) _layerTriangles[i].Clear();
 
         if (visible)
@@ -262,14 +271,53 @@ public class CS_SlashRibbonEmitter : CS_MotionTrailBase
             }
         }
 
+        // 振りの平面の向きと円の中心(シェーダーが、横から見た時にうすくするのに使う。全部の頂点に同じ値)
+        Vector4 plane = Vector4.zero;
+        Vector3 center = Vector3.zero;
+        if (visible && _hasPlane)
+        {
+            Vector3 normal = _strokeToLocal.inverse.transpose.MultiplyVector(_planeNormal);
+            if (normal.sqrMagnitude > 1e-12f)
+            {
+                normal.Normalize();
+                plane = new Vector4(normal.x, normal.y, normal.z, 1.0f);
+                center = _strokeToLocal.MultiplyPoint3x4(_hasCenter ? _center : _planePoint);
+            }
+        }
+        _planeUVs.Clear();
+        _centerUVs.Clear();
+        for (int i = 0; i < _vertices.Count; i++)
+        {
+            _planeUVs.Add(plane);
+            _centerUVs.Add(center);
+        }
+
         _mesh.Clear();
         _mesh.SetVertices(_vertices);
         _mesh.SetUVs(0, _uvs);
+        _mesh.SetUVs(1, _planeUVs);
+        _mesh.SetUVs(2, _centerUVs);
+        _mesh.SetUVs(3, _hingeUVs);
         _mesh.SetColors(_colors);
         _mesh.subMeshCount = _materials.Count;
         for (int i = 0; i < _materials.Count; i++) _mesh.SetTriangles(_layerTriangles[i], i, false);
         _mesh.RecalculateBounds();
+        if (plane.w > 0.5f) _mesh.bounds = BoundsWithLaidDown(_mesh.bounds, plane);
         _meshEmpty = _vertices.Count == 0;
+    }
+
+    // シェーダーが横から見た時に帯を寝かせても画面の外と判定されないように、寝かせた形も入る大きさにする
+    private Bounds BoundsWithLaidDown(Bounds bounds, Vector3 planeNormal)
+    {
+        for (int i = 0; i < _vertices.Count; i++)
+        {
+            Vector3 hinge = _hingeUVs[i];
+            Vector3 offset = _vertices[i] - hinge;
+            Vector3 along = offset - planeNormal * Vector3.Dot(offset, planeNormal);
+            if (along.sqrMagnitude < 1e-12f) continue;
+            bounds.Encapsulate(hinge + along.normalized * offset.magnitude);
+        }
+        return bounds;
     }
 
     // 帯の場所は、時間(フレーム)ではなく、先端が通った道の長さで決める
@@ -323,7 +371,7 @@ public class CS_SlashRibbonEmitter : CS_MotionTrailBase
     {
         Vector3 root = StrokeLocalPoint(frame, _rootOffset);
         Vector3 tip = StrokeLocalPoint(frame, _tipOffset);
-        ShapeEdge(ref root, ref tip);
+        ShapeEdge(ref root, ref tip, out Vector3 hinge);
 
         // 出し始め → 止める の太さの変わり方(全部の層が同じ所へ細くなるように、根元・先端の段階で縮める)
         float swingWidth = SwingWidth(Mathf.Clamp01(swingPos));
@@ -353,15 +401,20 @@ public class CS_SlashRibbonEmitter : CS_MotionTrailBase
         _uvs.Add(new Vector2(u, 1.0f));
         _colors.Add(color);
         _colors.Add(color);
+        Vector3 hingeLocal = _strokeToLocal.MultiplyPoint3x4(hinge);
+        _hingeUVs.Add(hingeLocal);
+        _hingeUVs.Add(hingeLocal);
     }
 
     // 武器の傾き・ひねりで帯が波打たないように、根元・先端を整える(キャラクターから見た値)
     //   平らにする       : 振りの平面に押し付ける
     //   幅を円の中心へ向ける : 根元を、先端から円の中心へ向かって幅の分だけ進んだ所にする
-    private void ShapeEdge(ref Vector3 root, ref Vector3 tip)
+    //   hinge : 帯を起こす時の軸の点(先端の道を振りの平面に乗せた所)。シェーダーが横から見た時に帯を寝かせる時の軸にする
+    private void ShapeEdge(ref Vector3 root, ref Vector3 tip, out Vector3 hinge)
     {
         float width = _bandWidth > 0.0f ? _bandWidth : Vector3.Distance(root, tip);
         ShapeEdgeInner(ref root, ref tip, width);
+        hinge = _hasPlane ? tip - _planeNormal * Vector3.Dot(tip - _planePoint, _planeNormal) : tip;
         // 太さを入れた時は、先端から根元までをその長さにする(向きはそのまま)
         if (_bandWidth > 0.0f)
         {

@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 5815016976587491117}
   - component: {fileID: 7727762125312895055}
   - component: {fileID: 784878682904219542}
+  - component: {fileID: 2591647344971034959}
   m_Layer: 0
   m_Name: VillainSpawnPoint
   m_TagString: Untagged
@@ -113,6 +114,22 @@ MonoBehaviour:
   _width: 6
   _height: 4.5
   _isManualPlacement: 0
+--- !u!114 &2591647344971034959
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1619673295367063154}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a5f385f2756e3e701aecfc6bd8f2395, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_VillainAlleyLight
+  ShowTopMostFoldoutHeaderGroup: 1
+  _lightPrefab: {fileID: 2229568445893233505, guid: 59a83e757af94944906a998a187fbc61, type: 3}
+  _lightHeight: 2.5
+  _fadeTime: 1.5
 --- !u!1001 &1635668298665257157
 PrefabInstance:
   m_ObjectHideFlags: 0

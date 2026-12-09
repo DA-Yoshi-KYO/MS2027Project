@@ -44,6 +44,8 @@ using UnityEngine.InputSystem;
  * ・スタート時のカメラの演出(CS_PlayerIntroCamera。付いていなければ演出しない): 自分のプレイヤーとして操作を始めた時に流す
  *   演出中は動けず(canAct)、視点も操作できない。カメラの位置は演出が決める(UpdateCameraTransform)
  *   マルチでは、全員の演出が終わってゲームが始まるまで動けない(CS_PlayerIntroCamera.isMatchHeld。視点は動かせる)
+ *   ソロでは、オープニング・演出が終わってゲームが始まるまで、NPCのプレイヤーも動かない(CS_GameStartGate.isHeld)
+ *   ソロのオープニング(CS_PlayerOpening)は、TeleportTo・ReturnToSpawn・SetViewAnglesでプレイヤーを待つ位置へ移し、終わったら開始地点へ戻す
  *   視点操作(カメラ)は死亡中も継続する
  *   死亡中は水平方向の速度を毎回0にし、死亡時の勢いで滑り続けないようにしている(落下はする)
  * ・移動速度はCS_PlayerStats.currentMoveSpeed(暗躍ボーナス込み)を使う(実際の変更はCS_PlayerStats側で行う)
@@ -264,8 +266,9 @@ public class CS_Player : NetworkBehaviour
     private float _airMomentumDrag;    // 空中の勢いの減速率(毎秒e^(-減速率)の割合で弱める)。SAで放す時に渡され、勢いが0になれば0に戻る(EndSAMotion)
 
     public bool isControlled => _isControlled;          // このプレイヤーを自分(このマシン)が操作しているか(NPCはサーバーでtrue)
-    public bool canAct => _isControlled && !_isCarried && !_health.isDead && !isStunned && !isPlayingIntro && !CS_PlayerIntroCamera.isMatchHeld;   // 移動・攻撃してよいか(CS_PlayerAttackも参照)
+    public bool canAct => _isControlled && !_isCarried && !_health.isDead && !isStunned && !isPlayingIntro && !CS_PlayerIntroCamera.isMatchHeld && !CS_GameStartGate.isHeld;   // 移動・攻撃してよいか(CS_PlayerAttackも参照)
     public bool isPlayingIntro => _introCamera != null && _introCamera.isPlaying;   // スタート時のカメラの演出中か(自分のプレイヤーのみ。この間は動けない)
+    public float viewPitch => _pitch;   // 視点の上下の角度(度)
     public bool isStunned => _stun != null && _stun.isStunned;   // スタン中か(パリーされた時など。死亡中と同じく行動できない)
     public bool isHiding => _hide != null && _hide.isHiding;     // SAでハイドポイントへ飛んでいる最中か(操作しているマシンでだけ正しい)
     public bool isAttackLocked => _attack != null && _attack.isActionLocked;   // 通常攻撃の動けない時間か(この間は移動・ダッシュ・SA・ジャンプをしない)
@@ -850,6 +853,13 @@ public class CS_Player : NetworkBehaviour
     {
         if (_rigidbody.position.y >= _fallResetHeight) return false;
 
+        TeleportTo(_spawnPosition, _spawnRotation);
+        return true;
+    }
+
+    // 指定した位置・向きへその場で移す(勢いは消す)。オープニング(CS_PlayerOpening)・落ちた時の戻しで使う
+    public void TeleportTo(Vector3 position, Quaternion rotation)
+    {
         _isDashing = false;
         _jumpRequested = false;
         _lungeRemaining = 0f;
@@ -858,16 +868,30 @@ public class CS_Player : NetworkBehaviour
         // NetworkTransformのTeleportで、他の人の画面でも補間せずにその場へ移す(操作している側が位置の権威を持つ)
         if (IsSpawned && _networkTransform != null)
         {
-            _networkTransform.Teleport(_spawnPosition, _spawnRotation, transform.localScale);
+            _networkTransform.Teleport(position, rotation, transform.localScale);
         }
         else
         {
-            transform.SetPositionAndRotation(_spawnPosition, _spawnRotation);
+            transform.SetPositionAndRotation(position, rotation);
         }
 
-        _rigidbody.position = _spawnPosition;
-        _rigidbody.rotation = _spawnRotation;
-        return true;
+        _rigidbody.position = position;
+        _rigidbody.rotation = rotation;
+    }
+
+    // 操作を始めた時の位置・向きへ戻す(ソロのオープニングが終わった時に使う)
+    public void ReturnToSpawn()
+    {
+        TeleportTo(_spawnPosition, _spawnRotation);
+    }
+
+    // 視点の向き(左右・上下の角度。度)をその場で決める(演出用。まだ回していない入力の分は捨てる)
+    public void SetViewAngles(float yaw, float pitch)
+    {
+        _yaw = yaw;
+        _pitch = Mathf.Clamp(pitch, _minPitch, _maxPitch);
+        _smoothedLook = Vector2.zero;
+        ClearPendingLook();
     }
 
     // 落ちた時に戻す先として、今の位置と向きを覚えておく(操作を始める時に呼ぶ)

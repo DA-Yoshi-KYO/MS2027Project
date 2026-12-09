@@ -73,6 +73,7 @@ GameObject:
   - component: {fileID: 338409013222301893}
   - component: {fileID: 6719901807448412688}
   - component: {fileID: 5767155461765081608}
+  - component: {fileID: 6950183274615027413}
   - component: {fileID: 1004532188241099823}
   - component: {fileID: 7845246467344540114}
   - component: {fileID: 2612349614095301788}
@@ -83,6 +84,7 @@ GameObject:
   - component: {fileID: 4790209637242720914}
   - component: {fileID: 2584745050257508591}
   - component: {fileID: 3447263824247158469}
+  - component: {fileID: 8425183219256615090}
   m_Layer: 31
   m_Name: Player
   m_TagString: PlayerNoTransformation
@@ -240,6 +242,9 @@ MonoBehaviour:
   _maxPitch: 60
   _mouseSensitivity: 0.1
   _stickSensitivity: 180
+  _lookFollowTime: 0.05
+  _lookInertiaTime: 0.09
+  _lookInputHoldTime: 0.05
 --- !u!114 &4190031888519332874
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -406,6 +411,10 @@ MonoBehaviour:
   _animator: {fileID: 2742252736863820508}
   _locomotionDamping: 0.08
   _maxTrackedSpeed: 40
+  _sprintEnterRate: 0.3
+  _sprintExitRate: 0.05
+  _sprintExitDelay: 0.2
+  _sprintMinMoveRate: 0.3
   _blinkInterval: 0.1
   _stepHeight: 1
   _stepGroundLayers:
@@ -993,6 +1002,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerHide
   ShowTopMostFoldoutHeaderGroup: 1
   _pointHeight: 1
+  _lookAngle: 20
+  _lookDistance: 40
   _requiredVisibleRatio: 0.3
   _sightSampleCount: 3
   _sightSampleInset: 0.1
@@ -1409,6 +1420,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerSpecialEffectCue
   _font: {fileID: 11400000, guid: e30c1b888243f8b42930f1a1c3601a06, type: 2}
   _cutInTime: 0.9
+--- !u!114 &6950183274615027413
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1825699444668748530}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ab3b90864adc46b7925b223d58114df1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerSpecialVisualEffect
 --- !u!114 &1004532188241099823
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1687,6 +1710,19 @@ MonoBehaviour:
   _returnTime: 1
   _activePriority: 100
   _idlePriority: -100
+--- !u!114 &8425183219256615090
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1825699444668748530}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 42b76b7c32f048d478717a5776544fb5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerOpening
+  _waitPitch: 10
 --- !u!1 &3298430547158640491
 GameObject:
   m_ObjectHideFlags: 0

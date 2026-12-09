@@ -5,6 +5,7 @@
  * ------------------------------------------------
  * 2026-12-04 | 初回作成
  * 2026-12-04 | 床のすき間を通った時に、視線がカメラの高さへ飛んで、がくがくするのを直した
+ * 2026-12-06 | 視線を、動かせる範囲を塗りつぶすように動かす動きを追加した(標準にした。今までの動きはルートとして残す)
  * ================================================ */
 
 using System.Collections.Generic;
@@ -13,7 +14,9 @@ using UnityEngine;
 
 /// <summary>
 /// 防犯カメラ(警察陣営の防犯装置)のクラス。壁に貼り付けて置き、Z軸(青い矢印)を壁の外側へ向けて使う
-/// ・視線(地面の円)を、指定したルート(または向きと距離)で動かして監視する。カメラ自体は動かず、首だけを視線へ向ける
+/// ・視線(地面の円)を動かして監視する。カメラ自体は動かず、首だけを視線へ向ける
+///   動き方は2つ: 範囲を塗りつぶす(視線を動かせる範囲の中を、横に往復しながら手前から奥へ、奥から手前へ動く) /
+///   ルート(指定した点、または向きと距離で動く)
 /// ・視線を動かせる範囲には限界がある(カメラからの水平の距離と、正面からの角度)
 /// ・円の中にいて、レンズから見えるプレイヤーがいると、警察陣営を警戒状態にし、赤と青で点滅する(その後は青に戻る)
 /// ・見つけたプレイヤーが、視線を動かせる範囲にいる限り、円の中心に捉え続ける。範囲の外へ出る・物の陰に隠れる・
@@ -22,6 +25,15 @@ using UnityEngine;
 /// </summary>
 public class CS_SecurityCamera : MonoBehaviour, ISecurityChaser, ISecurityBeamSource
 {
+    /// <summary>
+    /// 視線の動き方
+    /// </summary>
+    public enum GazeMode
+    {
+        Area,   // 動かせる範囲を塗りつぶすように動く
+        Path,   // 指定したルート(または、向きと距離)で動く
+    }
+
     // 視線のルートの点を入れておく、子オブジェクトの名前(この子の、さらに子が、順に通る点になる)
     public const string routeRootName = "RoutePoints";
 
@@ -51,6 +63,9 @@ public class CS_SecurityCamera : MonoBehaviour, ISecurityChaser, ISecurityBeamSo
     private Vector3[] _route = null;
     private float[] _routeDistances = null;
 
+    // ルートが、最後から最初へ戻って周回するか(falseなら、端で折り返して往復する)
+    private bool _isRouteLoop = false;
+
     private int _syncId = 0;
 
     // 追跡中か
@@ -67,6 +82,19 @@ public class CS_SecurityCamera : MonoBehaviour, ISecurityChaser, ISecurityBeamSo
     private CSO_SecurityCameraData _data = null;
 
     [Header("＝＝＝ 視線の動き(置く場所ごとに設定) ＝＝＝")]
+    [SerializeField]
+    [Tooltip("範囲を塗りつぶす: 視線を動かせる範囲の中を、横に往復しながら、手前から奥へ・奥から手前へ動いて塗りつぶす(下の「視線を動かせる範囲」と大きさ・速さで決まる)\nルート: 下の「ルート」の設定で動く")]
+    private GazeMode _gazeMode = GazeMode.Area;
+
+    [SerializeField, Min(0.1f)]
+    [Tooltip("視線が動く速さ(m/秒)")]
+    private float _gazeSpeed = 3.0f;
+
+    [SerializeField, Min(0.5f)]
+    [Tooltip("視線の大きさ(地面の円の直径。m)")]
+    private float _diameter = 7.0f;
+
+    [Header("＝＝＝ ルート(動き方が「ルート」の時だけ) ＝＝＝")]
     [SerializeField, Min(0f)]
     [Tooltip("視線が往復する中心の、カメラから正面への水平の距離(m)")]
     private float _gazeForward = 8.0f;
@@ -79,17 +107,9 @@ public class CS_SecurityCamera : MonoBehaviour, ISecurityChaser, ISecurityBeamSo
     [Tooltip("視線が動く距離(m。中心を真ん中にして往復する。0なら動かない)")]
     private float _moveDistance = 8.0f;
 
-    [SerializeField, Min(0f)]
-    [Tooltip("視線が動く速さ(m/秒)")]
-    private float _gazeSpeed = 3.0f;
-
     [SerializeField]
     [Tooltip("複数の点を通るルートで動く時に、最後の点から最初の点へ戻って周回するか(オフなら往復)。ルートの点は、子の「RoutePoints」の、さらに子に並べる(2つ以上あれば、上の「動く向き・距離」は使わない)")]
     private bool _loopRoute = false;
-
-    [SerializeField, Min(0.5f)]
-    [Tooltip("視線の大きさ(地面の円の直径。m)")]
-    private float _diameter = 7.0f;
 
     [Header("＝＝＝ 視線を動かせる範囲 ＝＝＝")]
     [SerializeField, Min(1f)]
@@ -326,7 +346,7 @@ public class CS_SecurityCamera : MonoBehaviour, ISecurityChaser, ISecurityBeamSo
     private Vector3 GetRoutePoint(float travelled)
     {
         float length = _routeDistances[_routeDistances.Length - 1];
-        float distance = _loopRoute ? Mathf.Repeat(travelled, length) : Mathf.PingPong(travelled, length);
+        float distance = _isRouteLoop ? Mathf.Repeat(travelled, length) : Mathf.PingPong(travelled, length);
 
         for (int i = 1; i < _route.Length; i++)
         {
@@ -339,22 +359,42 @@ public class CS_SecurityCamera : MonoBehaviour, ISecurityChaser, ISecurityBeamSo
         return _route[_route.Length - 1];
     }
 
-    // 子の「RoutePoints」の、さらに子から、ルートを作る(2つ未満なら使わない)
+    // 視線のルートを作る(範囲を塗りつぶす動きなら、範囲から。ルートの動きなら、子の「RoutePoints」の、さらに子から。点が2つ未満なら使わない)
     private void BuildRoute()
     {
         _route = null;
+        _routeDistances = null;
+        _isRouteLoop = false;
+
+        if (_gazeMode == GazeMode.Area)
+        {
+            // 範囲を塗りつぶす経路は、最後が最初に戻る閉じた形なので、周回する
+            _isRouteLoop = true;
+            SetRoute(CS_SecurityCameraScan.Build(transform.position, transform.forward, _rangeRadius, _rangeAngle, _diameter));
+            return;
+        }
+
         Transform root = transform.Find(routeRootName);
         if (root == null || root.childCount < 2) return;
 
+        List<Vector3> points = new List<Vector3>();
         int count = _loopRoute ? root.childCount + 1 : root.childCount;
-        _route = new Vector3[count];
-        _routeDistances = new float[count];
-        for (int i = 0; i < count; i++)
-        {
-            _route[i] = root.GetChild(i % root.childCount).position;
-            if (i > 0) _routeDistances[i] = _routeDistances[i - 1] + Vector3.Distance(_route[i - 1], _route[i]);
-        }
-        if (_routeDistances[count - 1] <= 0.0f) _route = null;
+        for (int i = 0; i < count; i++) points.Add(root.GetChild(i % root.childCount).position);
+        _isRouteLoop = _loopRoute;
+        SetRoute(points);
+    }
+
+    // 点を順に結んだ線を、視線のルートにする(長さが無ければ使わない)
+    private void SetRoute(List<Vector3> points)
+    {
+        if (points.Count < 2) return;
+
+        float[] distances = new float[points.Count];
+        for (int i = 1; i < points.Count; i++) distances[i] = distances[i - 1] + Vector3.Distance(points[i - 1], points[i]);
+        if (distances[points.Count - 1] <= 0.0f) return;
+
+        _route = points.ToArray();
+        _routeDistances = distances;
     }
 
     private static double GetTime()
@@ -383,12 +423,31 @@ public class CS_SecurityCamera : MonoBehaviour, ISecurityChaser, ISecurityBeamSo
 
         Gizmos.color = new Color(1.0f, 0.9f, 0.3f, 0.9f);
         if (!Application.isPlaying) BuildRoute();
+        if (_gazeMode == GazeMode.Area && _route != null)
+        {
+            DrawScanGizmo(floorY + 0.1f);
+            return;
+        }
+
         float length = _route != null ? _routeDistances[_routeDistances.Length - 1] : _moveDistance;
         for (int i = 0; i <= 8; i++)
         {
             Vector3 point = GetPatrolPoint(_gazeSpeed > 0.0f ? length * i / 8.0f / _gazeSpeed : 0.0f, floorY);
             Gizmos.DrawWireSphere(point, 0.2f);
             if (i == 0 || i == 8) Gizmos.DrawWireSphere(point, _diameter * 0.5f);
+        }
+    }
+
+    // 範囲を塗りつぶす視線の経路を、床の高さで線にして表示する(最初の位置に、円も)
+    private void DrawScanGizmo(float height)
+    {
+        Vector3 previous = new Vector3(_route[0].x, height, _route[0].z);
+        Gizmos.DrawWireSphere(previous, _diameter * 0.5f);
+        for (int i = 1; i < _route.Length; i++)
+        {
+            Vector3 next = new Vector3(_route[i].x, height, _route[i].z);
+            Gizmos.DrawLine(previous, next);
+            previous = next;
         }
     }
 }

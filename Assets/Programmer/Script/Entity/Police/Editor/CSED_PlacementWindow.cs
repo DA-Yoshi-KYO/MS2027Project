@@ -5,6 +5,7 @@
  * ------------------------------------------------
  * 2026-11-16 | 初回作成
  * 2026-12-04 | 防犯カメラを置けるようにした
+ * 2026-12-06 | 防犯カメラの視線の動き(範囲を塗りつぶす・ルート)を選べるようにした
  * ================================================ */
 
 using UnityEditor;
@@ -162,7 +163,9 @@ public class CSED_PlacementWindow : EditorWindow
                 CSED_PlacementState.lightDiameter = Mathf.Max(1.0f, EditorGUILayout.FloatField("直径(m)", CSED_PlacementState.lightDiameter));
                 break;
             case CSED_PlacementState.Tool.Camera:
-                EditorGUILayout.HelpBox("取り付ける壁をクリックして置きます(青い矢印が壁の外側)。続けて床をクリックすると、視線が通るルートの点を足します(2つ以上。範囲の外は赤く表示されて置けません)。Enter または Esc で確定します。点を足さなければ、正面の先を左右に往復します", MessageType.Info);
+                EditorGUILayout.HelpBox(CSED_PlacementState.cameraMode == CS_SecurityCamera.GazeMode.Area
+                    ? "取り付ける壁をクリックして置きます(青い矢印が壁の外側)。視線は、動かせる範囲(扇形)の中を、横に往復しながら、手前から奥へ・奥から手前へ動いて、範囲を塗りつぶします。置く前に、扇形と視線の経路が表示されます"
+                    : "取り付ける壁をクリックして置きます(青い矢印が壁の外側)。続けて床をクリックすると、視線が通るルートの点を足します(2つ以上。範囲の外は赤く表示されて置けません)。Enter または Esc で確定します。点を足さなければ、正面の先を左右に往復します", MessageType.Info);
                 DrawCameraSettings();
                 break;
             case CSED_PlacementState.Tool.Delete:
@@ -374,6 +377,9 @@ public class CSED_PlacementWindow : EditorWindow
 
     private static void DrawCameraSettings()
     {
+        CSED_PlacementState.cameraMode = (CS_SecurityCamera.GazeMode)EditorGUILayout.Popup(new GUIContent("視線の動き", "範囲を塗りつぶす: 動かせる範囲の中を、横に往復しながら塗りつぶすように動く\nルート: 指定した点(または、正面の先の左右)を通って動く"), (int)CSED_PlacementState.cameraMode, new[] { "範囲を塗りつぶす", "ルート" });
+        bool isArea = CSED_PlacementState.cameraMode == CS_SecurityCamera.GazeMode.Area;
+
         CSED_PlacementState.cameraHeightAuto = EditorGUILayout.Toggle(new GUIContent("高さを揃える", "オンなら、下の床から「取り付ける高さ」の位置に付ける(その高さに壁が無ければ、クリックした高さ)。オフなら、クリックした高さ"), CSED_PlacementState.cameraHeightAuto);
         using (new EditorGUI.DisabledScope(!CSED_PlacementState.cameraHeightAuto))
         {
@@ -383,10 +389,16 @@ public class CSED_PlacementWindow : EditorWindow
         EditorGUILayout.Space();
         EditorGUILayout.LabelField("視線(次に置くカメラから反映。置いた後は、Inspectorで変える)", EditorStyles.boldLabel);
         CSED_PlacementState.cameraDiameter = Mathf.Max(0.5f, EditorGUILayout.FloatField(new GUIContent("大きさ(直径 m)", "視線の円の直径(ストリートライトの半分くらい)"), CSED_PlacementState.cameraDiameter));
-        CSED_PlacementState.cameraGazeSpeed = Mathf.Max(0.0f, EditorGUILayout.FloatField("動く速さ(m/秒)", CSED_PlacementState.cameraGazeSpeed));
-        CSED_PlacementState.cameraRangeRadius = Mathf.Max(1.0f, EditorGUILayout.FloatField(new GUIContent("動かせる距離(m)", "壁からの水平の距離の限界。この中にいるプレイヤーを追い続ける"), CSED_PlacementState.cameraRangeRadius));
-        CSED_PlacementState.cameraRangeAngle = EditorGUILayout.Slider(new GUIContent("動かせる角度(度)", "正面を中心にした、左右の角度の限界"), CSED_PlacementState.cameraRangeAngle, 10.0f, 360.0f);
+        CSED_PlacementState.cameraGazeSpeed = Mathf.Max(0.1f, EditorGUILayout.FloatField("動く速さ(m/秒)", CSED_PlacementState.cameraGazeSpeed));
+        CSED_PlacementState.cameraRangeRadius = Mathf.Max(1.0f, EditorGUILayout.FloatField(new GUIContent(isArea ? "範囲の距離(m)" : "動かせる距離(m)", "壁からの水平の距離の限界。この中にいるプレイヤーを追い続ける" + (isArea ? "。視線は、この範囲の中を塗りつぶすように動く" : "")), CSED_PlacementState.cameraRangeRadius));
+        CSED_PlacementState.cameraRangeAngle = EditorGUILayout.Slider(new GUIContent(isArea ? "範囲の角度(度)" : "動かせる角度(度)", "正面を中心にした、左右の角度の限界" + (isArea ? "。視線は、この範囲の中を塗りつぶすように動く" : "")), CSED_PlacementState.cameraRangeAngle, 10.0f, 360.0f);
 
+        if (!isArea) DrawCameraRouteSettings();
+    }
+
+    // 視線の動きが「ルート」の時の設定と、ルートの点を足している間の表示
+    private static void DrawCameraRouteSettings()
+    {
         EditorGUILayout.Space();
         EditorGUILayout.LabelField("ルートの点を足さない時(左右に往復)", EditorStyles.boldLabel);
         CSED_PlacementState.cameraGazeForward = Mathf.Max(0.0f, EditorGUILayout.FloatField(new GUIContent("中心までの距離(m)", "壁から、往復の中心までの水平の距離"), CSED_PlacementState.cameraGazeForward));

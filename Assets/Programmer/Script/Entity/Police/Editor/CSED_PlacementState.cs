@@ -5,6 +5,7 @@
  * ------------------------------------------------
  * 2026-11-16 | 初回作成
  * 2026-12-04 | 防犯カメラを置けるようにした
+ * 2026-12-06 | 防犯カメラの視線の動き(範囲を塗りつぶす・ルート)を選べるようにした
  * ================================================ */
 
 using System.Collections.Generic;
@@ -305,6 +306,13 @@ public static class CSED_PlacementState
     }
 
     // ---- 防犯カメラ ----
+
+    // 視線の動き方(範囲を塗りつぶす / ルート)
+    public static CS_SecurityCamera.GazeMode cameraMode
+    {
+        get => (CS_SecurityCamera.GazeMode)EditorPrefs.GetInt(_prefix + "CameraMode", (int)CS_SecurityCamera.GazeMode.Area);
+        set => EditorPrefs.SetInt(_prefix + "CameraMode", (int)value);
+    }
 
     // カメラを、床から決まった高さに取り付けるか(falseなら、クリックした点の高さ)
     public static bool cameraHeightAuto

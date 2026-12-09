@@ -6,6 +6,7 @@
  * 2026-11-16 | 初回作成
  * 2026-12-04 | 防犯カメラを置けるようにした
  * 2026-12-06 | 防犯カメラの視線の動き(範囲を塗りつぶす・ルート)を選べるようにした
+ * 2026-12-09 | 「調整」の道具を足した
  * ================================================ */
 
 using System.Collections.Generic;
@@ -35,6 +36,7 @@ public static class CSED_PlacementState
         Laser,          // 防犯レーザーを置く(始点と終点の2クリック)
         Light,          // ストリートライトを置く(クリックするたびに、経路の点を足す)
         Camera,         // 防犯カメラを置く(壁をクリック。続けて床をクリックすると、視線のルートの点を足す)
+        EditRoute,      // 置いてある警察・ドローンの巡回ポイントを直す(点をドラッグで動かす・線の「+」で足す・Ctrl+クリックで消す)
         Delete,         // 置いた物を消す
     }
 
@@ -508,6 +510,7 @@ public static class CSED_PlacementState
     /// </summary>
     public static bool isWorking => activeFollower != null || activeSquad != null || activeDrone != null || activeLight != null || activeCamera != null || activeLaser != null || hasPendingStart;
 
+
     // ---- 置いた物の一覧(プレハブへ反映するために覚えておく。スクリプトを再読み込みすると、空になる) ----
 
     private static readonly List<GameObject> _created = new List<GameObject>();
@@ -526,5 +529,20 @@ public static class CSED_PlacementState
     public static void ClearCreated()
     {
         _created.Clear();
+        _edited.Clear();
+    }
+
+    // 「調整」で、点を動かした・足した・消したルート(動かした点・消した点も、プレハブへ反映するために覚えておく)
+    private static readonly List<Transform> _edited = new List<Transform>();
+
+    public static void RememberEdited(Transform route)
+    {
+        if (route != null && !_edited.Contains(route)) _edited.Add(route);
+    }
+
+    public static List<Transform> GetEdited()
+    {
+        _edited.RemoveAll(route => route == null);
+        return new List<Transform>(_edited);
     }
 }

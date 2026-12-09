@@ -56,6 +56,14 @@ button:disabled { opacity: .45; cursor: default; }
 #list textarea { width: 100%; min-height: 44px; resize: vertical; padding: 5px 6px; border: 1px solid var(--line); border-radius: 3px; font: inherit; }
 #list .btns { display: flex; gap: 6px; }
 #list .btns button { padding: 3px 8px; font-size: 12px; }
+button.danger { padding: 6px 10px; border: 1px solid var(--close); background: #fff; color: var(--close); border-radius: 4px; font: inherit; cursor: pointer; }
+button.danger.solid { background: var(--close); color: #fff; }
+.chk .sw { width: 12px; height: 12px; border-radius: 2px; flex: none; }
+dialog { border: 1px solid var(--line); border-top: 4px solid var(--close); border-radius: 6px; padding: 18px 20px; width: min(420px, 90vw); background: var(--panel); color: var(--ink); font: inherit; }
+dialog::backdrop { background: rgba(20,23,28,.55); }
+dialog h2 { margin: 0 0 8px; font-size: 16px; }
+dialog p { margin: 0 0 8px; }
+dialog .row { justify-content: flex-end; margin-top: 14px; }
 .empty { color: var(--muted); }
 .note { color: var(--muted); font-size: 12px; }
 @media (max-width: 760px) { main { grid-template-columns: 1fr; grid-template-rows: 55vh auto; } aside { border-left: 0; border-top: 1px solid var(--line); } }
@@ -86,10 +94,19 @@ button:disabled { opacity: .45; cursor: default; }
         <label for="width">通路の幅</label><input type="number" id="width" min="1" max="20" step="0.5" value="3"><span>m</span>
         <span class="note">（通れるようにする・閉じる）</span>
       </div>
+      <div class="row">
+        <button class="danger" id="delSel" disabled>選んだ形を消す</button>
+        <button class="danger" id="delAll" disabled>全部消す…</button>
+      </div>
       <p class="note" style="margin:0" id="toolNote">線・四角はドラッグで描きます。選んだ指示は Delete で消せます。</p>
     </section>
     <section>
       <h2>表示</h2>
+      <div class="row" role="group" aria-label="置いた道具の表示">
+        <label class="chk"><input type="checkbox" data-show="open" checked><span class="sw" style="background:var(--open)"></span>通れるようにする</label>
+        <label class="chk"><input type="checkbox" data-show="close" checked><span class="sw" style="background:var(--close)"></span>路地を閉じる</label>
+        <label class="chk"><input type="checkbox" data-show="space" checked><span class="sw" style="background:var(--space)"></span>悪人のスペース</label>
+      </div>
       <div class="row">
         <label class="chk"><input type="checkbox" id="l-villain" checked>今の悪人</label>
         <label class="chk"><input type="checkbox" id="l-police" checked>警察の巡回</label>
@@ -128,6 +145,12 @@ button:disabled { opacity: .45; cursor: default; }
     </section>
   </aside>
 </main>
+<dialog id="clearDlg" aria-labelledby="clearTitle">
+  <h2 id="clearTitle">置いた道具を全部消しますか？</h2>
+  <p id="clearText"></p>
+  <p class="note">残しておきたい時は、先に「作業を保存」をしてください。消した直後なら Ctrl+Z で戻せます（ページを閉じると戻せません）。</p>
+  <div class="row"><button class="sub" id="clearNo" autofocus>やめる</button><button class="danger solid" id="clearYes">全部消す</button></div>
+</dialog>
 <script>
 // ===== データ(build.jsが埋め込む) =====
 const MAP_SRC = "__MAP__";
@@ -145,22 +168,32 @@ const STORE_KEY = "alley-planner-work-v1";
 // memos: 指示のメモ。指示の一番古い形のidをキーにする(まとまる・分かれると付け替える)
 let marks = [];        // {id, type, a:[x,z], b:[x,z], width}
 let memos = {};
-let selected = null;   // 選んでいる形
+let picked = [];       // 選んでいる形(範囲選択では複数)
+let selected = null;   // 1つだけ選んでいる時の形(端のつまみを出す)
+const shown = { open: true, close: true, space: true };   // 種類ごとの表示
+function pick(parts) {
+  picked = parts; selected = parts.length === 1 ? parts[0] : null;
+  const b = document.getElementById("delSel"); b.disabled = !parts.length; b.textContent = parts.length > 1 ? `選んだ形を消す（${parts.length}）` : "選んだ形を消す";
+}
 let tool = "select";
 const undo = [];
-const view = { s: 1, ox: 0, oy: 0 };   // 画面のピクセル = ワールドm * s + オフセット(z は上が+)
+const view = { s: 1, ox: 0, oy: 0 };   // ワールド座標から画面への変換は toScreen
 const img = new Image();
 const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
 const stage = document.getElementById("stage");
 const FONT = () => getComputedStyle(document.body).fontFamily;
 
 // ===== 座標 =====
-const toWorld = (sx, sy) => [(sx - view.ox) / view.s, -(sy - view.oy) / view.s];
+const DIR = -1;   // 地図の向き: -1 = 180度回した向き(zは下が+) / 1 = 元の向き(zは上が+)。保存する座標は変わらない
+const toScreen = (v, x, z) => [x * v.s * DIR + v.ox, -z * v.s * DIR + v.oy];
+const toWorld = (sx, sy) => [(sx - view.ox) / view.s * DIR, -(sy - view.oy) / view.s * DIR];
+// 四角の画面での位置(左上のx, y, 幅, 高さ)
+function screenRect(S, p) { const a = S(...p.a), b = S(...p.b); return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])]; }
 function fit(x0, z0, x1, z1) {
   const w = stage.clientWidth, h = stage.clientHeight, pad = 30;
   view.s = Math.min((w - pad * 2) / (x1 - x0), (h - pad * 2) / (z1 - z0));
-  view.ox = w / 2 - (x0 + x1) / 2 * view.s;
-  view.oy = h / 2 + (z0 + z1) / 2 * view.s;
+  view.ox = w / 2 - (x0 + x1) / 2 * view.s * DIR;
+  view.oy = h / 2 + (z0 + z1) / 2 * view.s * DIR;
   draw();
 }
 const LIFE = [40, -320, 320, 170];
@@ -207,6 +240,14 @@ function computeGroups() {
   groups.forEach((g, i) => { g.num = i + 1; g.memo = memos[g.id] || ""; });
   return groups;
 }
+// 範囲(ワールド座標の四角)に少しでも入っているか
+function inRange(m, [x0, z0, x1, z1]) {
+  const [a, b, c, d] = box(m);
+  if (m.type === "space") return a <= x1 && c >= x0 && b <= z1 && d >= z0;
+  if (m.a[0] >= x0 && m.a[0] <= x1 && m.a[1] >= z0 && m.a[1] <= z1) return true;
+  const q = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+  return q.some((p, i) => segSeg(m.a, m.b, p, q[(i + 1) % 4]) <= (+m.width || 3) / 2);
+}
 function groupBox(g) {
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
   for (const p of g.parts) { const pad = p.type === "space" ? 0 : (+p.width || 3) / 2; const [a, b, c, d] = box(p); x0 = Math.min(x0, a - pad); z0 = Math.min(z0, b - pad); x1 = Math.max(x1, c + pad); z1 = Math.max(z1, d + pad); }
@@ -247,23 +288,24 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 function validMark(m) { return m && KIND[m.type] && Array.isArray(m.a) && Array.isArray(m.b) && m.a.length === 2 && m.b.length === 2 && m.a.concat(m.b).every(Number.isFinite); }
 function pushUndo() { undo.push(JSON.stringify({ marks, memos })); if (undo.length > 100) undo.shift(); }
 let groups = [];
-function changed() { groups = computeGroups(); persist(); renderList(); draw(); }
+function changed() { groups = computeGroups(); document.getElementById("delAll").disabled = !marks.length; persist(); renderList(); draw(); }
 
 // ===== 描画(画面と書き出しで共通) =====
 const layer = document.createElement("canvas"), lc = layer.getContext("2d");
 function drawScene(c, v, opts) {
-  const S = (x, z) => [x * v.s + v.ox, -z * v.s + v.oy];
+  const S = (x, z) => toScreen(v, x, z);
   const dpr = opts.dpr || 1, W = c.canvas.width / dpr, H = c.canvas.height / dpr;
   c.fillStyle = "#14171c"; c.fillRect(0, 0, W, H);
   // 地図
-  const [mx, my] = S(B.x0, B.z0 + B.size);
+  const [mx, my] = S(B.x0 + B.size / 2, B.z0 + B.size / 2), ms = B.size * v.s;
   c.imageSmoothingEnabled = v.s < 4;
-  if (img.complete && img.naturalWidth) c.drawImage(img, mx, my, B.size * v.s, B.size * v.s);
+  if (img.complete && img.naturalWidth) { c.save(); c.translate(mx, my); c.scale(DIR, DIR); c.drawImage(img, -ms / 2, -ms / 2, ms, ms); c.restore(); }
   c.imageSmoothingEnabled = true;
   const font = FONT();
   // 目盛り(10m・50m)
   if (opts.grid) {
-    const wx0 = -v.ox / v.s, wz1 = v.oy / v.s, wx1 = (W - v.ox) / v.s, wz0 = -(H - v.oy) / v.s;
+    const xs = [-v.ox / v.s * DIR, (W - v.ox) / v.s * DIR], zs = [v.oy / v.s * DIR, -(H - v.oy) / v.s * DIR];
+    const wx0 = Math.min(...xs), wx1 = Math.max(...xs), wz0 = Math.min(...zs), wz1 = Math.max(...zs);
     const step = v.s > 4 ? 10 : 50;
     c.lineWidth = 1;
     for (let x = Math.ceil(wx0 / step) * step; x <= wx1; x += step) { const [sx] = S(x, 0); c.strokeStyle = x % 50 === 0 ? "rgba(47,93,138,.38)" : "rgba(47,93,138,.16)"; c.beginPath(); c.moveTo(sx + .5, 0); c.lineTo(sx + .5, H); c.stroke(); }
@@ -299,10 +341,11 @@ function drawScene(c, v, opts) {
     }
   }
   // 指示(まとまりごと)
-  const list = opts.draft ? [...groups, { id: "draft", type: opts.draft.type, parts: [opts.draft], num: groups.length + 1, draft: true }] : groups;
+  const visible = groups.filter(g => shown[g.type]);
+  const list = opts.draft ? [...visible, { id: "draft", type: opts.draft.type, parts: [opts.draft], num: groups.length + 1, draft: true }] : visible;
   for (const g of list) drawGroup(c, S, v, g, W, H, dpr);
   // 選んでいる形の輪郭
-  if (opts.selected) outlinePart(c, S, v, opts.selected);
+  for (const p of opts.picked || []) outlinePart(c, S, v, p);
   for (const g of list) drawLabel(c, S, g, font);
   // 選んでいる形の端のつまみ(ドラッグで大きさ・向きを変える)
   if (opts.selected && opts.handles) for (const h of handlesOf(opts.selected)) {
@@ -320,7 +363,7 @@ function handlesOf(p) {
 function hitHandle(sx, sy) {
   if (!selected) return null;
   for (const h of handlesOf(selected)) {
-    const hx = h.x * view.s + view.ox, hy = -h.z * view.s + view.oy;
+    const [hx, hy] = toScreen(view, h.x, h.z);
     if (Math.abs(sx - hx) <= 8 && Math.abs(sy - hy) <= 8) return h;
   }
   return null;
@@ -340,7 +383,7 @@ function drawGroup(c, S, v, g, W, H, dpr) {
   lc.setTransform(dpr, 0, 0, dpr, 0, 0);
   lc.clearRect(0, 0, W, H);
   if (g.type === "space") {
-    const rects = g.parts.map(p => { const [x0, y0] = S(Math.min(p.a[0], p.b[0]), Math.max(p.a[1], p.b[1])), [x1, y1] = S(Math.max(p.a[0], p.b[0]), Math.min(p.a[1], p.b[1])); return [x0, y0, x1 - x0, y1 - y0]; });
+    const rects = g.parts.map(p => screenRect(S, p));
     lc.fillStyle = k.color; for (const r of rects) lc.fillRect(r[0] - 2, r[1] - 2, r[2] + 4, r[3] + 4);
     lc.fillStyle = k.fill; for (const r of rects) lc.fillRect(...r);
     // 斜線
@@ -379,7 +422,7 @@ function drawGroup(c, S, v, g, W, H, dpr) {
 }
 function outlinePart(c, S, v, p) {
   c.save(); c.strokeStyle = "#2f5d8a"; c.lineWidth = 2; c.setLineDash([5, 3]);
-  if (p.type === "space") { const [x0, y0] = S(Math.min(p.a[0], p.b[0]), Math.max(p.a[1], p.b[1])), [x1, y1] = S(Math.max(p.a[0], p.b[0]), Math.min(p.a[1], p.b[1])); c.strokeRect(x0 - 4, y0 - 4, x1 - x0 + 8, y1 - y0 + 8); }
+  if (p.type === "space") { const [x, y, w, h] = screenRect(S, p); c.strokeRect(x - 4, y - 4, w + 8, h + 8); }
   else { const w = Math.max(3, (+p.width || 3) * v.s) + 10; c.lineWidth = 2; c.lineCap = "round"; const a = S(p.a[0], p.a[1]), b = S(p.b[0], p.b[1]); const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / L * w / 2, ny = (b[0] - a[0]) / L * w / 2; c.beginPath(); c.moveTo(a[0] + nx, a[1] + ny); c.lineTo(b[0] + nx, b[1] + ny); c.moveTo(a[0] - nx, a[1] - ny); c.lineTo(b[0] - nx, b[1] - ny); c.stroke(); }
   c.restore();
 }
@@ -399,12 +442,18 @@ function drawLabel(c, S, g, font) {
   }
 }
 
-let draft = null;
+let draft = null, drag = null, spaceDown = false;
 function draw() {
   const dpr = window.devicePixelRatio || 1, w = stage.clientWidth, h = stage.clientHeight;
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  drawScene(ctx, view, { dpr, grid: lGrid.checked, sector: lSector.checked, police: lPolice.checked, villain: lVillain.checked, selected, draft, handles: !draft });
+  drawScene(ctx, view, { dpr, grid: lGrid.checked, sector: lSector.checked, police: lPolice.checked, villain: lVillain.checked, picked, selected, draft, handles: !draft });
+  // 範囲選択の枠
+  if (drag && drag.kind === "range") {
+    const x = Math.min(drag.sx, drag.ex), y = Math.min(drag.sy, drag.ey), rw = Math.abs(drag.ex - drag.sx), rh = Math.abs(drag.ey - drag.sy);
+    ctx.fillStyle = "rgba(47,93,138,.16)"; ctx.fillRect(x, y, rw, rh);
+    ctx.strokeStyle = "#2f5d8a"; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.strokeRect(x, y, rw, rh); ctx.setLineDash([]);
+  }
 }
 
 // ===== 一覧 =====
@@ -419,13 +468,14 @@ function renderSize(p) {
 }
 function renderList() {
   listEl.textContent = "";
+  const visible = groups.filter(g => shown[g.type]);   // 非表示の種類は、一覧(メモ)にも出さない
   document.getElementById("empty").hidden = groups.length > 0;
-  document.getElementById("count").textContent = groups.length ? `（${groups.length}）` : "";
-  const selGroup = selected ? groupOf(selected) : null;
-  for (const g of groups) {
+  document.getElementById("count").textContent = !groups.length ? "" : visible.length < groups.length ? `（${groups.length}件中 ${visible.length}件を表示）` : `（${groups.length}）`;
+  const selGroups = new Set(picked.map(groupOf));
+  for (const g of visible) {
     const li = document.createElement("li");
     li.style.borderLeftColor = KIND[g.type].color;
-    if (g === selGroup) li.className = "sel";
+    li.classList.toggle("sel", selGroups.has(g));
     const head = document.createElement("div"); head.className = "head";
     const num = document.createElement("span"); num.className = "num"; num.textContent = g.num;
     const kind = document.createElement("span"); kind.className = "kind"; kind.textContent = KIND[g.type].name; kind.style.color = KIND[g.type].color;
@@ -433,7 +483,7 @@ function renderList() {
     head.append(num, kind, size);
     const memo = document.createElement("textarea"); memo.id = "memo-" + g.id; memo.placeholder = "デザイナーへのメモ（例: 幅を4mに広げる / ここに5人並べる）"; memo.value = g.memo;
     memo.addEventListener("input", () => { memos[g.id] = memo.value; g.memo = memo.value; persist(); });
-    memo.addEventListener("focus", () => { selected = g.parts[0]; draw(); for (const el of listEl.children) el.classList.toggle("sel", el === li); });
+    memo.addEventListener("focus", () => { pick([g.parts[0]]); draw(); for (const el of listEl.children) el.classList.toggle("sel", el === li); });
     const btns = document.createElement("div"); btns.className = "btns";
     if (g.type !== "space") {
       const wl = document.createElement("label"); wl.textContent = "幅"; wl.htmlFor = "w-" + g.id;
@@ -442,9 +492,9 @@ function renderList() {
       btns.append(wl, wi, document.createTextNode("m"));
     }
     const go = document.createElement("button"); go.className = "sub"; go.textContent = "地図で見る";
-    go.addEventListener("click", () => { selected = g.parts[0]; const [x0, z0, x1, z1] = groupBox(g), pad = 20; fit(x0 - pad, z0 - pad, x1 + pad, z1 + pad); renderList(); });
+    go.addEventListener("click", () => { pick([g.parts[0]]); const [x0, z0, x1, z1] = groupBox(g), pad = 20; fit(x0 - pad, z0 - pad, x1 + pad, z1 + pad); renderList(); });
     const del = document.createElement("button"); del.className = "sub"; del.textContent = "消す";
-    del.addEventListener("click", () => { pushUndo(); marks = marks.filter(o => !g.parts.includes(o)); if (selected && g.parts.includes(selected)) selected = null; changed(); });
+    del.addEventListener("click", () => { pushUndo(); marks = marks.filter(o => !g.parts.includes(o)); pick(picked.filter(p => !g.parts.includes(p))); changed(); });
     btns.append(go, del);
     li.append(head, memo, btns);
     listEl.append(li);
@@ -455,8 +505,25 @@ function renderList() {
 const lVillain = document.getElementById("l-villain"), lPolice = document.getElementById("l-police"), lSector = document.getElementById("l-sector"), lGrid = document.getElementById("l-grid");
 const widthIn = document.getElementById("width"), exTitle = document.getElementById("exTitle");
 for (const el of [lVillain, lPolice, lSector, lGrid]) el.addEventListener("change", draw);
+function setShown(type, on) {
+  shown[type] = on; document.querySelector(`[data-show="${type}"]`).checked = on;
+  if (!on) pick(picked.filter(p => p.type !== type));
+}
+document.querySelectorAll("[data-show]").forEach(el => el.addEventListener("change", () => { setShown(el.dataset.show, el.checked); renderList(); draw(); }));
+function deletePicked() { if (!picked.length) return; pushUndo(); marks = marks.filter(o => !picked.includes(o)); pick([]); changed(); }
+document.getElementById("delSel").addEventListener("click", deletePicked);
+// 全部消す(警告を出してから)
+const clearDlg = document.getElementById("clearDlg");
+document.getElementById("delAll").addEventListener("click", () => {
+  const counts = Object.keys(KIND).map(k => [k, groups.filter(g => g.type === k).length]).filter(([, n]) => n);
+  const hiddenToo = counts.some(([k]) => !shown[k]);
+  document.getElementById("clearText").textContent = `指示 ${groups.length}件（${counts.map(([k, n]) => `${KIND[k].name} ${n}`).join("・")}）と、そのメモがすべて消えます。` + (hiddenToo ? "今は非表示にしている指示も消えます。" : "");
+  clearDlg.showModal();
+});
+document.getElementById("clearNo").addEventListener("click", () => clearDlg.close());
+document.getElementById("clearYes").addEventListener("click", () => { clearDlg.close(); pushUndo(); marks = []; memos = {}; pick([]); changed(); });
 const toolNotes = {
-  select: "形をクリックで選び、ドラッグで動かします（Shift＋ドラッグで指示ごと）。選んだ形の端の白い四角をドラッグすると、長さ・向き・大きさを変えられます（どの道具でも動かせます）。Delete で選んだ形を消せます。",
+  select: "形をクリックで選び、ドラッグで動かします（Shift＋ドラッグで指示ごと）。何もない所からドラッグすると、囲んだ形をまとめて選べます（Shiftで追加）。まとめて動かす・消すこともできます。選んだ形の端の白い四角をドラッグすると、長さ・向き・大きさを変えられます（どの道具でも動かせます）。Delete で選んだ形を消せます。",
   open: "通れるようにしたい路地に沿ってドラッグします（幅は上の値）。触れた線は1つの指示にまとまります。描いた形の端の白い四角は、どの道具でもドラッグで動かせます。",
   close: "閉じたい路地を横切るようにドラッグします（幅は上の値）。触れた線は1つの指示にまとまります。描いた形の端の白い四角は、どの道具でもドラッグで動かせます。",
   space: "悪人を置くスペースの四角をドラッグで描きます。重なった四角は1つの指示にまとまります。描いた形の端の白い四角は、どの道具でもドラッグで動かせます。",
@@ -472,12 +539,12 @@ function hit(wx, wz) {
   const tol = 6 / view.s;
   for (let i = marks.length - 1; i >= 0; i--) {
     const m = marks[i];
+    if (!shown[m.type]) continue;
     if (m.type === "space") { const [a, b, c, d] = box(m); if (wx >= a - tol && wx <= c + tol && wz >= b - tol && wz <= d + tol) return m; }
     else if (pointSeg([wx, wz], m.a, m.b) <= (+m.width || 3) / 2 + tol) return m;
   }
   return null;
 }
-let drag = null, spaceDown = false;
 stage.addEventListener("contextmenu", e => e.preventDefault());
 stage.addEventListener("pointerdown", e => {
   stage.setPointerCapture(e.pointerId);
@@ -488,14 +555,20 @@ stage.addEventListener("pointerdown", e => {
   if (h) { pushUndo(); drag = { kind: "handle", p: selected, key: h.key, moved: false }; return; }
   if (tool === "select") {
     const m = hit(wx, wz);
-    selected = m; renderList();
     if (m) {
-      pushUndo();
-      const moving = e.shiftKey ? groupOf(m).parts : [m];
-      drag = { kind: "move", parts: moving.map(p => ({ p, a: [...p.a], b: [...p.b] })), wx, wz, moved: false };
-    } else drag = { kind: "pan", sx, sy, ox: view.ox, oy: view.oy };
+      const many = picked.length > 1 && picked.includes(m);   // まとめて選んだ形の1つをつかんだら、全部動かす
+      if (!many) pick([m]);
+      renderList(); pushUndo();
+      const moving = many ? picked : e.shiftKey ? groupOf(m).parts : [m];
+      drag = { kind: "move", parts: moving.map(p => ({ p, a: [...p.a], b: [...p.b] })), wx, wz, m, moved: false };
+    } else {
+      const base = e.shiftKey ? picked : [];
+      pick(base); renderList();
+      drag = { kind: "range", sx, sy, ex: sx, ey: sy, wx, wz, base };
+    }
     draw(); return;
   }
+  if (!shown[tool]) { setShown(tool, true); renderList(); }   // 非表示の種類を描き始めたら、表示に戻す
   drag = { kind: "draw", a: [r1(wx), r1(wz)] };
   draft = { id: "draft", type: tool, a: drag.a, b: drag.a, width: +widthIn.value || 3 };
 });
@@ -513,6 +586,11 @@ stage.addEventListener("pointermove", e => {
     drag.moved = true; groups = computeGroups(); renderSize(drag.p); draw(); return;
   }
   if (drag.kind === "pan") { view.ox = drag.ox + sx - drag.sx; view.oy = drag.oy + sy - drag.sy; draw(); }
+  else if (drag.kind === "range") {
+    drag.ex = sx; drag.ey = sy;
+    const area = [Math.min(drag.wx, wx), Math.min(drag.wz, wz), Math.max(drag.wx, wx), Math.max(drag.wz, wz)];
+    pick(marks.filter(p => drag.base.includes(p) || (shown[p.type] && inRange(p, area)))); draw();
+  }
   else if (drag.kind === "move") {
     const dx = wx - drag.wx, dz = wz - drag.wz;
     for (const q of drag.parts) { q.p.a = [r1(q.a[0] + dx), r1(q.a[1] + dz)]; q.p.b = [r1(q.b[0] + dx), r1(q.b[1] + dz)]; }
@@ -523,25 +601,27 @@ stage.addEventListener("pointerup", () => {
   if (!drag) return;
   if (drag.kind === "draw" && draft) {
     const ok = draft.type === "space" ? Math.abs(draft.b[0] - draft.a[0]) >= 1 && Math.abs(draft.b[1] - draft.a[1]) >= 1 : len(draft) >= 1;
-    if (ok) { pushUndo(); const m = { ...draft, id: newId() }; marks.push(m); selected = m; }
+    if (ok) { pushUndo(); const m = { ...draft, id: newId() }; marks.push(m); pick([m]); }
     draft = null; changed();
   } else if (drag.kind === "move" || drag.kind === "handle") {
-    if (drag.kind === "handle" && drag.p.type !== "space" && len(drag.p) < 1) { const prev = undo.pop(); const d = JSON.parse(prev); marks = d.marks; memos = d.memos; selected = null; }   // 短すぎる線は元に戻す
-    if (drag.moved) changed(); else undo.pop();
+    if (drag.kind === "handle" && drag.p.type !== "space" && len(drag.p) < 1) { const prev = undo.pop(); const d = JSON.parse(prev); marks = d.marks; memos = d.memos; pick([]); }   // 短すぎる線は元に戻す
+    if (drag.moved) changed();
+    else { undo.pop(); if (drag.kind === "move" && picked.length > 1) { pick([drag.m]); renderList(); draw(); } }   // 動かさずに離したら、その形だけを選ぶ
   }
-  drag = null; stage.classList.remove("panning");
+  const ranged = drag.kind === "range";
+  drag = null; if (ranged) { renderList(); draw(); } stage.classList.remove("panning");
 });
 stage.addEventListener("wheel", e => {
   e.preventDefault();
   const r = stage.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top, [wx, wz] = toWorld(sx, sy);
   view.s = Math.min(40, Math.max(0.5, view.s * Math.exp(-e.deltaY * 0.0015)));
-  view.ox = sx - wx * view.s; view.oy = sy + wz * view.s; draw();
+  view.ox = sx - wx * view.s * DIR; view.oy = sy + wz * view.s * DIR; draw();
 }, { passive: false });
 window.addEventListener("keydown", e => {
-  if (e.target.matches("input, textarea, select")) return;
+  if (clearDlg.open || e.target.matches("input:not([type=checkbox]), textarea, select")) return;
   if (e.code === "Space") { spaceDown = true; stage.classList.add("pan"); e.preventDefault(); }
-  if ((e.key === "Delete" || e.key === "Backspace") && selected) { pushUndo(); marks = marks.filter(o => o !== selected); selected = null; changed(); }
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { const prev = undo.pop(); if (prev) { const d = JSON.parse(prev); marks = d.marks; memos = d.memos; selected = null; changed(); } e.preventDefault(); }
+  if ((e.key === "Delete" || e.key === "Backspace") && !drag) deletePicked();
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !drag) { const prev = undo.pop(); if (prev) { const d = JSON.parse(prev); marks = d.marks; memos = d.memos; pick([]); changed(); } e.preventDefault(); }
   const keys = { "1": "select", "2": "open", "3": "close", "4": "space" }; if (keys[e.key]) setTool(keys[e.key]);
 });
 window.addEventListener("keyup", e => { if (e.code === "Space") { spaceDown = false; stage.classList.remove("pan"); } });
@@ -575,7 +655,7 @@ document.getElementById("openFile").addEventListener("change", async e => {
     } else throw new Error("路地プランナーの作業ファイルではありません");
     pushUndo(); marks = next; memos = nextMemos;
     if (d.title) exTitle.value = d.title;
-    selected = null; changed();
+    pick([]); for (const k in shown) setShown(k, true); changed();
   } catch (err) { document.getElementById("toolNote").textContent = "作業ファイルを開けませんでした: " + err.message; }
   e.target.value = "";
 });
@@ -583,11 +663,12 @@ document.getElementById("openFile").addEventListener("change", async e => {
 // ===== 画像で書き出す =====
 document.getElementById("export").addEventListener("click", () => {
   const range = document.getElementById("exRange").value;
+  const exGroups = groups.filter(g => shown[g.type]);   // 非表示の種類は画像にも出さない(番号は変えない)
   let x0, z0, x1, z1;
   if (range === "all") [x0, z0, x1, z1] = [B.x0, B.z0, B.x0 + B.size, B.z0 + B.size];
-  else if (range === "life" || (range === "marks" && !groups.length)) [x0, z0, x1, z1] = LIFE;
-  else if (range === "view") { const a = toWorld(0, stage.clientHeight), b = toWorld(stage.clientWidth, 0); [x0, z0, x1, z1] = [a[0], a[1], b[0], b[1]]; }
-  else { const bs = groups.map(groupBox); [x0, z0, x1, z1] = [Math.min(...bs.map(b => b[0])) - 30, Math.min(...bs.map(b => b[1])) - 30, Math.max(...bs.map(b => b[2])) + 30, Math.max(...bs.map(b => b[3])) + 30]; }
+  else if (range === "life" || (range === "marks" && !exGroups.length)) [x0, z0, x1, z1] = LIFE;
+  else if (range === "view") { const a = toWorld(0, stage.clientHeight), b = toWorld(stage.clientWidth, 0); [x0, z0, x1, z1] = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]; }
+  else { const bs = exGroups.map(groupBox); [x0, z0, x1, z1] = [Math.min(...bs.map(b => b[0])) - 30, Math.min(...bs.map(b => b[1])) - 30, Math.max(...bs.map(b => b[2])) + 30, Math.max(...bs.map(b => b[3])) + 30]; }
   // 地図は1mを最大6ピクセル(長い辺が2400ピクセルまで)で描く。右に凡例と一覧を付ける
   const s = Math.min(6, 2400 / Math.max(x1 - x0, z1 - z0));
   const mapW = Math.round((x1 - x0) * s), mapH = Math.round((z1 - z0) * s);
@@ -595,7 +676,7 @@ document.getElementById("export").addEventListener("click", () => {
   const tmp = document.createElement("canvas").getContext("2d");
   tmp.font = "15px " + font;
   const wrap = (text, w) => { const out = []; for (const para of String(text || "").split("\n")) { let line = ""; for (const ch of para) { if (tmp.measureText(line + ch).width > w) { out.push(line); line = ch; } else line += ch; } out.push(line); } return out; };
-  const items = groups.map(g => ({ g, lines: wrap(g.memo || "（メモなし）", panelW - 70) }));
+  const items = exGroups.map(g => ({ g, lines: wrap(g.memo || "（メモなし）", panelW - 70) }));
   const listH = 190 + items.reduce((h, it) => h + 54 + it.lines.length * 21, 0);
   const W = mapW + panelW + 40, H = Math.max(mapH + top + 30, listH + top);
   const out = document.createElement("canvas"); out.width = W; out.height = H;
@@ -603,15 +684,16 @@ document.getElementById("export").addEventListener("click", () => {
   c.fillStyle = "#f6f4ee"; c.fillRect(0, 0, W, H);
   c.fillStyle = "#23262d"; c.font = "bold 26px " + font; c.fillText(exTitle.value || "路地の修正指示", 20, 40);
   c.font = "14px " + font; c.fillStyle = "#6b6f78";
-  const d = new Date(); c.fillText(`${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ・ 範囲 x ${x0.toFixed(0)}〜${x1.toFixed(0)} / z ${z0.toFixed(0)}〜${z1.toFixed(0)}（Unityのワールド座標、m）・ 指示 ${groups.length}件`, 20, 62);
+  const d = new Date(); c.fillText(`${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ・ 範囲 x ${x0.toFixed(0)}〜${x1.toFixed(0)} / z ${z0.toFixed(0)}〜${z1.toFixed(0)}（Unityのワールド座標、m）・ 指示 ${exGroups.length}件`, 20, 62);
   const mapCanvas = document.createElement("canvas"); mapCanvas.width = mapW; mapCanvas.height = mapH;
-  drawScene(mapCanvas.getContext("2d"), { s, ox: -x0 * s, oy: z1 * s }, { grid: lGrid.checked, sector: lSector.checked, police: lPolice.checked, villain: lVillain.checked, selected: null });
+  drawScene(mapCanvas.getContext("2d"), { s, ox: -(DIR > 0 ? x0 : x1) * s * DIR, oy: (DIR > 0 ? z1 : z0) * s * DIR }, { grid: lGrid.checked, sector: lSector.checked, police: lPolice.checked, villain: lVillain.checked, selected: null });
   c.drawImage(mapCanvas, 20, top);
   c.strokeStyle = "#23262d"; c.lineWidth = 1; c.strokeRect(20.5, top + .5, mapW, mapH);
   const px = mapW + 40;
   c.fillStyle = "#23262d"; c.font = "bold 16px " + font; c.fillText("凡例", px, top + 18);
   let ly = top + 44;
-  for (const info of Object.values(KIND)) {
+  for (const [kind, info] of Object.entries(KIND)) {
+    if (!shown[kind]) continue;
     c.fillStyle = info.fill; c.fillRect(px, ly - 13, 26, 16); c.strokeStyle = info.color; c.lineWidth = 2; c.strokeRect(px, ly - 13, 26, 16);
     c.fillStyle = "#23262d"; c.font = "15px " + font; c.fillText(`${info.name}（${info.desc}）`, px + 36, ly);
     ly += 24;
@@ -639,10 +721,9 @@ document.getElementById("export").addEventListener("click", () => {
 
 // ===== 起動 =====
 restore();
-groups = computeGroups();
+changed();
 img.onload = () => fit(...LIFE);
 img.src = MAP_SRC;
-renderList();
 setTool("select");
 requestAnimationFrame(() => fit(...LIFE));
 </script>

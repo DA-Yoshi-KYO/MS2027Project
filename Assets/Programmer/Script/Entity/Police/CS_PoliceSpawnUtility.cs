@@ -6,6 +6,7 @@
  * 2026-10-05 | 初回作成
  * 2026-11-01 | 出現位置を探す処理と、速度の表を作る処理を、内通フォンと増援で共通に使えるよう移した
  * 2026-11-06 | 指定した向きの側に出現位置を探す処理を追加(増援を、見つけた警察と挟む形に出す)
+ * 2026-12-07 | 出す場所がプレイヤーから見えるかを調べる処理を、戦闘への駆け付けから移した(行く先の巡回でも使う)
  * ================================================ */
 
 using System.Collections.Generic;
@@ -27,6 +28,10 @@ public static class CS_PoliceSpawnUtility
 
     // 標的の足元の歩ける場所(NavMesh)を探す距離
     private const float _targetSampleDistance = 5.0f;
+
+    // 見えるかを調べる高さ(足元から。m): プレイヤーの目と、出現する警察の頭・胴
+    private const float _eyeHeight = 1.6f;
+    private static readonly float[] _bodyHeights = { 1.6f, 0.8f };
 
     // 出現位置が標的までたどり着けるかを調べる際に使い回す経路
     private static readonly NavMeshPath _path = new NavMeshPath();
@@ -151,6 +156,27 @@ public static class CS_PoliceSpawnUtility
 
         position = hit.position;
         return true;
+    }
+
+    /// <summary>
+    /// どれかのプレイヤーの目から、その場所に立つ警察の体が、壁などに遮られずに見えるかを判定するメソッド
+    /// 見えない場所に出せば、警察が急に現れたように見えない
+    /// </summary>
+    /// <param name="position">警察を立たせる場所(足元)</param>
+    /// <returns>どれかのプレイヤーから見えるならtrue</returns>
+    public static bool IsSeenByAnyPlayer(Vector3 position)
+    {
+        foreach (CS_Player player in CS_Player.activePlayers)
+        {
+            if (player == null) continue;
+
+            Vector3 eye = player.transform.position + Vector3.up * _eyeHeight;
+            foreach (float height in _bodyHeights)
+            {
+                if (CS_PoliceLineOfSight.IsClear(eye, position + Vector3.up * height, player.transform)) return true;
+            }
+        }
+        return false;
     }
 
     /// <summary>

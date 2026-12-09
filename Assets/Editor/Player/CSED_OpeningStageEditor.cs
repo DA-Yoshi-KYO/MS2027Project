@@ -1,5 +1,6 @@
 using UnityEditor;
 using UnityEngine;
+using UnityEditor.SceneManagement;
 
 /*
  * ソロのオープニングの置き場所(CS_OpeningStage)を直しやすくする、インスペクター

@@ -13,7 +13,7 @@ using UnityEngine.Rendering;
 public static class CSED_BomEffectBurst
 {
     const string Root = "Assets/Programmer/Scene/Test/Effect/bomEffect";
-    const string ScenePath = Root + "/bom_ffect.unity";
+    const string ScenePath = Root + "/BomEffectTest.unity";
     const string CPath = Root + "/prefab/BomExplosion_Burst.prefab";
     const string HazeMatPath = Root + "/material/MT_BomGroundHaze.mat";
     static readonly string[] FireMats = { Root + "/material/MT_BomPuffFire_0.mat", Root + "/material/MT_BomPuffFire_1.mat", Root + "/material/MT_BomPuffFire_2.mat" };

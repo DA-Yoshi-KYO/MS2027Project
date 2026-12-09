@@ -4,6 +4,7 @@
  * 制作者：宇留野陸斗
  * ------------------------------------------------
  * 2026-11-28 | 初回作成(Issue #569)
+ * 2026-12-07 | プレイヤーから見えるかを調べる処理を、CS_PoliceSpawnUtilityへ移した
  * ================================================ */
 
 using System;
@@ -35,10 +36,6 @@ public class CS_PoliceBattleResponse
 
     // 同時に出す警察同士を、これより近くに出さない(m)
     private const float _minSpacing = 2.0f;
-
-    // 見えるかを調べる高さ(足元から。m): プレイヤーの目と、出現する警察の頭・胴
-    private const float _eyeHeight = 1.6f;
-    private static readonly float[] _bodyHeights = { 1.6f, 0.8f };
 
     /// <summary>
     /// 出現場所を探している途中の、警察の出現の予約
@@ -228,7 +225,7 @@ public class CS_PoliceBattleResponse
 
             // ソロ: 今のエリアの扇形の外には出さない
             if (!CS_SoloAreaProgression.IsActiveAt(position)) continue;
-            if (IsNearUsedPosition(pending, position) || IsSeenByAnyPlayer(position)) continue;
+            if (IsNearUsedPosition(pending, position) || CS_PoliceSpawnUtility.IsSeenByAnyPlayer(position)) continue;
 
             return true;
         }
@@ -242,22 +239,6 @@ public class CS_PoliceBattleResponse
         foreach (Vector3 used in pending.usedPositions)
         {
             if ((used - position).sqrMagnitude < _minSpacing * _minSpacing) return true;
-        }
-        return false;
-    }
-
-    // どれかのプレイヤーの目から、その場所に立つ警察の体が、壁などに遮られずに見えるか
-    private static bool IsSeenByAnyPlayer(Vector3 position)
-    {
-        foreach (CS_Player player in CS_Player.activePlayers)
-        {
-            if (player == null) continue;
-
-            Vector3 eye = player.transform.position + Vector3.up * _eyeHeight;
-            foreach (float height in _bodyHeights)
-            {
-                if (CS_PoliceLineOfSight.IsClear(eye, position + Vector3.up * height, player.transform)) return true;
-            }
         }
         return false;
     }

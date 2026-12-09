@@ -292,6 +292,7 @@ public class CS_SecurityDrone : NetworkBehaviour, IDamageable, IStunnable
     private void Update()
     {
         if (!_isInitialized) return;
+        if (CS_GameStartGate.isHeld) return;   // ゲームが始まるまで(オープニングの間)は、その場で何もしない
 
         if (_currentState == CSE_SecurityDroneState.Stunned)
         {

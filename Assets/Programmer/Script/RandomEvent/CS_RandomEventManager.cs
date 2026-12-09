@@ -144,6 +144,7 @@ public class CS_RandomEventManager : NetworkBehaviour
     private void Update()
     {
         if (!hasAuthority) return;
+        if (CS_GameStartGate.isHeld) return;   // ゲームが始まるまで(オープニングの間)は、イベントを進めない
 
         UpdateActiveEvents(Time.deltaTime);
 

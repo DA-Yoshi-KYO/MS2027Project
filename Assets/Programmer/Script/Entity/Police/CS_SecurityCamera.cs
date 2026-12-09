@@ -165,6 +165,7 @@ public class CS_SecurityCamera : MonoBehaviour, ISecurityChaser, ISecurityBeamSo
     private void FixedUpdate()
     {
         if (_data == null) return;
+        if (CS_GameStartGate.isHeld) return;   // ゲームが始まるまで(オープニングの間)は、プレイヤーを見つけない
 
         float radius = _diameter * 0.5f;
         Vector3 center = _gazePoint + Vector3.up * ((_bodyHeight - _floorTolerance) * 0.5f);

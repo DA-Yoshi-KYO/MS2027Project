@@ -61,8 +61,8 @@ using UnityEngine.Rendering;
  *   UV1 : 振りの平面の向き(w = 1 なら入っている)  UV2 : 振りの円の中心(全部の頂点に同じ値)
  *         シェーダーが「振りの平面を横から見ている時」に、帯を真横から見ている所をうすくするのに使う(Side Fade)
  *   UV3 : 帯を起こす軸の点(先端の道を振りの平面に乗せた所)
- *         シェーダーが「振りの平面を横から見ている時」に、帯をこの点を軸に振りの平面へ寝かせるのに使う(Side Flatten)
- *         (帯を起こす角度 は ゲームのカメラ(上から)で太さが見えるためのもの。横から見ると斜めの板に見えるので、横からの時だけ寝かせる)
+ *         シェーダーが、帯をすれすれの角度で見ている所だけ、この点を軸に帯をカメラの方へ少し起こすのに使う(View Raise)
+ *         (振りの平面が傾いていて前から見る時など、寝た帯が潰れて小さく見えるのを防ぐ。十分な角度で見えている所は動かさない)
  * ・メッシュはこのオブジェクトから見た位置で毎フレーム作り直す(止めた後もその場に残るように)
  * ・プレハブの変更を実行中に反映する時は、層(マテリアルも)と、根元・先端の位置も写す
  */
@@ -151,7 +151,7 @@ public class CS_SlashRibbonEmitter : CS_MotionTrailBase
     private readonly List<Color> _colors = new List<Color>();
     private readonly List<Vector4> _planeUVs = new List<Vector4>();    // UV1: 振りの平面の向き(w = 1 なら入っている)
     private readonly List<Vector3> _centerUVs = new List<Vector3>();   // UV2: 振りの円の中心
-    private readonly List<Vector3> _hingeUVs = new List<Vector3>();    // UV3: 帯を起こす軸の点(横から見た時に寝かせる軸)
+    private readonly List<Vector3> _hingeUVs = new List<Vector3>();    // UV3: 帯を起こす軸の点(浅く見える所をカメラへ起こす軸)
     private readonly List<List<int>> _layerTriangles = new List<List<int>>();
     private readonly List<Material> _materials = new List<Material>();       // Mesh Renderer の Materials(1つ = 1枚の帯)
     private readonly List<Material> _checkMaterials = new List<Material>();  // 変わったかを見る用
@@ -302,21 +302,23 @@ public class CS_SlashRibbonEmitter : CS_MotionTrailBase
         _mesh.subMeshCount = _materials.Count;
         for (int i = 0; i < _materials.Count; i++) _mesh.SetTriangles(_layerTriangles[i], i, false);
         _mesh.RecalculateBounds();
-        if (plane.w > 0.5f) _mesh.bounds = BoundsWithLaidDown(_mesh.bounds, plane);
+        if (plane.w > 0.5f) _mesh.bounds = BoundsWithRaise(_mesh.bounds);
         _meshEmpty = _vertices.Count == 0;
     }
 
-    // シェーダーが横から見た時に帯を寝かせても画面の外と判定されないように、寝かせた形も入る大きさにする
-    private Bounds BoundsWithLaidDown(Bounds bounds, Vector3 planeNormal)
+    // シェーダーが帯をカメラの方へ起こしても画面の外と判定されないように、軸の点の周りで回した形も入る大きさにする
+    private Bounds BoundsWithRaise(Bounds bounds)
     {
+        Vector3 min = bounds.min;
+        Vector3 max = bounds.max;
         for (int i = 0; i < _vertices.Count; i++)
         {
             Vector3 hinge = _hingeUVs[i];
-            Vector3 offset = _vertices[i] - hinge;
-            Vector3 along = offset - planeNormal * Vector3.Dot(offset, planeNormal);
-            if (along.sqrMagnitude < 1e-12f) continue;
-            bounds.Encapsulate(hinge + along.normalized * offset.magnitude);
+            float radius = (_vertices[i] - hinge).magnitude;
+            min = Vector3.Min(min, hinge - Vector3.one * radius);
+            max = Vector3.Max(max, hinge + Vector3.one * radius);
         }
+        bounds.SetMinMax(min, max);
         return bounds;
     }
 
@@ -409,7 +411,7 @@ public class CS_SlashRibbonEmitter : CS_MotionTrailBase
     // 武器の傾き・ひねりで帯が波打たないように、根元・先端を整える(キャラクターから見た値)
     //   平らにする       : 振りの平面に押し付ける
     //   幅を円の中心へ向ける : 根元を、先端から円の中心へ向かって幅の分だけ進んだ所にする
-    //   hinge : 帯を起こす時の軸の点(先端の道を振りの平面に乗せた所)。シェーダーが横から見た時に帯を寝かせる時の軸にする
+    //   hinge : 帯を起こす時の軸の点(先端の道を振りの平面に乗せた所)。シェーダーが浅く見える所を起こす時の軸にする
     private void ShapeEdge(ref Vector3 root, ref Vector3 tip, out Vector3 hinge)
     {
         float width = _bandWidth > 0.0f ? _bandWidth : Vector3.Distance(root, tip);

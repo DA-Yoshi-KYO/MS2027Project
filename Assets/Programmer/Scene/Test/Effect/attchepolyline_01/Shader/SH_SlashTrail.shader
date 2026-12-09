@@ -33,10 +33,13 @@
 //                     (角度は 振りの円の中心 から見たカメラの高さ。ゲームで変わってしまう時は下げる。横から見てまだ変な時は上げる)
 //   Side Fade Angle : 帯の面をこの角度より真横に近く見ている所をうすくする(0° で消えきる)
 //   振りの平面の向きと中心は CS_SlashRibbonEmitter がメッシュの UV1 / UV2 に入れる(入っていないメッシュでは効かない)
-// ・横から見た時に帯を寝かせる(Side Flatten): 帯は「帯を起こす角度」で内側を持ち上げてある(上からのカメラで太さが見えるように)
-//   そのままだと横から見た時に斜めの板に見えるので、横から見ている時だけ、帯を振りの平面へ寝かせる(Side View Angle と同じ角度で切り替わる)
-//   軸は先端の道(UV3)。形(長さ・太さ・三日月の形)は変えずに、持ち上げた角度だけを 0 にする。1 で全部寝かせる、0 で今まで通り
-//   寝かせた帯は真横からは線になるので、Side Fade でうすくなって消える
+// ・浅く見える所だけ帯をカメラへ起こす(View Raise): 帯は振りの平面に寝た板なので、振りの平面をすれすれに見るカメラ
+//   (振りの平面が傾いていて、前から見る時など)からは潰れて小さく見える
+//   帯の面をカメラから Min View Angle より浅い角度で見ている所だけ、先端の道(UV3)を軸に、足りない角度の分だけ帯をカメラの方へ回す
+//   Min View Angle 以上の角度で見えている所(後ろ・横から見た時など)は1ミリも動かない。形(長さ・太さ・三日月)は変えない
+//   帯の流れる向きがカメラを向いている所(帯を端から見ている所)は、回しても太く見えないので回さない(Side Fade でうすくなる)
+//   View Raise : 起こす強さ(0 で今まで通り)   Min View Angle : 帯がカメラからこの角度より浅く見えないようにする
+//   Side Fade Angle は Min View Angle より小さくしておく(起こした所までうすくしないように)
 Shader "MS2027/Effect/SH_SlashTrail"
 {
     Properties
@@ -74,8 +77,11 @@ Shader "MS2027/Effect/SH_SlashTrail"
         [Header(Side Fade)]
         _SideFade("Side Fade (横から見た時にうすくする強さ)", Range(0, 1)) = 1
         _SideViewAngle("Side View Angle (振りの平面をこの角度より横から見た時だけ)", Range(1, 45)) = 8
-        _SideFadeAngle("Side Fade Angle (帯の面をこの角度より真横から見たらうすく)", Range(1, 89)) = 30
-        _SideFlatten("Side Flatten (横から見た時に帯を寝かせる)", Range(0, 1)) = 1
+        _SideFadeAngle("Side Fade Angle (帯の面をこの角度より真横から見たらうすく)", Range(1, 89)) = 6
+
+        [Header(View Raise)]
+        _ViewRaise("View Raise (浅く見える所を起こす強さ)", Range(0, 1)) = 1
+        _MinViewAngle("Min View Angle (帯がこの角度より浅く見えないように起こす)", Range(1, 45)) = 10
     }
 
     SubShader
@@ -126,7 +132,8 @@ Shader "MS2027/Effect/SH_SlashTrail"
                 float _SideFade;
                 float _SideViewAngle;
                 float _SideFadeAngle;
-                float _SideFlatten;
+                float _ViewRaise;
+                float _MinViewAngle;
             CBUFFER_END
 
             struct Attributes
@@ -148,6 +155,50 @@ Shader "MS2027/Effect/SH_SlashTrail"
                 float4 color       : COLOR;
             };
 
+            // 帯の点 position を、軸の点 hinge を通る「帯の流れる向き」の軸で回して、カメラから Min View Angle より浅く見えないようにする
+            // (もう Min View Angle 以上で見えている所は、そのままの位置を返す)
+            float3 RaiseTowardView(float3 position, float3 hinge, float3 center, float3 planeNormal)
+            {
+                // 帯の断面の向き: u = 軸の点 → 円の中心(振りの平面に沿った向き)、n = 振りの平面の向き
+                float3 toCenter = center - hinge;
+                toCenter -= planeNormal * dot(toCenter, planeNormal);
+                float toCenterLength = length(toCenter);
+                if (toCenterLength < 1e-4) return position;
+                float3 u = toCenter / toCenterLength;
+                float3 n = planeNormal;
+
+                float3 offset = position - hinge;
+                float t = dot(offset, u);
+                float h = dot(offset, n);
+                float3 rest = offset - u * t - n * h;   // 帯の流れる向きの分(回さない)
+                if (t * t + h * h < 1e-10) return position;
+
+                // カメラの向きを断面(u, n)に写す。R が小さい = 帯の流れる向きがカメラを向いている(帯を端から見ている)
+                float3 view = GetWorldSpaceNormalizeViewDir(hinge);
+                float a = dot(view, u);
+                float b = dot(view, n);
+                float R = sqrt(a * a + b * b);
+                float s = sin(radians(_MinViewAngle));
+                float weight = smoothstep(s, s * 2.0, R) * _ViewRaise;   // 端から見ている所は回しても太く見えないので回さない
+                if (weight <= 0.0) return position;
+
+                // 断面の角度 gamma(u → n の向き。π ごとに同じ)での面の見え方は |N・view| = R |cos(gamma + phi)|
+                float gamma = atan2(h, t);
+                float phi = atan2(a, b);
+                float psi = acos(saturate(s / R));   // |cos| = s / R になる所(ここまで回せば Min View Angle で見える)
+                float x = gamma + phi;
+                x -= PI * floor(x / PI);              // 0 〜 π
+                float delta = 0.0;
+                if (x > psi && x < PI - psi)          // 浅すぎる: 近い方の境目まで回す
+                    delta = (x - psi < PI - psi - x) ? (psi - x) : (PI - psi - x);
+                delta *= weight;
+                if (delta == 0.0) return position;
+
+                float c = cos(delta);
+                float sn = sin(delta);
+                return hinge + rest + u * (t * c - h * sn) + n * (t * sn + h * c);
+            }
+
             Varyings Vert(Attributes input)
             {
                 Varyings output;
@@ -163,21 +214,10 @@ Shader "MS2027/Effect/SH_SlashTrail"
                 bool hasPlane = input.plane.w > 0.5 && dot(input.plane.xyz, input.plane.xyz) > 0.25;
                 sideView = hasPlane ? sideView : 0.0;   // 入っていないメッシュ(CS_SlashTrail など)では効かない
 
-                // 横から見た時に帯を寝かせる: 軸の点から見た帯の点の、振りの平面からの角度を 0 に近づける(長さと向きはそのまま)
-                float flatten = saturate(_SideFlatten * sideView);
-                if (flatten > 0.0)
+                // 浅く見える所だけ帯をカメラへ起こす: 先端の道(軸の点)を通る、帯の流れる向きの軸で、足りない角度の分だけ回す
+                if (hasPlane && _ViewRaise > 0.0)
                 {
-                    float3 hingeRWS = TransformObjectToWorld(input.hinge);
-                    float3 offset = positionRWS - hingeRWS;
-                    float height = dot(offset, planeNormalWS);
-                    float3 along = offset - planeNormalWS * height;
-                    float alongLength = length(along);
-                    if (alongLength > 1e-5)
-                    {
-                        float radius = length(offset);
-                        float angle = atan2(height, alongLength) * (1.0 - flatten);
-                        positionRWS = hingeRWS + along * (radius * cos(angle) / alongLength) + planeNormalWS * (radius * sin(angle));
-                    }
+                    positionRWS = RaiseTowardView(positionRWS, TransformObjectToWorld(input.hinge), TransformObjectToWorld(input.center), planeNormalWS);
                 }
 
                 output.positionCS = TransformWorldToHClip(positionRWS);

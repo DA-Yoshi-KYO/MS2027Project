@@ -1,14 +1,15 @@
 // プレイヤーをUIの上に出す時に、一番上のUIとして貼るシェーダー(CS_PlayerOverUiが使う)
-// 体: ゲーム画面の写しを「切り抜きの型」で切り抜いて貼る / エフェクト: エフェクトだけの絵を乗算済みアルファで重ねる
+// ゲーム画面の写しを、体の「切り抜きの型」とエフェクトの覆っている範囲で切り抜いて貼る
 //
 // 制作者：　中出峻輔
 //
 // メモ
-// ・_UseMaskが1(体): _MainTexがゲーム画面の写し、_MaskTexが切り抜きの型(赤の値が濃さ)
-//   色はゲーム画面の写しそのまま、アルファは型の濃さ × RawImageの色のアルファ(フェードに使う)。Blend [_SrcBlend] [_DstBlend]
-// ・_UseMaskが0(エフェクト): _MainTexが透明な黒の上に描いたエフェクトの絵(乗算済みアルファ)。Blend One OneMinusSrcAlpha
-//   半透明のエフェクトは下のUIが透け、加算のエフェクトは光が上乗せされる。後処理はかかっていないので、明るすぎる所は1で切る
-// ・重ね方(_SrcBlend・_DstBlend)と_UseMaskは、CS_PlayerOverUiがマテリアルに入れる
+// ・_MainTex: ゲーム画面の写し(後処理まで終わった、いつもの見た目) / _MaskTex: 体の切り抜きの型(赤の値が濃さ)
+//   _EffectTex: エフェクトだけを透明な黒の上に描いた絵(後処理の前。覆っている範囲を決めるのにだけ使う)
+// ・色はゲーム画面の写しそのまま。濃さ(アルファ)は、体の型とエフェクトの覆っている範囲の大きい方 × RawImageの色のアルファ(フェードに使う)
+//   エフェクトの覆っている範囲 = (エフェクトのアルファと、明るさ(RGBの最大)の大きい方) × _EffectGain を0〜1に切った値
+//   (アルファで描く半透明のエフェクトはアルファで、アルファを書かない加算のエフェクトは明るさで拾う)
+// ・_UseEffectが0なら、エフェクトは見ない(体だけ)
 // ・Screen Space - OverlayのCanvasで使うUI用のシェーダー(UnityCG)。ライト・深度は使わない
 Shader "Hidden/SH_PlayerOverUiComposite"
 {
@@ -16,9 +17,9 @@ Shader "Hidden/SH_PlayerOverUiComposite"
     {
         _MainTex("Scene", 2D) = "black" {}
         _MaskTex("Mask", 2D) = "black" {}
-        _UseMask("Use Mask", Float) = 1
-        [Enum(UnityEngine.Rendering.BlendMode)] _SrcBlend("Src Blend", Float) = 5
-        [Enum(UnityEngine.Rendering.BlendMode)] _DstBlend("Dst Blend", Float) = 10
+        _EffectTex("Effect", 2D) = "black" {}
+        _UseEffect("Use Effect", Float) = 1
+        _EffectGain("Effect Gain", Float) = 2
     }
 
     SubShader
@@ -29,7 +30,7 @@ Shader "Hidden/SH_PlayerOverUiComposite"
         Lighting Off
         ZWrite Off
         ZTest [unity_GUIZTestMode]
-        Blend [_SrcBlend] [_DstBlend]
+        Blend SrcAlpha OneMinusSrcAlpha
 
         Pass
         {
@@ -40,7 +41,9 @@ Shader "Hidden/SH_PlayerOverUiComposite"
 
             sampler2D _MainTex;
             sampler2D _MaskTex;
-            float _UseMask;
+            sampler2D _EffectTex;
+            float _UseEffect;
+            float _EffectGain;
 
             struct appdata
             {
@@ -67,13 +70,17 @@ Shader "Hidden/SH_PlayerOverUiComposite"
 
             float4 frag(v2f i) : SV_Target
             {
-                // エフェクト: 乗算済みアルファのまま(フェードは色・アルファの両方に掛ける)
-                if (_UseMask < 0.5) return saturate(tex2D(_MainTex, i.uv)) * i.color.a;
-
-                // 体: 写しを型で切り抜く
                 float3 color = tex2D(_MainTex, i.uv).rgb;
-                float alpha = saturate(tex2D(_MaskTex, i.uv).r) * i.color.a;
-                return float4(color, alpha);
+                float coverage = saturate(tex2D(_MaskTex, i.uv).r);
+
+                if (_UseEffect > 0.5)
+                {
+                    float4 effect = max(tex2D(_EffectTex, i.uv), 0.0);
+                    float effectCoverage = saturate(max(effect.a, max(effect.r, max(effect.g, effect.b))) * _EffectGain);
+                    coverage = max(coverage, effectCoverage);
+                }
+
+                return float4(color, coverage * i.color.a);
             }
             ENDCG
         }

@@ -47,9 +47,6 @@ using UnityEngine.InputSystem;
  *   ソロでは、オープニング・演出が終わってゲームが始まるまで、NPCのプレイヤーも動かない(CS_GameStartGate.isHeld)
  *   ソロのオープニング(CS_PlayerOpening)は、TeleportTo・ReturnToSpawn・SetViewAnglesでプレイヤーを待つ位置へ移し、終わったら開始地点へ戻す
  *   視点操作(カメラ)は死亡中も継続する
- * ・奇襲のカメラワーク(CS_PlayerAmbushCameraWork。演出用): SetCameraOffsetでカメラの注視点のずらし・距離の足し、
- *   SetLookAnglesで視点を向ける角度を指定できる(角度の指定はSetLookTargetより優先する。どちらも視点の操作は効いたまま)
- *   SetCameraOrbitで、カメラだけをプレイヤーの周りに回せる(視点の向き(_yaw・_pitch)は変えないので、やめると元の視点に戻る)
  *   死亡中は水平方向の速度を毎回0にし、死亡時の勢いで滑り続けないようにしている(落下はする)
  * ・移動速度はCS_PlayerStats.currentMoveSpeed(暗躍ボーナス込み)を使う(実際の変更はCS_PlayerStats側で行う)
  * ・Colliderには摩擦0の物理マテリアル(PlayerFrictionless)を設定している
@@ -191,16 +188,6 @@ public class CS_Player : NetworkBehaviour
     private float _lookTargetHeight;      // 向ける先の足元からの高さ(m)
     private float _lookTargetPitchOffset; // 向ける先より、これだけ見下ろす(度。自分のプレイヤーが画面から外れないように)
 
-    // カメラワーク(演出用。CS_PlayerAmbushCameraWorkが指定する)
-    private Vector3 _cameraPivotOffset;   // カメラの注視点(プレイヤーの頭の辺り)をずらす量(ワールド座標。m)
-    private float _cameraDistanceOffset;  // カメラの距離に足す量(m)
-    private float _cameraOrbitYaw;        // カメラだけを左右に回す量(度。視点の向きは変えない)
-    private float _cameraOrbitPitch;      // カメラだけを上下に回す量(度)
-    private bool _hasLookAngles;          // 視点を向ける角度を指定されているか
-    private float _lookAnglesYaw;         // 向ける左右の角度(度)
-    private float _lookAnglesPitch;       // 向ける上下の角度(度)
-    private float _lookAnglesSpeed;       // 向ける速さ(1秒あたりに近づく割合の目安)
-
     // 書き込みはサーバーのみ(NetworkVariableのデフォルト)。CS_PlayerSpawnerがスポーン前に割り当てる
     private readonly NetworkVariable<int> _playerNumber = new NetworkVariable<int>();
     // 書き込みはサーバーのみ。CS_PlayerSpawnerがスポーン前に印を付ける
@@ -282,8 +269,6 @@ public class CS_Player : NetworkBehaviour
     public bool canAct => _isControlled && !_isCarried && !_health.isDead && !isStunned && !isPlayingIntro && !CS_PlayerIntroCamera.isMatchHeld && !CS_GameStartGate.isHeld;   // 移動・攻撃してよいか(CS_PlayerAttackも参照)
     public bool isPlayingIntro => _introCamera != null && _introCamera.isPlaying;   // スタート時のカメラの演出中か(自分のプレイヤーのみ。この間は動けない)
     public float viewPitch => _pitch;   // 視点の上下の角度(度)
-    public float cameraDistance => _cameraDistance;         // カメラの、注視点からの距離(m。演出で足す前の値)
-    public float cameraPivotHeight => _cameraPivotHeight;   // カメラの注視点の、足元からの高さ(m)
     public bool isStunned => _stun != null && _stun.isStunned;   // スタン中か(パリーされた時など。死亡中と同じく行動できない)
     public bool isHiding => _hide != null && _hide.isHiding;     // SAでハイドポイントへ飛んでいる最中か(操作しているマシンでだけ正しい)
     public bool isAttackLocked => _attack != null && _attack.isActionLocked;   // 通常攻撃の動けない時間か(この間は移動・ダッシュ・SA・ジャンプをしない)
@@ -608,34 +593,6 @@ public class CS_Player : NetworkBehaviour
     public void ClearLookTarget()
     {
         _lookTarget = null;
-    }
-
-    // カメラの注視点をずらし、距離を足す(演出用。0で普段どおり)。pivotOffset: ワールド座標(m) / distanceOffset: m
-    public void SetCameraOffset(Vector3 pivotOffset, float distanceOffset)
-    {
-        _cameraPivotOffset = pivotOffset;
-        _cameraDistanceOffset = distanceOffset;
-    }
-
-    // カメラだけをプレイヤーの周りに回す(演出用。0で普段どおり)。視点の向き(移動の向きの基準)は変えない
-    public void SetCameraOrbit(float yawOffset, float pitchOffset)
-    {
-        _cameraOrbitYaw = yawOffset;
-        _cameraOrbitPitch = pitchOffset;
-    }
-
-    // 視点を指定の角度へなめらかに向ける(演出用。SetLookTargetより優先する)。視点の操作も効いたまま
-    public void SetLookAngles(float yaw, float pitch, float speed)
-    {
-        _hasLookAngles = true;
-        _lookAnglesYaw = yaw;
-        _lookAnglesPitch = pitch;
-        _lookAnglesSpeed = Mathf.Max(0f, speed);
-    }
-
-    public void ClearLookAngles()
-    {
-        _hasLookAngles = false;
     }
 
     public void ClearAimFacing()
@@ -1198,15 +1155,6 @@ public class CS_Player : NetworkBehaviour
     // 向ける先(SetLookTarget)があれば、視点をそちらへなめらかに向ける(Time.timeScaleの影響を受けない時間で動かす)
     private void UpdateLookTarget()
     {
-        // 角度を指定されていれば、そちらを優先する
-        if (_hasLookAngles)
-        {
-            float angleRate = 1f - Mathf.Exp(-_lookAnglesSpeed * Time.unscaledDeltaTime);
-            _yaw = Mathf.LerpAngle(_yaw, _lookAnglesYaw, angleRate);
-            _pitch = Mathf.Clamp(Mathf.Lerp(_pitch, _lookAnglesPitch, angleRate), _minPitch, _maxPitch);
-            return;
-        }
-
         if (_lookTarget == null) return;
 
         Vector3 pivot = transform.position + Vector3.up * _cameraPivotHeight;
@@ -1483,11 +1431,10 @@ public class CS_Player : NetworkBehaviour
             return;
         }
 
-        Quaternion rotation = Quaternion.Euler(_pitch + _cameraOrbitPitch, _yaw + _cameraOrbitYaw, 0f);   // 回す量は普段は0(奇襲のカメラワーク)
+        Quaternion rotation = Quaternion.Euler(_pitch, _yaw, 0f);
         Vector3 pivot = transform.position + Vector3.up * _cameraPivotHeight;
         pivot.y = SmoothCameraPivotY(pivot.y);
-        pivot += _cameraPivotOffset;   // 奇襲のカメラワーク(普段は0)
-        Vector3 position = pivot - rotation * Vector3.forward * Mathf.Max(0.1f, _cameraDistance + _cameraDistanceOffset);
+        Vector3 position = pivot - rotation * Vector3.forward * _cameraDistance;
 
         target.SetPositionAndRotation(position, rotation);
     }

@@ -85,7 +85,6 @@ GameObject:
   - component: {fileID: 2584745050257508591}
   - component: {fileID: 3447263824247158469}
   - component: {fileID: 8425183219256615090}
-  - component: {fileID: 8485932893303706025}
   - component: {fileID: 2700002911351879009}
   - component: {fileID: 2586170217967973566}
   m_Layer: 31
@@ -176,7 +175,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 2789187359
+  GlobalObjectIdHash: 2681437817
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -1726,52 +1725,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerOpening
   _waitPitch: 10
---- !u!114 &8485932893303706025
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1825699444668748530}
-  m_Enabled: 0
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: bb251c9deb94455a83915fb0826879b9, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerAmbushCameraWork
-  _useChase: 0
-  _chaseLagTime: 0.12
-  _chaseMaxLag: 1.5
-  _chaseDistanceAdd: 0.6
-  _chaseReturnTime: 0.2
-  _useHitCloseUp: 1
-  _closeUpDistance: 1.5
-  _closeUpInTime: 0.05
-  _closeUpHoldTime: 0.1
-  _closeUpOutTime: 0.35
-  _closeUpGrowPerChain: 0.1
-  _closeUpMaxScale: 1.5
-  _minCameraDistance: 1.2
-  _usePunchZoom: 0
-  _punchFov: 8
-  _punchInTime: 0.03
-  _punchOutTime: 0.3
-  _punchGrowPerChain: 0.15
-  _punchMaxScale: 2
-  _usePlayerFocus: 1
-  _focusAngle: 60
-  _focusPitch: 22
-  _focusDistance: 1.2
-  _focusMinTime: 0.4
-  _focusInTime: 0.12
-  _focusOutTime: 0.3
-  _useTwoShot: 0
-  _twoShotShoulder: 1.2
-  _twoShotDistanceAdd: 1.5
-  _twoShotLookHeight: 1
-  _twoShotPitch: 12
-  _twoShotTurnSpeed: 8
-  _twoShotMoveTime: 0.15
-  _twoShotReturnTime: 0.3
 --- !u!114 &2700002911351879009
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1856,11 +1809,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerOverUi
   _useOverUi: 1
   _fadeInTime: 0.05
-  _fadeOutTime: 0.25
+  _fadeOutTime: 1
   _sortingOrder: 32000
   _debugAlwaysOn: 0
   _includeEffects: 1
-  _effectLayer: 30
+  _effectCoverageGain: 2
   _rescanInterval: 0.1
   _maskShader: {fileID: 4800000, guid: e314a1d9e0a04925b14d98901235d147, type: 3}
   _compositeShader: {fileID: 4800000, guid: 2a1ef8254e0c4cb386841f14fffc7326, type: 3}
@@ -1892,8 +1845,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3298430547158640491}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 2.91, z: 0}
+  m_LocalRotation: {x: -0.02812976, y: 0.9628044, z: -0.24492647, w: -0.110577926}
+  m_LocalPosition: {x: 7.2134256, y: 4.411414, z: 9.671879}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1932,7 +1885,7 @@ Camera:
     height: 1
   near clip plane: 0.3
   far clip plane: 1000
-  field of view: 60
+  field of view: 59.999996
   orthographic: 0
   orthographic size: 5
   m_Depth: -1
@@ -2402,7 +2355,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8211388652041010643, guid: da07e20c2bfc65e4ca8fe6762518ce3a, type: 3}
       propertyPath: GlobalObjectIdHash
-      value: 4256807303
+      value: 2593234121
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

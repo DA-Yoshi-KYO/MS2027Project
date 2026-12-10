@@ -119,6 +119,63 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
+--- !u!1001 &16534167
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 4314861794342667771, guid: f1ea2cb088d320046b484dcc105afcb3, type: 3}
+      propertyPath: m_Name
+      value: Area01
+      objectReference: {fileID: 0}
+    - target: {fileID: 7314230058098940427, guid: f1ea2cb088d320046b484dcc105afcb3, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7314230058098940427, guid: f1ea2cb088d320046b484dcc105afcb3, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7314230058098940427, guid: f1ea2cb088d320046b484dcc105afcb3, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7314230058098940427, guid: f1ea2cb088d320046b484dcc105afcb3, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7314230058098940427, guid: f1ea2cb088d320046b484dcc105afcb3, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7314230058098940427, guid: f1ea2cb088d320046b484dcc105afcb3, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7314230058098940427, guid: f1ea2cb088d320046b484dcc105afcb3, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7314230058098940427, guid: f1ea2cb088d320046b484dcc105afcb3, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7314230058098940427, guid: f1ea2cb088d320046b484dcc105afcb3, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7314230058098940427, guid: f1ea2cb088d320046b484dcc105afcb3, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: f1ea2cb088d320046b484dcc105afcb3, type: 3}
 --- !u!114 &93736705
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -297,63 +354,6 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 2f8b9bfc7310fa14f90529f28c7e8733, type: 3}
---- !u!1001 &429027657
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: 7550337602797532797, guid: f1587138b07abb14daed117875a5f7a9, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7550337602797532797, guid: f1587138b07abb14daed117875a5f7a9, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7550337602797532797, guid: f1587138b07abb14daed117875a5f7a9, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7550337602797532797, guid: f1587138b07abb14daed117875a5f7a9, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 7550337602797532797, guid: f1587138b07abb14daed117875a5f7a9, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7550337602797532797, guid: f1587138b07abb14daed117875a5f7a9, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7550337602797532797, guid: f1587138b07abb14daed117875a5f7a9, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7550337602797532797, guid: f1587138b07abb14daed117875a5f7a9, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7550337602797532797, guid: f1587138b07abb14daed117875a5f7a9, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7550337602797532797, guid: f1587138b07abb14daed117875a5f7a9, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8547486201974808170, guid: f1587138b07abb14daed117875a5f7a9, type: 3}
-      propertyPath: m_Name
-      value: import_pointcloud
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: f1587138b07abb14daed117875a5f7a9, type: 3}
 --- !u!114 &516901509
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -369,7 +369,7 @@ MonoBehaviour:
   _objName: Building_Import2
   _parentAsset: {fileID: 653054595}
   _objectInfo:
-    nameSH: 1061
+    nameSH: 6067
     objectInstancePathSH: 0
     hasTransformChanged: 1
     haveGeosChanged: 1
@@ -377,7 +377,7 @@ MonoBehaviour:
     isInstancer: 0
     isInstanced: 0
     geoCount: 0
-    nodeId: 8
+    nodeId: 61
     objectToInstanceId: -1
   _geoNodes: []
   _objectTransform:
@@ -435,101 +435,19 @@ MonoBehaviour:
   _assetPath: Assets/Designer/HDA/object_iwama.Building_Import.1.0.hdanc
   _assetGO: {fileID: 517030125}
   _assetName: Building_Import2
-  _assetID: 8
+  _assetID: -1
   _heu: {fileID: 653054595}
   _topNetworks:
-  - _nodeID: 9
+  - _nodeID: 62
     _nodeName: topnet1
     _topNodes:
-    - _nodeID: 10
+    - _nodeID: 63
       _nodeName: import_pointcloud
       _parentName: Building_Import2_topnet1
       _workResultParentGO: {fileID: 0}
-      _workResults:
-      - _workItemIndex: 0
-        _workItemID: 52
-        _generatedGOs:
-        - {fileID: 0}
-      - _workItemIndex: 15
-        _workItemID: 67
-        _generatedGOs:
-        - {fileID: 0}
-      - _workItemIndex: 1
-        _workItemID: 53
-        _generatedGOs:
-        - {fileID: 0}
-      - _workItemIndex: 9
-        _workItemID: 61
-        _generatedGOs:
-        - {fileID: 0}
-      - _workItemIndex: 8
-        _workItemID: 60
-        _generatedGOs:
-        - {fileID: 0}
-      - _workItemIndex: 6
-        _workItemID: 58
-        _generatedGOs:
-        - {fileID: 0}
-      - _workItemIndex: 13
-        _workItemID: 65
-        _generatedGOs:
-        - {fileID: 0}
-      - _workItemIndex: 12
-        _workItemID: 64
-        _generatedGOs:
-        - {fileID: 0}
-      - _workItemIndex: 5
-        _workItemID: 57
-        _generatedGOs:
-        - {fileID: 0}
-      - _workItemIndex: 16
-        _workItemID: 68
-        _generatedGOs:
-        - {fileID: 0}
-      - _workItemIndex: 2
-        _workItemID: 54
-        _generatedGOs:
-        - {fileID: 0}
-      - _workItemIndex: 7
-        _workItemID: 59
-        _generatedGOs:
-        - {fileID: 0}
-      - _workItemIndex: 10
-        _workItemID: 62
-        _generatedGOs:
-        - {fileID: 0}
-      - _workItemIndex: 11
-        _workItemID: 63
-        _generatedGOs:
-        - {fileID: 0}
-      - _workItemIndex: 4
-        _workItemID: 56
-        _generatedGOs:
-        - {fileID: 0}
-      - _workItemIndex: 14
-        _workItemID: 66
-        _generatedGOs:
-        - {fileID: 0}
-      - _workItemIndex: 3
-        _workItemID: 55
-        _generatedGOs:
-        - {fileID: 0}
-      _showResults: 1
-      _pdgState: 4
-      _workItemTally:
-        _totalWorkItems: 17
-        _waitingWorkItems: 0
-        _scheduledWorkItems: 0
-        _cookingWorkItems: 0
-        _cookedWorkItems: 17
-        _erroredWorkItems: 0
-    - _nodeID: 11
-      _nodeName: output0
-      _parentName: Building_Import2_topnet1
-      _workResultParentGO: {fileID: 0}
       _workResults: []
-      _showResults: 0
-      _pdgState: 4
+      _showResults: 1
+      _pdgState: 0
       _workItemTally:
         _totalWorkItems: 0
         _waitingWorkItems: 0
@@ -537,13 +455,27 @@ MonoBehaviour:
         _cookingWorkItems: 0
         _cookedWorkItems: 0
         _erroredWorkItems: 0
-    - _nodeID: 12
+    - _nodeID: 64
+      _nodeName: output0
+      _parentName: Building_Import2_topnet1
+      _workResultParentGO: {fileID: 0}
+      _workResults: []
+      _showResults: 0
+      _pdgState: 0
+      _workItemTally:
+        _totalWorkItems: 0
+        _waitingWorkItems: 0
+        _scheduledWorkItems: 0
+        _cookingWorkItems: 0
+        _cookedWorkItems: 0
+        _erroredWorkItems: 0
+    - _nodeID: 65
       _nodeName: filepattern1
       _parentName: Building_Import2_topnet1
       _workResultParentGO: {fileID: 0}
       _workResults: []
       _showResults: 0
-      _pdgState: 4
+      _pdgState: 0
       _workItemTally:
         _totalWorkItems: 0
         _waitingWorkItems: 0
@@ -557,10 +489,10 @@ MonoBehaviour:
   _topNetworkNames:
   - topnet1
   _selectedTOPNetwork: 0
-  _linkState: 2
+  _linkState: 0
   _autoCook: 0
   _useHEngineData: 0
-  _loadRootGameObject: {fileID: 0}
+  _loadRootGameObject: {fileID: 958349758}
   _outputCachePathRoot: Assets/HoudiniEngineAssetCache/Working/object_iwama.Building_Import.1
     6.0/PDGCache
   _bUseTOPNodeFilter: 1
@@ -917,16 +849,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: HoudiniEngineUnity::HoudiniEngineUnity.HEU_HoudiniAsset
   _assetType: 1
   _assetInfo:
-    nodeId: 8
-    objectNodeId: 8
+    nodeId: 61
+    objectNodeId: 61
     hasEverCooked: 1
-    nameSH: 989
-    labelSH: 990
-    filePathSH: 936
-    versionSH: 1129
-    fullOpNameSH: 1140
-    helpTextSH: 1016
-    helpURLSH: 1142
+    nameSH: 6097
+    labelSH: 6305
+    filePathSH: 6267
+    versionSH: 6109
+    fullOpNameSH: 6105
+    helpTextSH: 6034
+    helpURLSH: 6115
     objectCount: -1
     handleCount: 0
     transformInputCount: 1
@@ -935,14 +867,14 @@ MonoBehaviour:
     haveObjectsChanged: 0
     haveMaterialsChanged: 0
   _nodeInfo:
-    id: 8
+    id: 61
     parentId: 2
-    nameSH: 280
+    nameSH: 6107
     type: 1
     isValid: 1
-    totalCookCount: 3
-    uniqueHoudiniNodeId: 38
-    internalNodePathSH: 1125
+    totalCookCount: 2
+    uniqueHoudiniNodeId: 626
+    internalNodePathSH: 6220
     parmCount: 41
     parmIntValueCount: 18
     parmFloatValueCount: 25
@@ -1004,7 +936,7 @@ MonoBehaviour:
   _subassetNames:
   - iwama::Object/Building_Import::1.0
   _selectedSubassetIndex: 0
-  _totalCookCount: 3
+  _totalCookCount: 2
   _requestBuildAction: 0
   _checkParameterChangeForCook: 0
   _skipCookCheck: 0
@@ -1013,8 +945,8 @@ MonoBehaviour:
   _upstreamCookChanged: 0
   _cookStatus: 0
   _lastCookResult: 1
-  _isCookingAssetReloaded: 0
-  _sessionID: 2329376688192
+  _isCookingAssetReloaded: 1
+  _sessionID: 1918493919216
   <WarnedPrefabNotSupported>k__BackingField: 0
   _uiLocked: 1
   _showHDAOptions: 0
@@ -1258,167 +1190,167 @@ MonoBehaviour:
   - C:/GameProject/MS2027Project/Artist/Houdini_Project/Buildings/Cache_Area01_Building_Pointcloud.bgeo
   _paramChoices:
   - parentParmId: 4
-    labelSH: 1118
-    valueSH: 925
+    labelSH: 6047
+    valueSH: 6052
   - parentParmId: 4
-    labelSH: 1120
-    valueSH: 1117
+    labelSH: 6166
+    valueSH: 6090
   - parentParmId: 4
-    labelSH: 1124
-    valueSH: 1119
+    labelSH: 7098
+    valueSH: 6122
   - parentParmId: 4
-    labelSH: 1122
-    valueSH: 1123
+    labelSH: 6238
+    valueSH: 6161
   - parentParmId: 4
-    labelSH: 1104
-    valueSH: 1121
+    labelSH: 6158
+    valueSH: 6077
   - parentParmId: 4
-    labelSH: 1075
-    valueSH: 1100
+    labelSH: 6133
+    valueSH: 6012
   - parentParmId: 5
-    labelSH: 1106
-    valueSH: 1107
+    labelSH: 6178
+    valueSH: 6054
   - parentParmId: 5
-    labelSH: 1108
-    valueSH: 1109
+    labelSH: 6110
+    valueSH: 6303
   - parentParmId: 5
-    labelSH: 1110
-    valueSH: 1111
+    labelSH: 6082
+    valueSH: 6048
   - parentParmId: 5
-    labelSH: 1115
-    valueSH: 1116
+    labelSH: 6081
+    valueSH: 6092
   - parentParmId: 5
-    labelSH: 1113
-    valueSH: 1114
+    labelSH: 6108
+    valueSH: 6205
   - parentParmId: 5
-    labelSH: 1089
-    valueSH: 1112
+    labelSH: 6248
+    valueSH: 6159
   - parentParmId: 12
-    labelSH: 1055
-    valueSH: 1056
+    labelSH: 6142
+    valueSH: 6076
   - parentParmId: 12
-    labelSH: 1053
-    valueSH: 1054
+    labelSH: 6177
+    valueSH: 6160
   - parentParmId: 12
-    labelSH: 1066
-    valueSH: 1067
+    labelSH: 6197
+    valueSH: 6063
   - parentParmId: 12
-    labelSH: 1068
-    valueSH: 1069
+    labelSH: 6281
+    valueSH: 6271
   - parentParmId: 12
-    labelSH: 1073
-    valueSH: 1074
+    labelSH: 6116
+    valueSH: 6085
   - parentParmId: 12
-    labelSH: 1071
-    valueSH: 1072
+    labelSH: 6232
+    valueSH: 6183
   - parentParmId: 13
-    labelSH: 1059
-    valueSH: 1070
+    labelSH: 6135
+    valueSH: 6037
   - parentParmId: 13
-    labelSH: 1064
-    valueSH: 1065
+    labelSH: 6129
+    valueSH: 6179
   - parentParmId: 14
-    labelSH: 1087
-    valueSH: 1088
+    labelSH: 6042
+    valueSH: 6060
   - parentParmId: 14
-    labelSH: 1082
-    valueSH: 1083
+    labelSH: 6172
+    valueSH: 6111
   - parentParmId: 15
-    labelSH: 1012
-    valueSH: 1027
+    labelSH: 6165
+    valueSH: 6091
   - parentParmId: 15
-    labelSH: 1051
-    valueSH: 1052
+    labelSH: 6150
+    valueSH: 6120
   - parentParmId: 19
-    labelSH: 985
-    valueSH: 986
+    labelSH: 6086
+    valueSH: 6242
   - parentParmId: 19
-    labelSH: 890
-    valueSH: 891
+    labelSH: 6010
+    valueSH: 6181
   - parentParmId: 19
-    labelSH: 997
-    valueSH: 956
+    labelSH: 6069
+    valueSH: 6199
   - parentParmId: 19
-    labelSH: 1019
-    valueSH: 1020
+    labelSH: 6049
+    valueSH: 6224
   - parentParmId: 19
-    labelSH: 1021
-    valueSH: 1022
+    labelSH: 6230
+    valueSH: 6073
   - parentParmId: 23
-    labelSH: 1009
-    valueSH: 1010
+    labelSH: 6106
+    valueSH: 6256
   - parentParmId: 23
-    labelSH: 996
-    valueSH: 1008
+    labelSH: 6149
+    valueSH: 6127
   - parentParmId: 28
-    labelSH: 965
-    valueSH: 966
+    labelSH: 6164
+    valueSH: 6188
   - parentParmId: 28
-    labelSH: 969
-    valueSH: 970
+    labelSH: 6266
+    valueSH: 6262
   - parentParmId: 28
-    labelSH: 967
-    valueSH: 968
+    labelSH: 6007
+    valueSH: 6218
   - parentParmId: 28
-    labelSH: 949
-    valueSH: 950
+    labelSH: 6217
+    valueSH: 6198
   - parentParmId: 28
-    labelSH: 947
-    valueSH: 948
+    labelSH: 6293
+    valueSH: 6001
   - parentParmId: 28
-    labelSH: 971
-    valueSH: 972
+    labelSH: 6278
+    valueSH: 6294
   - parentParmId: 29
-    labelSH: 975
-    valueSH: 976
+    labelSH: 6221
+    valueSH: 6194
   - parentParmId: 29
-    labelSH: 973
-    valueSH: 974
+    labelSH: 6156
+    valueSH: 6297
   - parentParmId: 31
-    labelSH: 981
-    valueSH: 982
+    labelSH: 6283
+    valueSH: 6275
   - parentParmId: 31
-    labelSH: 983
-    valueSH: 984
+    labelSH: 6279
+    valueSH: 6209
   - parentParmId: 33
-    labelSH: 932
-    valueSH: 933
+    labelSH: 6284
+    valueSH: 6244
   - parentParmId: 33
-    labelSH: 311
-    valueSH: 333
+    labelSH: 6153
+    valueSH: 6282
   - parentParmId: 35
-    labelSH: 895
-    valueSH: 892
+    labelSH: 6245
+    valueSH: 6185
   - parentParmId: 35
-    labelSH: 934
-    valueSH: 935
+    labelSH: 6291
+    valueSH: 6193
   - parentParmId: 36
-    labelSH: 484
-    valueSH: 485
+    labelSH: 6066
+    valueSH: 6103
   - parentParmId: 36
-    labelSH: 486
-    valueSH: 487
+    labelSH: 6211
+    valueSH: 6299
   - parentParmId: 37
-    labelSH: 480
-    valueSH: 481
+    labelSH: 6011
+    valueSH: 6204
   - parentParmId: 37
-    labelSH: 457
-    valueSH: 479
+    labelSH: 6270
+    valueSH: 6200
   - parentParmId: 38
-    labelSH: 468
-    valueSH: 465
+    labelSH: 6261
+    valueSH: 6229
   - parentParmId: 38
-    labelSH: 472
-    valueSH: 467
+    labelSH: 6192
+    valueSH: 6290
   - parentParmId: 38
-    labelSH: 470
-    valueSH: 471
+    labelSH: 6136
+    valueSH: 6213
   - parentParmId: 39
-    labelSH: 938
-    valueSH: 939
+    labelSH: 6298
+    valueSH: 6146
   - parentParmId: 39
-    labelSH: 927
-    valueSH: 924
+    labelSH: 6255
+    valueSH: 6187
   _rootParameters: 000000001b000000
   _parameterList:
   - _unityIndex: 0
@@ -1483,9 +1415,9 @@ MonoBehaviour:
       size: 3
       choiceListType: 0
       choiceCount: 0
-      nameSH: 1139
+      nameSH: 6089
       labelSH: 0
-      templateNameSH: 1210
+      templateNameSH: 6168
       helpSH: 0
       hasMin: 0
       hasMax: 0
@@ -1583,10 +1515,10 @@ MonoBehaviour:
       size: 23
       choiceListType: 0
       choiceCount: 0
-      nameSH: 1208
-      labelSH: 1209
-      templateNameSH: 1207
-      helpSH: 1206
+      nameSH: 6175
+      labelSH: 6028
+      templateNameSH: 6117
+      helpSH: 6210
       hasMin: 0
       hasMax: 0
       hasUIMin: 0
@@ -1683,10 +1615,10 @@ MonoBehaviour:
       size: 4
       choiceListType: 0
       choiceCount: 0
-      nameSH: 1204
-      labelSH: 1205
-      templateNameSH: 1203
-      helpSH: 1202
+      nameSH: 6000
+      labelSH: 6162
+      templateNameSH: 6131
+      helpSH: 6083
       hasMin: 0
       hasMax: 0
       hasUIMin: 0
@@ -1783,10 +1715,10 @@ MonoBehaviour:
       size: 9
       choiceListType: 0
       choiceCount: 0
-      nameSH: 1200
-      labelSH: 1201
-      templateNameSH: 1199
-      helpSH: 1198
+      nameSH: 6031
+      labelSH: 6058
+      templateNameSH: 6036
+      helpSH: 6093
       hasMin: 0
       hasMax: 0
       hasUIMin: 0
@@ -1907,10 +1839,10 @@ MonoBehaviour:
       size: 1
       choiceListType: 1
       choiceCount: 6
-      nameSH: 1101
-      labelSH: 1102
-      templateNameSH: 955
-      helpSH: 1103
+      nameSH: 4215
+      labelSH: 6240
+      templateNameSH: 6253
+      helpSH: 6155
       hasMin: 0
       hasMax: 0
       hasUIMin: 0
@@ -2031,10 +1963,10 @@ MonoBehaviour:
       size: 1
       choiceListType: 1
       choiceCount: 6
-      nameSH: 1096
-      labelSH: 1097
-      templateNameSH: 1099
-      helpSH: 1098
+      nameSH: 6180
+      labelSH: 6056
+      templateNameSH: 6186
+      helpSH: 6250
       hasMin: 0
       hasMax: 0
       hasUIMin: 0
@@ -2134,10 +2066,10 @@ MonoBehaviour:
       size: 3
       choiceListType: 0
       choiceCount: 0
-      nameSH: 1196
-      labelSH: 1197
-      templateNameSH: 1195
-      helpSH: 1194
+      nameSH: 6044
+      labelSH: 6038
+      templateNameSH: 6051
+      helpSH: 6114
       hasMin: 0
       hasMax: 0
       hasUIMin: 0
@@ -2237,10 +2169,10 @@ MonoBehaviour:
       size: 3
       choiceListType: 0
       choiceCount: 0
-      nameSH: 1192
-      labelSH: 1193
-      templateNameSH: 1191
-      helpSH: 1190
+      nameSH: 6072
+      labelSH: 21716
+      templateNameSH: 6132
+      helpSH: 6143
       hasMin: 0
       hasMax: 0
       hasUIMin: 1
@@ -2340,10 +2272,10 @@ MonoBehaviour:
       size: 3
       choiceListType: 0
       choiceCount: 0
-      nameSH: 1186
-      labelSH: 1187
-      templateNameSH: 1189
-      helpSH: 1188
+      nameSH: 6119
+      labelSH: 6075
+      templateNameSH: 6138
+      helpSH: 6304
       hasMin: 0
       hasMax: 0
       hasUIMin: 0
@@ -2443,10 +2375,10 @@ MonoBehaviour:
       size: 3
       choiceListType: 0
       choiceCount: 0
-      nameSH: 1184
-      labelSH: 1185
-      templateNameSH: 1135
-      helpSH: 1134
+      nameSH: 6002
+      labelSH: 6276
+      templateNameSH: 6128
+      helpSH: 6241
       hasMin: 0
       hasMax: 0
       hasUIMin: 0
@@ -2546,10 +2478,10 @@ MonoBehaviour:
       size: 3
       choiceListType: 0
       choiceCount: 0
-      nameSH: 1136
-      labelSH: 1137
-      templateNameSH: 1133
-      helpSH: 1132
+      nameSH: 6065
+      labelSH: 6035
+      templateNameSH: 6061
+      helpSH: 6101
       hasMin: 0
       hasMax: 0
       hasUIMin: 0
@@ -2647,10 +2579,10 @@ MonoBehaviour:
       size: 1
       choiceListType: 0
       choiceCount: 0
-      nameSH: 1091
-      labelSH: 1058
-      templateNameSH: 1131
-      helpSH: 1130
+      nameSH: 6084
+      labelSH: 6141
+      templateNameSH: 6068
+      helpSH: 6005
       hasMin: 0
       hasMax: 0
       hasUIMin: 0
@@ -2747,10 +2679,10 @@ MonoBehaviour:
       size: 1
       choiceListType: 3
       choiceCount: 6
-      nameSH: 1057
-      labelSH: 1048
-      templateNameSH: 1050
-      helpSH: 1049
+      nameSH: 6071
+      labelSH: 6264
+      templateNameSH: 6074
+      helpSH: 6096
       hasMin: 0
       hasMax: 0
       hasUIMin: 0
@@ -2847,10 +2779,10 @@ MonoBehaviour:
       size: 1
       choiceListType: 1
       choiceCount: 2
-      nameSH: 1062
-      labelSH: 1063
-      templateNameSH: 1081
-      helpSH: 1080
+      nameSH: 6121
+      labelSH: 6144
+      templateNameSH: 6123
+      helpSH: 6094
       hasMin: 0
       hasMax: 0
       hasUIMin: 0
@@ -2947,10 +2879,10 @@ MonoBehaviour:
       size: 1
       choiceListType: 1
       choiceCount: 2
-      nameSH: 1085
-      labelSH: 1086
-      templateNameSH: 1084
-      helpSH: 1017
+      nameSH: 6029
+      labelSH: 6030
+      templateNameSH: 6041
+      helpSH: 6182
       hasMin: 0
       hasMax: 0
       hasUIMin: 0
@@ -3047,10 +2979,10 @@ MonoBehaviour:
       size: 1
       choiceListType: 1
       choiceCount: 2
-      nameSH: 1014
-      labelSH: 957
-      templateNameSH: 1015
-      helpSH: 1047
+      nameSH: 6173
+      labelSH: 6148
+      templateNameSH: 6302
+      helpSH: 6130
       hasMin: 0
       hasMax: 0
       hasUIMin: 0
@@ -3147,10 +3079,10 @@ MonoBehaviour:
       size: 1
       choiceListType: 0
       choiceCount: 0
-      nameSH: 958
-      labelSH: 951
-      templateNameSH: 991
-      helpSH: 952
+      nameSH: 6236
+      labelSH: 6259
+      templateNameSH: 6167
+      helpSH: 6201
       hasMin: 0
       hasMax: 0
       hasUIMin: 0
@@ -3247,10 +3179,10 @@ MonoBehaviour:
       size: 1
       choiceListType: 1
       choiceCount: 2
-      nameSH: 953
-      labelSH: 954
-      templateNameSH: 946
-      helpSH: 945
+      nameSH: 6263
+      labelSH: 6040
+      templateNameSH: 6053
+      helpSH: 6163
       hasMin: 0
       hasMax: 0
       hasUIMin: 0
@@ -3347,10 +3279,10 @@ MonoBehaviour:
       size: 1
       choiceListType: 0
       choiceCount: 0
-      nameSH: 1041
-      labelSH: 1038
-      templateNameSH: 1040
-      helpSH: 1046
+      nameSH: 6184
+      labelSH: 6222
+      templateNameSH: 6026
+      helpSH: 6137
       hasMin: 1
       hasMax: 1
       hasUIMin: 1
@@ -3447,10 +3379,10 @@ MonoBehaviour:
       size: 1
       choiceListType: 1
       choiceCount: 2
-      nameSH: 959
-      labelSH: 960
-      templateNameSH: 926
-      helpSH: 929
+      nameSH: 6269
+      labelSH: 6306
+      templateNameSH: 6208
+      helpSH: 6006
       hasMin: 0
       hasMax: 0
       hasUIMin: 0
@@ -3547,10 +3479,10 @@ MonoBehaviour:
       size: 3
       choiceListType: 0
       choiceCount: 0
-      nameSH: 977
-      labelSH: 978
-      templateNameSH: 980
-      helpSH: 979
+      nameSH: 6268
+      labelSH: 6004
+      templateNameSH: 6145
+      helpSH: 6070
       hasMin: 1
       hasMax: 1
       hasUIMin: 1
@@ -3647,10 +3579,10 @@ MonoBehaviour:
       size: 1
       choiceListType: 1
       choiceCount: 2
-      nameSH: 928
-      labelSH: 940
-      templateNameSH: 942
-      helpSH: 941
+      nameSH: 6228
+      labelSH: 6064
+      templateNameSH: 6087
+      helpSH: 6139
       hasMin: 0
       hasMax: 0
       hasUIMin: 0
@@ -3742,16 +3674,16 @@ MonoBehaviour:
       childIndex: 3
       type: 7
       scriptType: 4
-      typeInfoSH: 994
+      typeInfoSH: 6212
       permissions: 2
       tagCount: 1
       size: 1
       choiceListType: 3
       choiceCount: 0
-      nameSH: 922
-      labelSH: 923
-      templateNameSH: 993
-      helpSH: 992
+      nameSH: 6113
+      labelSH: 6272
+      templateNameSH: 6246
+      helpSH: 6249
       hasMin: 0
       hasMax: 0
       hasUIMin: 0
@@ -3848,10 +3780,10 @@ MonoBehaviour:
       size: 1
       choiceListType: 1
       choiceCount: 2
-      nameSH: 805
-      labelSH: 921
-      templateNameSH: 305
-      helpSH: 304
+      nameSH: 6219
+      labelSH: 6288
+      templateNameSH: 6235
+      helpSH: 6300
       hasMin: 0
       hasMax: 0
       hasUIMin: 0
@@ -3948,10 +3880,10 @@ MonoBehaviour:
       size: 1
       choiceListType: 1
       choiceCount: 2
-      nameSH: 455
-      labelSH: 456
-      templateNameSH: 454
-      helpSH: 453
+      nameSH: 6057
+      labelSH: 6265
+      templateNameSH: 6124
+      helpSH: 6039
       hasMin: 0
       hasMax: 0
       hasUIMin: 0
@@ -4060,10 +3992,10 @@ MonoBehaviour:
       size: 1
       choiceListType: 1
       choiceCount: 3
-      nameSH: 466
-      labelSH: 463
-      templateNameSH: 438
-      helpSH: 464
+      nameSH: 6202
+      labelSH: 6301
+      templateNameSH: 6100
+      helpSH: 6274
       hasMin: 0
       hasMax: 0
       hasUIMin: 0
@@ -4160,10 +4092,10 @@ MonoBehaviour:
       size: 1
       choiceListType: 1
       choiceCount: 2
-      nameSH: 439
-      labelSH: 435
-      templateNameSH: 440
-      helpSH: 450
+      nameSH: 6223
+      labelSH: 6277
+      templateNameSH: 6055
+      helpSH: 6032
       hasMin: 0
       hasMax: 0
       hasUIMin: 0
@@ -4255,16 +4187,16 @@ MonoBehaviour:
       childIndex: 37
       type: 8
       scriptType: 7
-      typeInfoSH: 987
+      typeInfoSH: 6233
       permissions: 1
       tagCount: 2
       size: 1
       choiceListType: 3
       choiceCount: 0
-      nameSH: 995
-      labelSH: 943
-      templateNameSH: 473
-      helpSH: 476
+      nameSH: 6231
+      labelSH: 6112
+      templateNameSH: 6227
+      helpSH: 6237
       hasMin: 0
       hasMax: 0
       hasUIMin: 0
@@ -4306,6 +4238,37 @@ MonoBehaviour:
   _validParameters: 1
   _showParameters: 1
   _parentAsset: {fileID: 653054595}
+--- !u!1 &958349758
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 958349759}
+  m_Layer: 0
+  m_Name: Building_Import2 _OUTPUTS
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &958349759
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 958349758}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &961264736
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4440,9 +4403,9 @@ MonoBehaviour:
   _inputAsset: {fileID: 0}
   _connectedInputAsset: {fileID: 0}
   _inputAssetInfos: []
-  _nodeID: 8
+  _nodeID: 61
   _inputIndex: 0
-  _requiresCook: 0
+  _requiresCook: 1
   _requiresUpload: 0
   _inputName: shop_materialpath
   _labelName: Material
@@ -4583,4 +4546,5 @@ SceneRoots:
   - {fileID: 355053824}
   - {fileID: 135249233}
   - {fileID: 517030128}
-  - {fileID: 429027657}
+  - {fileID: 958349759}
+  - {fileID: 16534167}

@@ -171,8 +171,8 @@ Material:
     - _EnableFogOnTransparent: 1
     - _EnableGeometricSpecularAA: 0
     - _EnergyConservingSpecularColor: 1
-    - _FarDarken: 1
-    - _Foreshortening: 0
+    - _FarDarken: 0.7
+    - _Foreshortening: 1
     - _HeightAmplitude: 0.02
     - _HeightCenter: 0.5
     - _HeightMapParametrization: 0
@@ -207,7 +207,7 @@ Material:
     - _ReceivesSSR: 1
     - _ReceivesSSRTransparent: 0
     - _RefractionModel: 0
-    - _RightScale: 1
+    - _RightScale: 0.6
     - _ScrollSpeed: 3
     - _Smoothness: 0.5
     - _SmoothnessRemapMax: 1

@@ -21,6 +21,7 @@ using UnityEngine.Rendering.HighDefinition;
               2026/11/22 トゥーンは特定キャラの調整値ではなくシェーダーの初期値から始める
               2026/11/22 シェーダー内蔵の画像（布の織り目など）を空にしない
               2026/12/09 マスクで塗り分け（色ごとに別シェーダーのレイヤー）。.Mask.cs
+              2026/12/10 カラーバリエーション（マスクの色の所だけ色を替えた色違い）。.Variation.cs
 =====================================+
 */
 
@@ -73,6 +74,7 @@ public partial class CS_MayaPreviewMaterialLibrary : IDisposable
         public TextureValue[] textures;
         public string mask;                   // マスク画像（色ごとにレイヤーを割り当てる）
         public SavedLayer[] layers;           // マスクの色ごとのシェーダーと値
+        public SavedVariation[] variations;   // カラーバリエーション（.Variation.cs）
     }
 
 
@@ -116,6 +118,11 @@ public partial class CS_MayaPreviewMaterialLibrary : IDisposable
         public readonly List<Record> layers = new List<Record>();
         public string mask;                   // マスク画像のファイル
         public MaskState state;               // 色分け・合成した画像
+
+        // カラーバリエーション（.Variation.cs）。親マテリアルだけが持つ
+        public readonly List<Variation> variations = new List<Variation>();
+        public int shownVariation = -1;       // 表示中の行（-1 = 元の色）。保存しない
+        public VariationLook look;            // 表示中のカラバリで差し替えた画像と元の値
     }
 
     // Mayaの値（色・ベースマップ・ノーマル）はレイヤーも親マテリアルの物を使う
@@ -318,7 +325,7 @@ public partial class CS_MayaPreviewMaterialLibrary : IDisposable
         {
             ShaderInfo targetInfo = InfoOf(target);
             ApplyMaya(target, target.material, targetInfo);
-            ApplyMask(target, target.material, targetInfo, true);   // 画像が書き直されたかもしれない
+            ApplyLook(target, target.material, targetInfo, true);   // 画像が書き直されたかもしれない
             Validate(target.material);
         }
     }
@@ -393,7 +400,7 @@ public partial class CS_MayaPreviewMaterialLibrary : IDisposable
     // 値を変えた後: マスクで切り抜く設定を保ち（ベースマップを変えたら合成し直す）、キーワードを合わせて保存
     private void AfterEdit(Record record)
     {
-        ApplyMask(record, record.material, InfoOf(record), false);
+        ApplyLook(record, record.material, InfoOf(record), false);
         Validate(record.material);
         MarkDirty(record);
     }
@@ -498,6 +505,7 @@ public partial class CS_MayaPreviewMaterialLibrary : IDisposable
             SaveDirty();
         }
         PollMasks(time);
+        PollVariations(time);
     }
 
     // レイヤーの変更は親マテリアルのファイルに保存する
@@ -522,7 +530,7 @@ public partial class CS_MayaPreviewMaterialLibrary : IDisposable
             {
                 bool empty = record.shader == null && record.floats.Count == 0 && record.colors.Count == 0 &&
                     record.vectors.Count == 0 && record.textures.Count == 0 &&
-                    string.IsNullOrEmpty(record.mask) && record.layers.Count == 0;
+                    string.IsNullOrEmpty(record.mask) && record.layers.Count == 0 && record.variations.Count == 0;
                 if (empty)
                 {
                     if (File.Exists(path)) File.Delete(path);
@@ -614,7 +622,7 @@ public partial class CS_MayaPreviewMaterialLibrary : IDisposable
             if (texture != null) material.SetTexture(pair.Key, texture);
         }
 
-        ApplyMask(record, material, info, false);   // マスクがあれば、ベースマップをこの部分だけに切り抜く
+        ApplyLook(record, material, info, false);   // マスクで切り抜き、カラバリを表示中なら色を替える
         Validate(material);
 
         Material previous = record.material;
@@ -784,6 +792,7 @@ public partial class CS_MayaPreviewMaterialLibrary : IDisposable
         {
             foreach (Record layer in record.layers) Forget(layer);
             DropMaskState(record);
+            DropVariationLook(record);
             if (record.material != null) UnityEngine.Object.Destroy(record.material);
         }
         if (_gapMaterial != null) UnityEngine.Object.Destroy(_gapMaterial);

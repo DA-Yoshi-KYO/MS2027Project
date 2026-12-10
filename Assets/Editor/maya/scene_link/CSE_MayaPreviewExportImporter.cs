@@ -28,6 +28,7 @@ using UnityEngine.Rendering.HighDefinition;
           2026/11/18 A single top object is the model root (no extra file-name object above it)
           2026/11/22 SDF / height maps uncompressed; textures found by name with or without extension
           2026/11/29 A material remap set by hand to a material of another folder is kept on re-export
+          2026/12/10 Colour variations (variantOf) are made as materials too, but not remapped (not in the FBX)
 =====================================+
 */
 public class CSE_MayaPreviewExportImporter : AssetPostprocessor
@@ -232,6 +233,7 @@ public class CSE_MayaPreviewExportImporter : AssetPostprocessor
         for (int i = 0; i < materials.Count && data != null && i < data.Length; i++)
         {
             if (materials[i] == null || data[i] == null || string.IsNullOrEmpty(data[i].asset)) continue;
+            if (!string.IsNullOrEmpty(data[i].variantOf)) continue;   // colour variation: not a material of the FBX
             var id = new AssetImporter.SourceAssetIdentifier(typeof(Material), data[i].asset);
             if (map.TryGetValue(id, out UnityEngine.Object current) && current == materials[i]) continue;
             // Set by hand to a material of another folder (Material/Test ...): kept. Clear it to use the export's again.

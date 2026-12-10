@@ -44,6 +44,12 @@ public class CS_CinematicEffectState
     public string hudCameraName;
     public string hudDateText;
 
+    // 黒背景の上の文字とロゴ(hasTitleがfalseなら出さない)
+    public bool hasTitle;
+    public string titleHeadText;
+    public string titleLogoText;
+    public Sprite titleLogoSprite;
+
     private float _strongestShake;
 
     public bool hasShake => shakePosition > 0f || shakeRotation > 0f;
@@ -61,6 +67,10 @@ public class CS_CinematicEffectState
         hasHud = false;
         hudCameraName = null;
         hudDateText = null;
+        hasTitle = false;
+        titleHeadText = null;
+        titleLogoText = null;
+        titleLogoSprite = null;
     }
 
     public void AddShake(float position, float rotation, float frequency)
@@ -96,6 +106,15 @@ public class CS_CinematicEffectState
         hasHud = true;
         hudCameraName = cameraName;
         hudDateText = dateText;
+    }
+
+    // 黒背景の上の文字とロゴを出す
+    public void SetTitle(string headText, string logoText, Sprite logoSprite)
+    {
+        hasTitle = true;
+        titleHeadText = headText;
+        titleLogoText = logoText;
+        titleLogoSprite = logoSprite;
     }
 
     public void AddVolume(VolumeProfile profile, float weight)

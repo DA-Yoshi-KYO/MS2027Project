@@ -21,9 +21,7 @@ using UnityEditor.SceneManagement;
  * ・映像の子は普段は非アクティブ(ゲーム画面に出さないため)。中を見たい時は、一時的にアクティブにしてよい(保存前に戻す)
  * ・カメラの合わせ方: シーンビューを映したい絵にしてから「今の視点に合わせる」を押す。「カメラから見る」で、シーンビューをそのカメラの視点にする
  * ・参照の欄(いつものインスペクター)は、一番下の「参照」を開くと出る(普段は触らなくてよい)
- * ・MainSceneの中で動かした時は、一番上の「OpeningStage.prefab に保存」で、動かした分をOpeningStage.prefabだけに書き込む
- *   動かした所の数は、Field全体の上書きを調べるので重い。選んだ時と「数え直す」を押した時だけ数える(保存は押した時に調べ直す)
- *   (Field.prefabは重いので開かずに済むように。Field.prefab・MainSceneには書き込まない)
+ * ・選んだ時に重い処理(Field全体の上書きを調べるなど)はしない。選ぶと固まるため
  */
 // ========================================
 
@@ -34,20 +32,9 @@ public class CSED_OpeningStageEditor : Editor
 
     private static bool s_showReferences;
 
-    // 動かした所の数(毎回数えると重いので、覚えておく)
-    private static CS_OpeningStage s_countedStage;
-    private static int s_changeCount;
-
-    private void OnEnable()
-    {
-        s_countedStage = null;  // 選び直したら数え直す
-    }
-
     public override void OnInspectorGUI()
     {
         CS_OpeningStage stage = (CS_OpeningStage)target;
-
-        DrawSaveToStagePrefab(stage);
 
         EditorGUILayout.HelpBox("オープニングの流れの順に並んでいます。番号はオブジェクト名(2_SAWait など)・シーンビューのラベルと同じです", MessageType.None);
 
@@ -80,99 +67,6 @@ public class CSED_OpeningStageEditor : Editor
         EditorGUILayout.Space();
         s_showReferences = EditorGUILayout.Foldout(s_showReferences, "参照(普段は触らなくてよい)", true);
         if (s_showReferences) DrawDefaultInspector();
-    }
-
-    // ========================================
-    // OpeningStage.prefab に保存
-    // ========================================
-
-    // MainSceneの中で動かした分を、OpeningStage.prefab だけに書き込むボタン(Field.prefab・MainSceneには書き込まない)
-    private static void DrawSaveToStagePrefab(CS_OpeningStage stage)
-    {
-        // シーンに置かれたOpeningStageの時だけ出す(プレハブを開いている時は、いつもの保存でよい)
-        if (EditorUtility.IsPersistent(stage) || UnityEditor.SceneManagement.PrefabStageUtility.GetPrefabStage(stage.gameObject) != null) return;
-        if (!PrefabUtility.IsAnyPrefabInstanceRoot(stage.gameObject)) return;
-
-        string path = GetStagePrefabPath(stage);
-        if (string.IsNullOrEmpty(path)) return;
-
-        // Field全体の上書きを調べるので重い。選んだ時と「数え直す」の時だけ数える
-        if (s_countedStage != stage)
-        {
-            s_countedStage = stage;
-            s_changeCount = CountChanges(stage.transform);
-        }
-
-        using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
-        {
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                EditorGUILayout.LabelField(s_changeCount > 0 ? $"このシーンで動かした所: {s_changeCount}件(まだ OpeningStage.prefab に入っていません)" : "このシーンで動かした所はありません", EditorStyles.miniLabel);
-                if (GUILayout.Button("数え直す", GUILayout.Width(70f))) s_changeCount = CountChanges(stage.transform);
-            }
-            if (GUILayout.Button("OpeningStage.prefab に保存", GUILayout.Height(28f)))
-            {
-                SaveToStagePrefab(stage.transform, path);
-                s_changeCount = CountChanges(stage.transform);
-            }
-        }
-    }
-
-    private static string GetStagePrefabPath(CS_OpeningStage stage)
-    {
-        GameObject source = PrefabUtility.GetCorrespondingObjectFromOriginalSource(stage.gameObject);
-        return source != null ? AssetDatabase.GetAssetPath(source) : null;
-    }
-
-    // 一覧はField全体の上書きが出てくるので、OpeningStageの中の物だけに絞る
-    private static System.Collections.Generic.List<PrefabOverride> GetStageChanges(Transform stage)
-    {
-        GameObject root = stage.gameObject;
-        var changes = new System.Collections.Generic.List<PrefabOverride>();
-        foreach (var change in PrefabUtility.GetObjectOverrides(root))
-        {
-            if (IsInStage(change.instanceObject, stage) && !IsAutoDriven(change.instanceObject)) changes.Add(change);
-        }
-        foreach (var change in PrefabUtility.GetAddedGameObjects(root))
-        {
-            if (IsInStage(change.instanceGameObject, stage)) changes.Add(change);
-        }
-        foreach (var change in PrefabUtility.GetAddedComponents(root))
-        {
-            if (IsInStage(change.instanceComponent, stage)) changes.Add(change);
-        }
-        foreach (var change in PrefabUtility.GetRemovedComponents(root))
-        {
-            if (IsInStage(change.containingInstanceGameObject, stage)) changes.Add(change);
-        }
-        foreach (var change in PrefabUtility.GetRemovedGameObjects(root))
-        {
-            if (IsInStage(change.parentOfRemovedGameObjectInInstance, stage)) changes.Add(change);
-        }
-        return changes;
-    }
-
-    private static bool IsInStage(Object obj, Transform stage)
-    {
-        Transform transform = obj is Component component ? component.transform : (obj as GameObject)?.transform;
-        return transform != null && transform.IsChildOf(stage);
-    }
-
-    // 画面に重ねるCanvasの大きさは、Unityが画面に合わせて自動で書き換えるので数えない
-    private static bool IsAutoDriven(Object obj)
-    {
-        return obj is RectTransform rect && rect.TryGetComponent(out Canvas canvas) && canvas.isRootCanvas;
-    }
-
-    private static int CountChanges(Transform stage)
-    {
-        return GetStageChanges(stage).Count;
-    }
-
-    private static void SaveToStagePrefab(Transform stage, string path)
-    {
-        foreach (PrefabOverride change in GetStageChanges(stage)) change.Apply(path, InteractionMode.UserAction);
-        AssetDatabase.SaveAssets();
     }
 
     // ========================================

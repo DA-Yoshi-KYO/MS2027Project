@@ -21,6 +21,9 @@ using UnityEngine.Rendering;
  *   追う相手のモデルはCSV_GlitchNoise.SetTargetで渡す(形は描く時のモデルの姿で決まるので、動いてもずれない)
  * ・監視カメラの文字(CS_CinematicHudClip)は、UIのModel(CS_UICameraHudModel)を作ってBindし、文字と出し入れを渡す
  *   ゲームで流した時だけ作る(プレビューでは作らない。UIはゲーム中しか動かないため)。ムービーが終わったら破棄する
+ * ・黒背景の上の文字とロゴ(CS_CinematicTitleClip)も同じく、UIのModel(CS_UIMovieTitleModel)を作ってBindし、中身と出し入れを渡す
+ *   Timelineのプレビュー中は、MovieTitleCanvasの保存しない複製に直接中身を渡して見せる(UIはゲーム中しか動かないため)
+ * ・Timelineのプレビュー中は、ムービー以外の画面に重なるUI(ゲームのUI)のCanvasを一時的にオフにする。プレビューをやめる・Play・保存・コンパイルの前に戻す
  */
 // ========================================
 
@@ -41,6 +44,9 @@ public class CS_CinematicCameraEffect : MonoBehaviour
 
     // 監視カメラの文字のModel(文字を出す間だけ作る)
     private CS_UICameraHudModel _hudModel;
+
+    // 黒背景の上の文字とロゴのModel(出す間だけ作る)
+    private CS_UIMovieTitleModel _titleModel;
 
     // 揺れ・寄り(Timelineから毎回もらう)
     private float _shakePosition;
@@ -114,6 +120,8 @@ public class CS_CinematicCameraEffect : MonoBehaviour
         }
         ApplyGlitch(state);
         ApplyHud(state);
+        ApplyTitle(state);
+        if (!Application.isPlaying) HideOtherUIForPreview();
 
         // プレビューではLateUpdateが毎フレーム呼ばれないことがあるので、ここでもかける
         if (!Application.isPlaying) Apply();
@@ -190,12 +198,141 @@ public class CS_CinematicCameraEffect : MonoBehaviour
         _hudModel.SetShown(true);
     }
 
+    // 監視カメラの文字と、黒背景の上の文字とロゴのModelを破棄する
     private void DisposeHud()
     {
-        if (_hudModel == null) return;
+        if (_hudModel != null)
+        {
+            _hudModel.Dispose();
+            _hudModel = null;
+        }
+        if (_titleModel != null)
+        {
+            _titleModel.Dispose();
+            _titleModel = null;
+        }
+        DisposeTitlePreview();
+        RestoreOtherUI();
+    }
 
-        _hudModel.Dispose();
-        _hudModel = null;
+    // ---- Timelineのプレビュー中は、ムービー以外の画面に重なるUI(ゲーム中のUI)を隠す ----
+    // MainSceneに置いたゲームのUIは、Playしていなくても Gameビューに重なって、プレビューの邪魔になるため
+    // Canvasを一時的にオフにして、プレビューをやめた時(ClearState)・Play・コンパイル・保存の前に元へ戻す(シーンに残さない)
+    private readonly List<Canvas> _hiddenCanvases = new List<Canvas>();
+
+    private void HideOtherUIForPreview()
+    {
+        if (_hiddenCanvases.Count > 0) return;
+
+        UnityEngine.Playables.PlayableDirector director = GetComponentInParent<UnityEngine.Playables.PlayableDirector>(true);
+        Transform movieRoot = director != null ? director.transform : transform;
+        foreach (Canvas canvas in FindObjectsByType<Canvas>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+        {
+            if (!canvas.enabled || !canvas.isRootCanvas || canvas.renderMode == RenderMode.WorldSpace) continue;
+            if (canvas.transform.IsChildOf(movieRoot)) continue;                              // ムービーの中のUIは残す
+            if (_previewTitle != null && canvas.transform.IsChildOf(_previewTitle.transform)) continue;
+            if (canvas.gameObject.scene.IsValid() == false) continue;                         // プレハブのファイルなどは触らない
+
+            canvas.enabled = false;
+            _hiddenCanvases.Add(canvas);
+        }
+
+#if UNITY_EDITOR
+        if (_hiddenCanvases.Count > 0)
+        {
+            UnityEditor.SceneManagement.EditorSceneManager.sceneSaving += OnSceneSavingRestoreUI;
+            UnityEditor.EditorApplication.playModeStateChanged += OnPlayModeRestoreUI;
+            UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += RestoreOtherUI;
+        }
+#endif
+    }
+
+    private void RestoreOtherUI()
+    {
+#if UNITY_EDITOR
+        UnityEditor.SceneManagement.EditorSceneManager.sceneSaving -= OnSceneSavingRestoreUI;
+        UnityEditor.EditorApplication.playModeStateChanged -= OnPlayModeRestoreUI;
+        UnityEditor.AssemblyReloadEvents.beforeAssemblyReload -= RestoreOtherUI;
+#endif
+        foreach (Canvas canvas in _hiddenCanvases)
+        {
+            if (canvas != null) canvas.enabled = true;
+        }
+        _hiddenCanvases.Clear();
+    }
+
+#if UNITY_EDITOR
+    private void OnSceneSavingRestoreUI(UnityEngine.SceneManagement.Scene scene, string path) => RestoreOtherUI();
+
+    private void OnPlayModeRestoreUI(UnityEditor.PlayModeStateChange state)
+    {
+        if (state == UnityEditor.PlayModeStateChange.ExitingEditMode) RestoreOtherUI();
+    }
+#endif
+
+    // ---- Timelineのプレビュー中の、黒背景の上の文字とロゴ ----
+    // UI(Presenter)はゲーム中しか動かないので、プレビュー中は、ムービーの中のMovieTitleCanvasの複製を
+    // 保存しない一時的な物として作り、Viewに直接中身を渡して見せる(元のCanvasには触らないので、シーン・プレハブは変わらない)
+    // プレビューをやめた・タイトルの無い時間に来た・Playを押した時は、複製を消す
+    private CS_UIMovieTitleView _previewTitle;
+
+    private void ApplyTitlePreview(CS_CinematicEffectState state)
+    {
+        if (!state.hasTitle)
+        {
+            DisposeTitlePreview();
+            return;
+        }
+
+        if (_previewTitle == null)
+        {
+            UnityEngine.Playables.PlayableDirector director = GetComponentInParent<UnityEngine.Playables.PlayableDirector>(true);
+            CS_UIMovieTitleView source = director != null ? director.GetComponentInChildren<CS_UIMovieTitleView>(true) : null;
+            if (source == null) return;
+
+            GameObject copy = Instantiate(source.gameObject);
+            copy.name = "MovieTitleCanvas(プレビュー)";
+            foreach (Transform child in copy.GetComponentsInChildren<Transform>(true)) child.gameObject.hideFlags = HideFlags.HideAndDontSave;
+            copy.SetActive(true);
+            _previewTitle = copy.GetComponent<CS_UIMovieTitleView>();
+        }
+
+        _previewTitle.SetHeadText(state.titleHeadText);
+        _previewTitle.SetLogoText(state.titleLogoText);
+        _previewTitle.SetLogoSprite(state.titleLogoSprite);
+        _previewTitle.SetShown(true);
+    }
+
+    private void DisposeTitlePreview()
+    {
+        if (_previewTitle == null) return;
+
+        DestroyImmediate(_previewTitle.gameObject);
+        _previewTitle = null;
+    }
+
+    // 黒背景の上の文字とロゴ: 出す間はModelを作って中身を渡す(ゲーム中だけ)
+    private void ApplyTitle(CS_CinematicEffectState state)
+    {
+        if (!Application.isPlaying)
+        {
+            ApplyTitlePreview(state);
+            return;
+        }
+
+        if (!state.hasTitle)
+        {
+            if (_titleModel != null) _titleModel.SetShown(false);
+            return;
+        }
+
+        if (_titleModel == null)
+        {
+            _titleModel = new CS_UIMovieTitleModel();
+            _titleModel.Bind();
+        }
+        _titleModel.SetContent(state.titleHeadText, state.titleLogoText, state.titleLogoSprite);
+        _titleModel.SetShown(true);
     }
 
     private void LateUpdate()

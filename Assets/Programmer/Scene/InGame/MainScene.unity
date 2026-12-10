@@ -163,6 +163,11 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!4 &93287033 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8382259186810404938, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
+  m_PrefabInstance: {fileID: 9184169908557120372}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &340984533 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 6696519169702809768, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
@@ -1374,6 +1379,10 @@ PrefabInstance:
     - target: {fileID: 373204782217348974, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: GlobalObjectIdHash
       value: 333640868
+      objectReference: {fileID: 0}
+    - target: {fileID: 410289501034504749, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
+      propertyPath: _playOpening
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 417726048651279763, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_InScenePlaced
@@ -3007,6 +3016,10 @@ PrefabInstance:
       propertyPath: GlobalObjectIdHash
       value: 2091538064
       objectReference: {fileID: 0}
+    - target: {fileID: 4333035545292771196, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
+      propertyPath: m_ExposedReferences.m_References.Array.data[2].second
+      value: 
+      objectReference: {fileID: 93287033}
     - target: {fileID: 4344290273028305037, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_InScenePlaced
       value: 1

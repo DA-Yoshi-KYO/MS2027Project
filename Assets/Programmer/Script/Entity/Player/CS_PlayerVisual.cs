@@ -27,6 +27,9 @@ using UnityEngine;
  *   ・ジャンプ、ダッシュ、攻撃、必殺技、奇襲 : 操作している本人が再生し、同時にRPCで他クライアントへ通知する
  *     奇襲は当たるまでの時間(CS_PlayerAmbush.EstimateTimeToHit、ミリ秒)を一緒に送り、各クライアントが、モーションの当たる瞬間
  *     (Ambush Impact Time)がちょうど当たる時に来る速さ(AmbushSpeed)で再生する。飛び込んでいる間に構えから振り抜きまでが進む
+ *     連続奇襲のスロー中(Time.timeScaleが小さい間)は、飛び込み・当たりは実時間で進むが、Animatorはスローのまま動く(Updateモードが普通の時)。
+ *     そのため、ゲームの速さの分だけ速く再生して、当たる瞬間に打撃を合わせる。当たった後(onAmbushHitTiming。本人の手元のみ)は、
+ *     スローで割らない速さに戻す(当たった後のモーションは、今まで通りスローで見せる)
  *     通常攻撃の各段に使うモーションはAttack Motion For Step(ツールが、段ごとのタイミングに合うモーションを選んで書き込む)
  *     通常攻撃のモーションの途中で動いてコンボが終わった時(CS_PlayerAttack.onCanceled)は、AttackCancelで攻撃のモーションを止める
  *   ・パリー(反撃) : CS_PlayerParry.onParriedが全クライアントで発生するので、各クライアントが再生する(通信なし)
@@ -96,6 +99,7 @@ public class CS_PlayerVisual : NetworkBehaviour
     private Collider _collider;
     private CS_PlayerParry _parry;
     private CS_PlayerAmbush _ambush;
+    private float _ambushBaseSpeed = -1f;   // 奇襲のモーションの、ゲームの速さで割る前の速さ(当たった後に戻す。-1なら戻さない)
     private CS_PlayerRideSAPoint _ride;     // 動く足場に乗っているか(付いていなければ何もしない)
     private Renderer[] _renderers;
     private bool _isHidden;     // 点滅で隠している最中か
@@ -144,6 +148,7 @@ public class CS_PlayerVisual : NetworkBehaviour
         if (_special != null) _special.onSpecialStarted += HandleSpecialStarted;
         if (_parry != null) _parry.onParried += HandleParried;
         if (_ambush != null) _ambush.onAmbushStarted += HandleAmbushStarted;
+        if (_ambush != null) _ambush.onAmbushHitTiming += HandleAmbushHitTiming;
     }
 
     private void OnDisable()
@@ -157,6 +162,7 @@ public class CS_PlayerVisual : NetworkBehaviour
         if (_special != null) _special.onSpecialStarted -= HandleSpecialStarted;
         if (_parry != null) _parry.onParried -= HandleParried;
         if (_ambush != null) _ambush.onAmbushStarted -= HandleAmbushStarted;
+        if (_ambush != null) _ambush.onAmbushHitTiming -= HandleAmbushHitTiming;
     }
 
     private void LateUpdate()
@@ -293,6 +299,15 @@ public class CS_PlayerVisual : NetworkBehaviour
     // 奇襲は、当たるまでの時間(ミリ秒)を一緒に送る(当たる瞬間に打撃が来るよう、各クライアントがモーションの速さを決める)
     private void HandleAmbushStarted(CS_VillainHealth villain) => PerformOwnerAction(ActionType.Ambush, Mathf.RoundToInt(_ambush.EstimateTimeToHit(villain) * 1000f));
 
+    // 当たった瞬間: スローの分だけ速くしていた奇襲のモーションを、元の速さに戻す(当たった後はスローで見せる)
+    private void HandleAmbushHitTiming(CS_VillainHealth villain)
+    {
+        if (_ambushBaseSpeed < 0f) return;
+
+        SetFloat(CS_PlayerAnimatorParams.ambushSpeedHash, _ambushBaseSpeed);
+        _ambushBaseSpeed = -1f;
+    }
+
     // パリー(反撃)は全クライアントで発生するので、通知せずにそれぞれで再生する
     private void HandleParried(GameObject target) => PlayAction(ActionType.Parry, 0);
 
@@ -352,7 +367,9 @@ public class CS_PlayerVisual : NetworkBehaviour
                 SetTrigger(CS_PlayerAnimatorParams.parryHash);
                 break;
             case ActionType.Ambush:
-                SetFloat(CS_PlayerAnimatorParams.ambushSpeedHash, GetAmbushSpeed(parameter));
+                // 当たるまでの時間は実時間。Animatorがゲームの速さで動く時は、その分だけ速くする(連続奇襲のスロー中に、打撃が遅れないように)
+                _ambushBaseSpeed = GetAmbushSpeed(parameter);
+                SetFloat(CS_PlayerAnimatorParams.ambushSpeedHash, _ambushBaseSpeed / GetAnimatorTimeScale());
                 SetTrigger(CS_PlayerAnimatorParams.ambushHash);
                 break;
         }
@@ -373,6 +390,14 @@ public class CS_PlayerVisual : NetworkBehaviour
         if (timeToHit <= 0f || _ambushImpactTime <= 0f) return 1f;
 
         return Mathf.Clamp(_ambushImpactTime / timeToHit, _minAmbushSpeed, _maxAmbushSpeed);
+    }
+
+    // Animatorが進む速さ(実時間に対する倍率)。Updateモードが実時間なら1、それ以外はゲームの速さ(Time.timeScale)
+    private float GetAnimatorTimeScale()
+    {
+        if (_animator != null && _animator.updateMode == AnimatorUpdateMode.UnscaledTime) return 1f;
+
+        return Mathf.Max(0.01f, Time.timeScale);
     }
 
     // 見た目のAnimator(キャラクターのモデル)

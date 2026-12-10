@@ -22,6 +22,7 @@ using UnityEngine;
  * ・連続奇襲のスロー中(CS_PlayerAmbushEffect.isChainSlowing)は、元のFOVから_chainSlowZoom(既定7°)狭めてズームする
  *   狭める量は、待機時間が減るのに合わせて弱まる(CS_PlayerAmbushEffect.chainSlowStrength)
  *   スロー中はゲームの時間が遅いので、ズームの変化はTime.timeScaleの影響を受けない時間で動かす(付いていなければ見ない)
+ * ・奇襲で当たった瞬間の一瞬のズーム(CS_PlayerAmbushCameraWork.fovOffset)は、なめらかにした画角にそのまま足す(付いていなければ見ない)
  * ・変化は指数的になめらかにする(速さは「1秒あたりに目標へ近づく割合」の目安。大きいほど速い)
  * ・自分の画面のプレイヤー(CS_Player.isLocalPlayer)のカメラだけを変える
  *   (他人のプレイヤー・NPCのカメラは無効化されている。ブリンク中かどうかも操作しているマシンでしか分からない)
@@ -53,6 +54,7 @@ public class CS_PlayerCameraFov : MonoBehaviour
     private CS_PlayerHide _hide;       // ハイド(付いていなければ見ない)
     private CS_PlayerAmbush _ambush;   // 奇襲(付いていなければ見ない)
     private CS_PlayerAmbushEffect _ambushEffect;   // 奇襲の演出(連続奇襲のスロー。付いていなければ見ない)
+    private CS_PlayerAmbushCameraWork _ambushCameraWork;   // 奇襲のカメラワーク(当たった瞬間のズーム。付いていなければ見ない)
     private float _baseFov;
     private float _currentFov;
 
@@ -63,6 +65,7 @@ public class CS_PlayerCameraFov : MonoBehaviour
         _hide = GetComponent<CS_PlayerHide>();
         _ambush = GetComponent<CS_PlayerAmbush>();
         _ambushEffect = GetComponent<CS_PlayerAmbushEffect>();
+        _ambushCameraWork = GetComponent<CS_PlayerAmbushCameraWork>();
         _camera = GetComponentInChildren<CinemachineCamera>(true);
 
         if (_camera == null) return;
@@ -96,7 +99,8 @@ public class CS_PlayerCameraFov : MonoBehaviour
 
         // 指数的に目標へ近づける(フレームレートに依存しない)
         _currentFov = Mathf.Lerp(_currentFov, target, 1f - Mathf.Exp(-speed * deltaTime));
-        _camera.Lens.FieldOfView = _currentFov;
+        float punch = _ambushCameraWork != null && _ambushCameraWork.enabled ? _ambushCameraWork.fovOffset : 0f;
+        _camera.Lens.FieldOfView = Mathf.Max(1f, _currentFov + punch);
     }
 
     private void OnDisable()

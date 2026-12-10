@@ -85,6 +85,9 @@ GameObject:
   - component: {fileID: 2584745050257508591}
   - component: {fileID: 3447263824247158469}
   - component: {fileID: 8425183219256615090}
+  - component: {fileID: 8485932893303706025}
+  - component: {fileID: 2700002911351879009}
+  - component: {fileID: 2586170217967973566}
   m_Layer: 31
   m_Name: Player
   m_TagString: PlayerNoTransformation
@@ -173,7 +176,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 2681437817
+  GlobalObjectIdHash: 2789187359
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -423,7 +426,7 @@ MonoBehaviour:
   _airborneDelay: 0.15
   _attackMotionCount: 3
   _attackMotionForStep: 000000000100000002000000
-  _ambushImpactTime: 1.0666667
+  _ambushImpactTime: 0.11666667
   _minAmbushSpeed: 0.3
   _maxAmbushSpeed: 6
 --- !u!114 &6914253087416032519
@@ -1723,6 +1726,144 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerOpening
   _waitPitch: 10
+--- !u!114 &8485932893303706025
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1825699444668748530}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bb251c9deb94455a83915fb0826879b9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerAmbushCameraWork
+  _useChase: 0
+  _chaseLagTime: 0.12
+  _chaseMaxLag: 1.5
+  _chaseDistanceAdd: 0.6
+  _chaseReturnTime: 0.2
+  _useHitCloseUp: 1
+  _closeUpDistance: 1.5
+  _closeUpInTime: 0.05
+  _closeUpHoldTime: 0.1
+  _closeUpOutTime: 0.35
+  _closeUpGrowPerChain: 0.1
+  _closeUpMaxScale: 1.5
+  _minCameraDistance: 1.2
+  _usePunchZoom: 0
+  _punchFov: 8
+  _punchInTime: 0.03
+  _punchOutTime: 0.3
+  _punchGrowPerChain: 0.15
+  _punchMaxScale: 2
+  _usePlayerFocus: 1
+  _focusAngle: 60
+  _focusPitch: 22
+  _focusDistance: 1.2
+  _focusMinTime: 0.4
+  _focusInTime: 0.12
+  _focusOutTime: 0.3
+  _useTwoShot: 0
+  _twoShotShoulder: 1.2
+  _twoShotDistanceAdd: 1.5
+  _twoShotLookHeight: 1
+  _twoShotPitch: 12
+  _twoShotTurnSpeed: 8
+  _twoShotMoveTime: 0.15
+  _twoShotReturnTime: 0.3
+--- !u!114 &2700002911351879009
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1825699444668748530}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 91bc8d5dc0904211870d297e00e46ac6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerAmbushOrbitCamera
+  _startAngle: 95
+  _endAngle: 30
+  _startPitch: -20
+  _endPitch: 20
+  _startDistance: 1.2
+  _endDistance: 3.3
+  _orbitCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.35754496
+      value: 0.63733447
+      inSlope: 1.4409482
+      outSlope: 1.4409482
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  _fieldOfView: 50
+  _enterBlendTime: 0.01
+  _orbitTime: 0.9
+  _holdTime: 0
+  _returnTime: 0.1
+  _returnOnNextAmbush: 1
+  _hideUi: 0
+  _uiFadeOutTime: 0.1
+  _uiFadeInTime: 0.25
+  _hideWorldSpaceUi: 0
+  _keepCanvasNames: []
+  _uiRescanInterval: 0.25
+  _groundLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  _groundClearance: 0.3
+  _occlusionRadius: 0.6
+  _activePriority: 110
+  _idlePriority: -100
+--- !u!114 &2586170217967973566
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1825699444668748530}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ca9bce79ecdc46b7a87383c8573d1f7d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerOverUi
+  _useOverUi: 1
+  _fadeInTime: 0.05
+  _fadeOutTime: 0.25
+  _sortingOrder: 32000
+  _debugAlwaysOn: 0
+  _includeEffects: 1
+  _effectLayer: 30
+  _rescanInterval: 0.1
+  _maskShader: {fileID: 4800000, guid: e314a1d9e0a04925b14d98901235d147, type: 3}
+  _compositeShader: {fileID: 4800000, guid: 2a1ef8254e0c4cb386841f14fffc7326, type: 3}
 --- !u!1 &3298430547158640491
 GameObject:
   m_ObjectHideFlags: 0
@@ -1752,7 +1893,7 @@ Transform:
   m_GameObject: {fileID: 3298430547158640491}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 2.91, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2142,15 +2283,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 9174889190020379773, guid: d215b6c59d0a5f742a28532f816f11e1, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -0.8109176
+      value: -1.1699357
       objectReference: {fileID: 0}
     - target: {fileID: 9174889190020379773, guid: d215b6c59d0a5f742a28532f816f11e1, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.51950586
+      value: 0.5225048
       objectReference: {fileID: 0}
     - target: {fileID: 9174889190020379773, guid: d215b6c59d0a5f742a28532f816f11e1, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -0.0034700076
+      value: 0.00053030904
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -2261,7 +2402,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8211388652041010643, guid: da07e20c2bfc65e4ca8fe6762518ce3a, type: 3}
       propertyPath: GlobalObjectIdHash
-      value: 2593234121
+      value: 4256807303
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

@@ -17,6 +17,10 @@ using UnityEngine.Rendering;
  * ・画面効果は、Profileごとに全体にかかるVolumeを子に作り、重みで出し入れする(使い終わったら重み0)
  *   Volumeはムービーのカメラの子なので、ムービーを消すと一緒に消える
  * ・Timelineの画面でプレビューした時も効く。その時に作った物(これ自身・Volume)はシーンに保存しない(HideFlags.DontSave)。プレビューをやめると効果を外す
+ * ・ノイズ(CS_CinematicGlitchClip)は、CSV_GlitchNoiseだけを入れたProfileをその場で作り、強さと広げる幅を入れる
+ *   追う相手のモデルはCSV_GlitchNoise.SetTargetで渡す(形は描く時のモデルの姿で決まるので、動いてもずれない)
+ * ・監視カメラの文字(CS_CinematicHudClip)は、UIのModel(CS_UICameraHudModel)を作ってBindし、文字と出し入れを渡す
+ *   ゲームで流した時だけ作る(プレビューでは作らない。UIはゲーム中しか動かないため)。ムービーが終わったら破棄する
  */
 // ========================================
 
@@ -29,6 +33,14 @@ public class CS_CinematicCameraEffect : MonoBehaviour
 
     private Camera _camera;
     private readonly Dictionary<VolumeProfile, Volume> _volumes = new Dictionary<VolumeProfile, Volume>();
+
+    // ノイズ用にその場で作るProfile
+    private VolumeProfile _glitchProfile;
+    private CSV_GlitchNoise _glitch;
+    private Transform _glitchTarget;
+
+    // 監視カメラの文字のModel(文字を出す間だけ作る)
+    private CS_UICameraHudModel _hudModel;
 
     // 揺れ・寄り(Timelineから毎回もらう)
     private float _shakePosition;
@@ -68,6 +80,8 @@ public class CS_CinematicCameraEffect : MonoBehaviour
     private void OnDisable()
     {
         Restore();
+        DisposeHud();
+        SetGlitchTarget(null);
     }
 
     private void OnDestroy()
@@ -77,6 +91,9 @@ public class CS_CinematicCameraEffect : MonoBehaviour
             if (volume != null) DestroyObject(volume.gameObject);
         }
         _volumes.Clear();
+        if (_glitch != null) DestroyObject(_glitch);
+        if (_glitchProfile != null) DestroyObject(_glitchProfile);
+        DisposeHud();
     }
 
     // 今の時間にかける効果を受け取る(Timelineが評価するたびに呼ばれる)
@@ -95,6 +112,8 @@ public class CS_CinematicCameraEffect : MonoBehaviour
         {
             GetVolume(pair.Key).weight = pair.Value;
         }
+        ApplyGlitch(state);
+        ApplyHud(state);
 
         // プレビューではLateUpdateが毎フレーム呼ばれないことがあるので、ここでもかける
         if (!Application.isPlaying) Apply();
@@ -111,6 +130,72 @@ public class CS_CinematicCameraEffect : MonoBehaviour
             if (volume != null) volume.weight = 0f;
         }
         Restore();
+        DisposeHud();
+        SetGlitchTarget(null);
+    }
+
+    // ノイズ: 追う相手と強さ・広げる幅を受け取る(強さ0ならVolumeの重みを0にして、追う相手を外す)
+    private void ApplyGlitch(CS_CinematicEffectState state)
+    {
+        if (state.glitchStrength <= 0f || state.glitchTarget == null)
+        {
+            if (_glitchProfile != null) GetVolume(_glitchProfile).weight = 0f;
+            SetGlitchTarget(null);
+            return;
+        }
+
+        if (_glitchProfile == null)
+        {
+            _glitchProfile = ScriptableObject.CreateInstance<VolumeProfile>();
+            _glitchProfile.name = "CinematicGlitch";
+            _glitchProfile.hideFlags = HideFlags.DontSave;
+            _glitch = _glitchProfile.Add<CSV_GlitchNoise>();
+            _glitch.hideFlags = HideFlags.DontSave;
+            _glitch.intensity.overrideState = true;
+            _glitch.expand.overrideState = true;
+        }
+
+        _glitch.intensity.value = state.glitchStrength;
+        _glitch.expand.value = state.glitchExpand;
+        GetVolume(_glitchProfile).weight = 1f;
+        SetGlitchTarget(state.glitchTarget);
+    }
+
+    // 追う相手が変わった時だけ、モデルを探し直して渡す
+    private void SetGlitchTarget(Transform target)
+    {
+        if (_glitchTarget == target) return;
+
+        _glitchTarget = target;
+        CSV_GlitchNoise.SetTarget(target);
+    }
+
+    // 監視カメラの文字: 出す間はModelを作って文字を渡す(ゲーム中だけ)
+    private void ApplyHud(CS_CinematicEffectState state)
+    {
+        if (!Application.isPlaying) return;
+
+        if (!state.hasHud)
+        {
+            if (_hudModel != null) _hudModel.SetShown(false);
+            return;
+        }
+
+        if (_hudModel == null)
+        {
+            _hudModel = new CS_UICameraHudModel();
+            _hudModel.Bind();
+        }
+        _hudModel.SetTexts(state.hudCameraName, state.hudDateText);
+        _hudModel.SetShown(true);
+    }
+
+    private void DisposeHud()
+    {
+        if (_hudModel == null) return;
+
+        _hudModel.Dispose();
+        _hudModel = null;
     }
 
     private void LateUpdate()

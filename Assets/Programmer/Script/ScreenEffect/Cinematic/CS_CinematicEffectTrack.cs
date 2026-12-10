@@ -18,6 +18,8 @@ using UnityEngine.Timeline;
  *   CS_CinematicShakeClip : カメラを揺らす
  *   CS_CinematicZoomClip  : 一瞬グッと寄る(画角を狭める)
  *   CS_CinematicFreezeClip: その瞬間でムービーを止める(ヒットストップ・アニメの「止め」)。止めている間も揺れは続く
+ *   CS_CinematicGlitchClip: 追う相手(プレイヤーなど)の周りだけ、映像をデジタルに乱す(速さの演出)
+ *   CS_CinematicHudClip   : 監視カメラの文字(カメラ番号・日時)を出す。ゲームで流した時だけ出る
  * ・同じ時間に重ねて置いてよい(効果は足し合わされる)
  * ・実際にかけるのはカメラに付くCS_CinematicCameraEffect(無ければ流す時に自動で付ける)
  *   ムービーの書き出し(CSED_TimelineMovieExporter)はカメラを残すので、書き出したムービーでもそのまま動く
@@ -31,6 +33,8 @@ using UnityEngine.Timeline;
 [TrackClipType(typeof(CS_CinematicShakeClip))]
 [TrackClipType(typeof(CS_CinematicZoomClip))]
 [TrackClipType(typeof(CS_CinematicFreezeClip))]
+[TrackClipType(typeof(CS_CinematicGlitchClip))]
+[TrackClipType(typeof(CS_CinematicHudClip))]
 public class CS_CinematicEffectTrack : TrackAsset
 {
     public override Playable CreateTrackMixer(PlayableGraph graph, GameObject go, int inputCount)

@@ -34,6 +34,16 @@ public class CS_CinematicEffectState
     public float zoom = 1f;         // 画角の倍率(1より小さいと寄る)
     public readonly Dictionary<VolumeProfile, float> volumeWeights = new Dictionary<VolumeProfile, float>();
 
+    // ノイズ(一番強い物だけ使う)
+    public float glitchStrength;     // 強さ(0なら出さない)
+    public Transform glitchTarget;   // 追う相手
+    public float glitchExpand;       // シルエットを周りへ広げる幅(画面の高さを1とした長さ)
+
+    // 監視カメラの文字(hasHudがfalseなら出さない)
+    public bool hasHud;
+    public string hudCameraName;
+    public string hudDateText;
+
     private float _strongestShake;
 
     public bool hasShake => shakePosition > 0f || shakeRotation > 0f;
@@ -46,6 +56,11 @@ public class CS_CinematicEffectState
         zoom = 1f;
         _strongestShake = 0f;
         volumeWeights.Clear();
+        glitchStrength = 0f;
+        glitchTarget = null;
+        hasHud = false;
+        hudCameraName = null;
+        hudDateText = null;
     }
 
     public void AddShake(float position, float rotation, float frequency)
@@ -63,6 +78,24 @@ public class CS_CinematicEffectState
     public void MultiplyZoom(float rate)
     {
         zoom *= rate;
+    }
+
+    // ノイズを足す(重なった時は強い方を使う)
+    public void AddGlitch(Transform target, float expand, float strength)
+    {
+        if (target == null || strength <= glitchStrength) return;
+
+        glitchStrength = Mathf.Min(1f, strength);
+        glitchTarget = target;
+        glitchExpand = expand;
+    }
+
+    // 監視カメラの文字を出す
+    public void SetHud(string cameraName, string dateText)
+    {
+        hasHud = true;
+        hudCameraName = cameraName;
+        hudDateText = dateText;
     }
 
     public void AddVolume(VolumeProfile profile, float weight)

@@ -30,6 +30,8 @@ MonoBehaviour:
     m_AfterPostProcessCustomPostProcesses:
       m_InjectionPoint: 2
       m_CustomPostProcessTypesAsString:
+      - CSV_GlitchNoise, Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
+      - CSV_HoloCamera, Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
       - CSV_SpeedLines, Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
   beforeTransparentCustomPostProcesses: []
   beforePostProcessCustomPostProcesses: []
@@ -331,6 +333,8 @@ MonoBehaviour:
         m_AfterPostProcessCustomPostProcesses:
           m_InjectionPoint: 2
           m_CustomPostProcessTypesAsString:
+          - CSV_GlitchNoise, Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
+          - CSV_HoloCamera, Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
           - CSV_SpeedLines, Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
     - rid: 2978598540562399240
       type: {class: RenderingPathFrameSettings, ns: UnityEngine.Rendering.HighDefinition, asm: Unity.RenderPipelines.HighDefinition.Runtime}

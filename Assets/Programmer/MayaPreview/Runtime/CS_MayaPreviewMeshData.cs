@@ -15,7 +15,9 @@ using UnityEngine;
           - Skin : the size of the part (_NoseSize: the nose sinks by multiples of it) and the side the
                    texture's U grows to (_FaceRight, for the SDF map).
           Both are in the mesh / material, so the export carries them.
+          The materials of mask layers (CS_MayaPreviewMaskLayers) are measured on their part too.
  History: 2026/11/22 New
+          2026/12/09 Mask layers
 =====================================+
 */
 public static class CS_MayaPreviewMeshData
@@ -26,6 +28,7 @@ public static class CS_MayaPreviewMeshData
     public const string PartProp = "_SkinPart";
     public const int PartFace = 0, PartBody = 1, PartNose = 2;
     public const float ClothOffset = 4f;            // NTE_CLOTH_UV_OFFSET in NTE_Toon.hlsl
+    private static readonly List<Material> s_drawn = new List<Material>();
 
     // 0 face / 1 body / 2 nose, or -1 when it is not the skin shader.
     public static int PartOf(Material material)
@@ -44,37 +47,46 @@ public static class CS_MayaPreviewMeshData
         List<int[]> eyeParts = null;
         List<Material> eyeMaterials = null;
         int count = Mathf.Min(mesh.subMeshCount, materials.Length);
+        CS_MayaPreviewMaterialLibrary library = CS_MayaPreviewMaterialLibrary.Current;
         for (int i = 0; i < count; i++)
         {
-            Material material = materials[i];
-            if (material == null || material.shader == null) continue;
-            bool eye = material.shader.name == EyeShader;
-            bool cloth = material.shader.name == ClothShader;
-            if (!eye && !cloth && material.shader.name != SkinShader) continue;
-            if (uv == null) uv = mesh.uv;
-            if (cloth)
+            // The part's own material and the mask layers drawn on the same part (CS_MayaPreviewMaskLayers).
+            s_drawn.Clear();
+            s_drawn.Add(materials[i]);
+            if (library != null) library.AddLayerMaterials(materials[i], s_drawn);
+            bool eyeAdded = false;
+            foreach (Material material in s_drawn)
             {
-                if (uv.Length != mesh.vertexCount) continue;
-                if (vertices == null) vertices = mesh.vertices;
-                if (local == null) local = new Vector2[uv.Length];
-                int[] triangles = mesh.GetTriangles(i);
-                FillClothSizes(uv, vertices, triangles, local);
-                CS_MayaPreviewClothSeams.Collect(material, mesh, vertices, uv, triangles, local);
-            }
-            else if (eye)
-            {
-                if (eyeParts == null)
+                if (material == null || material.shader == null) continue;
+                bool eye = material.shader.name == EyeShader;
+                bool cloth = material.shader.name == ClothShader;
+                if (!eye && !cloth && material.shader.name != SkinShader) continue;
+                if (uv == null) uv = mesh.uv;
+                if (cloth)
                 {
-                    eyeParts = new List<int[]>();
-                    eyeMaterials = new List<Material>();
+                    if (uv.Length != mesh.vertexCount) continue;
+                    if (vertices == null) vertices = mesh.vertices;
+                    if (local == null) local = new Vector2[uv.Length];
+                    int[] triangles = mesh.GetTriangles(i);
+                    FillClothSizes(uv, vertices, triangles, local);
+                    CS_MayaPreviewClothSeams.Collect(material, mesh, vertices, uv, triangles, local);
                 }
-                eyeParts.Add(mesh.GetTriangles(i));     // measured together: both eyes share one gaze
-                eyeMaterials.Add(material);
-            }
-            else
-            {
-                if (vertices == null) vertices = mesh.vertices;
-                Measure(material, vertices, uv.Length == vertices.Length ? uv : null, mesh.GetTriangles(i));
+                else if (eye)
+                {
+                    if (eyeParts == null)
+                    {
+                        eyeParts = new List<int[]>();
+                        eyeMaterials = new List<Material>();
+                    }
+                    if (!eyeAdded) eyeParts.Add(mesh.GetTriangles(i));     // measured together: both eyes share one gaze
+                    eyeAdded = true;
+                    eyeMaterials.Add(material);
+                }
+                else
+                {
+                    if (vertices == null) vertices = mesh.vertices;
+                    Measure(material, vertices, uv.Length == vertices.Length ? uv : null, mesh.GetTriangles(i));
+                }
             }
         }
         if (eyeParts != null)

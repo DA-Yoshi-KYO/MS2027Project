@@ -216,9 +216,10 @@ public static partial class CSED_PlacementBuilder
     /// <summary>
     /// 点を、近くの歩ける場所(NavMesh)へ合わせるメソッド(設定がオフ・近くに無ければ、そのまま)
     /// </summary>
-    private static Vector3 SnapToWalkable(Vector3 position)
+    /// <param name="force">trueなら、設定がオフでも合わせる(調整道具のボタンから使う)</param>
+    internal static Vector3 SnapToWalkable(Vector3 position, bool force = false)
     {
-        if (!CSED_PlacementState.policeSnapNavMesh) return position;
+        if (!force && !CSED_PlacementState.policeSnapNavMesh) return position;
 
         return NavMesh.SamplePosition(position, out NavMeshHit hit, _snapRadius, NavMesh.AllAreas) ? hit.position : position;
     }

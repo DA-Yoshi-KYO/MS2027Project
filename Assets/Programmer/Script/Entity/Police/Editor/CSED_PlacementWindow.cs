@@ -6,6 +6,7 @@
  * 2026-11-16 | 初回作成
  * 2026-12-04 | 防犯カメラを置けるようにした
  * 2026-12-06 | 防犯カメラの視線の動き(範囲を塗りつぶす・ルート)を選べるようにした
+ * 2026-12-09 | 「調整」の道具を足した。「プレハブへ反映」の反映先を、Field.prefab にした
  * ================================================ */
 
 using UnityEditor;
@@ -14,6 +15,7 @@ using UnityEngine;
 /// <summary>
 /// 配置ツールのウィンドウ。置く物(道具)を選び、置く物ごとの設定を変える
 /// Sceneビューをクリックして、SAObject・ハイドポイント・信号機・グラップル・動くSAポイント・敵(悪人の出現点)・警察・ドローン・レーザー・ライト・防犯カメラを置く(CSED_PlacementSceneGUI)
+/// 置いてある警察・ドローンの巡回ポイントは、「調整」で、動かす・足す・消す(CSED_PlacementRouteEdit)
 /// 開き方: Tools/配置/配置ツールを開く
 /// </summary>
 public class CSED_PlacementWindow : EditorWindow
@@ -64,6 +66,12 @@ public class CSED_PlacementWindow : EditorWindow
         if (Event.current.type == EventType.KeyDown) Repaint();
     }
 
+    // 「調整」の道具で、選んでいるルートの表示を、Hierarchyなどでの選び直しに合わせる
+    private void OnSelectionChange()
+    {
+        Repaint();
+    }
+
     private void OnGUI()
     {
         _scroll = EditorGUILayout.BeginScrollView(_scroll);
@@ -76,6 +84,8 @@ public class CSED_PlacementWindow : EditorWindow
 
         using (new EditorGUILayout.HorizontalScope())
         {
+            bool isEdit = CSED_PlacementState.tool == CSED_PlacementState.Tool.EditRoute;
+            if (GUILayout.Toggle(isEdit, new GUIContent("調整", "置いてある警察・ドローンの巡回ポイントを、動かす・足す・消す"), "Button") != isEdit) SelectTool(isEdit ? CSED_PlacementState.Tool.None : CSED_PlacementState.Tool.EditRoute);
             bool isDelete = CSED_PlacementState.tool == CSED_PlacementState.Tool.Delete;
             if (GUILayout.Toggle(isDelete, "消す", "Button") != isDelete) SelectTool(isDelete ? CSED_PlacementState.Tool.None : CSED_PlacementState.Tool.Delete);
             using (new EditorGUI.DisabledScope(CSED_PlacementState.tool == CSED_PlacementState.Tool.None))
@@ -168,11 +178,15 @@ public class CSED_PlacementWindow : EditorWindow
                     : "取り付ける壁をクリックして置きます(青い矢印が壁の外側)。続けて床をクリックすると、視線が通るルートの点を足します(2つ以上。範囲の外は赤く表示されて置けません)。Enter または Esc で確定します。点を足さなければ、正面の先を左右に往復します", MessageType.Info);
                 DrawCameraSettings();
                 break;
+            case CSED_PlacementState.Tool.EditRoute:
+                EditorGUILayout.HelpBox("置いてある警察のグループ(青)・巡回ドローン(紫)の巡回ポイントを直します。点をドラッグで動かし、選んだルートの線の途中の「+」(緑)をクリックすると点が増えます(そのままドラッグで位置を決める)。Ctrl+クリックで、点を消します(2つ以下には減らせません)。点をクリックすると、そのルートが選ばれます(Hierarchyで選んでもよい)。Ctrl+Zで戻せます", MessageType.Info);
+                DrawRouteEditSettings();
+                break;
             case CSED_PlacementState.Tool.Delete:
                 EditorGUILayout.HelpBox("置いた物をクリックすると消します(Ctrl+Zで戻せます)。SAObjectを消すと、同じ根元のハイドポイントも、ハイドポイントを消すと、同じ根元のSAObjectも、一緒に消えます。警察のグループ・ドローン・悪人の出現点は、見えないので、マウスの近くの物(赤く光る)を消します", MessageType.Info);
                 break;
             default:
-                EditorGUILayout.HelpBox("上の道具を選ぶと、Sceneビューのクリックで置けます。Field.prefab のインスタンス(MainScene)の上に置くと、シーンの上書きとして残ります。「プレハブへ反映」で Field_Solo1.prefab に入れてください", MessageType.None);
+                EditorGUILayout.HelpBox("上の道具を選ぶと、Sceneビューのクリックで置けます。Field.prefab のインスタンス(MainScene)の上に置くと、シーンの上書きとして残ります。「プレハブへ反映」で Field.prefab に入れてください。置いてある警察・ドローンの巡回ポイントを直す時は、「調整」を選びます", MessageType.None);
                 break;
         }
         DrawParentPaths();
@@ -361,6 +375,42 @@ public class CSED_PlacementWindow : EditorWindow
         }
     }
 
+    // 「調整」: 選んでいるルートの情報と、ルート全体への操作(向きを逆にする・歩ける場所へ合わせる・高さをそろえる)
+    private static void DrawRouteEditSettings()
+    {
+        CSED_PlacementState.policeSnapNavMesh = EditorGUILayout.Toggle(new GUIContent("警察の点を歩ける場所へ", "警察の点を動かす時に、近く(3m以内)の、NavMeshの上へ合わせる"), CSED_PlacementState.policeSnapNavMesh);
+        CSED_PlacementState.droneHeight = Mathf.Max(0.0f, EditorGUILayout.FloatField(new GUIContent("ドローンの高さ(m)", "下のボタンで、選んだドローンの全ての点を、真下の地面からこの高さにそろえる(点を動かす時は、元の高さを保つ)"), CSED_PlacementState.droneHeight));
+
+        Transform route = CSED_PlacementRouteEdit.GetSelectedRoute();
+        if (route == null)
+        {
+            EditorGUILayout.LabelField("ルートを選んでいません(Sceneビューで点をクリック)");
+            return;
+        }
+
+        bool isPolice = route.GetComponent<CS_PoliceSquad>() != null;
+        EditorGUILayout.LabelField($"選んでいるルート: {route.name}({(isPolice ? "警察" : "ドローン")}・点 {CSED_PlacementRouteEdit.GetPoints(route).Count}個)", EditorStyles.boldLabel);
+        if (GUILayout.Button("巡回の向きを逆にする"))
+        {
+            CSED_PlacementRouteEdit.ReverseRoute(route);
+            SceneView.RepaintAll();
+        }
+
+        if (isPolice)
+        {
+            if (GUILayout.Button("すべての点を歩ける場所(NavMesh)へ合わせる"))
+            {
+                Debug.Log($"CSED_PlacementWindow: {route.name} の点を {CSED_PlacementRouteEdit.SnapRouteToWalkable(route)}個、動かしました");
+                SceneView.RepaintAll();
+            }
+        }
+        else if (GUILayout.Button($"すべての点の高さを {CSED_PlacementState.droneHeight:0.#}m にそろえる"))
+        {
+            Debug.Log($"CSED_PlacementWindow: {route.name} の点を {CSED_PlacementRouteEdit.SetRouteHeight(route, CSED_PlacementState.droneHeight)}個、動かしました");
+            SceneView.RepaintAll();
+        }
+    }
+
     private static void DrawPoliceSettings()
     {
         CSED_PlacementState.policeMembers = EditorGUILayout.IntSlider(new GUIContent("グループの人数", "離れて巡回する人数(1〜3人)"), CSED_PlacementState.policeMembers, 1, 3);
@@ -419,8 +469,8 @@ public class CSED_PlacementWindow : EditorWindow
     private void DrawApply()
     {
         EditorGUILayout.LabelField("プレハブへ反映", EditorStyles.boldLabel);
-        EditorGUILayout.HelpBox("MainScene(Field.prefab のインスタンス)の上に置いた物は、シーンの上書きです。Field_Solo1.prefab に入れると、他のシーンでも使えます(このツールで置いた物だけが対象)", MessageType.None);
-        if (GUILayout.Button("置いた物を Field_Solo1.prefab へ反映する"))
+        EditorGUILayout.HelpBox("MainScene(Field.prefab のインスタンス)の上に置いた物は、シーンの上書きです。Field.prefab に入れると、他のシーンでも使えます(このツールで置いた物だけが対象。「調整」で足した点も含む)", MessageType.None);
+        if (GUILayout.Button("置いた物を Field.prefab へ反映する"))
         {
             CSED_PlacementBuilder.ApplyCreatedToPrefab(out string message);
             Debug.Log($"CSED_PlacementWindow: {message}");

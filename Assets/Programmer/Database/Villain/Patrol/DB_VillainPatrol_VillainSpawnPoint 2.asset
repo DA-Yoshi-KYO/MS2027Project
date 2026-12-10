@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fa4b329add8b2ab489f636ec9ceceace, type: 3}
+  m_Name: DB_VillainPatrol_VillainSpawnPoint 2
+  m_EditorClassIdentifier: Assembly-CSharp::CSO_VillainPatrolPattern
+  _routes: []
+  _executors:
+  - _localPosition: {x: 0.2967515, y: -0.016666532, z: 5.728035}
+    _angle: 0
+    _motion: 0
+    _carryLocalPosition: {x: 0.2967515, y: -0.016666532, z: 10.728035}
+  - _localPosition: {x: 3.563023, y: -0.016666532, z: 3.0816927}
+    _angle: 45
+    _motion: 0
+    _carryLocalPosition: {x: 4.143948, y: -0.016666532, z: 7.5551634}
+  - _localPosition: {x: -3.254184, y: -0.016666532, z: 3.1148272}
+    _angle: -45
+    _motion: 0
+    _carryLocalPosition: {x: -3.2734742, y: -0.016666532, z: 8.169451}
+  - _localPosition: {x: -4.4493513, y: -0.016666532, z: 0.39246845}
+    _angle: -90
+    _motion: 0
+    _carryLocalPosition: {x: -4.1466894, y: -0.016666532, z: 5.3307204}
+  - _localPosition: {x: 4.7349515, y: -0.016666532, z: 0.26067305}
+    _angle: 90
+    _motion: 0
+    _carryLocalPosition: {x: 4.8337183, y: -0.016666532, z: 4.955485}

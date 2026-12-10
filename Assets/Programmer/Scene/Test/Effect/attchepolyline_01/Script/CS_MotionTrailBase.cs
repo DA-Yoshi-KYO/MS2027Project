@@ -28,6 +28,9 @@ using UnityEngine.Playables;
  *   なので、キャラクターの移動・向き・前のモーションとの混ざり・フレームの間隔が違っても、形は毎回同じになる
  *   頭 = 今のモーションのフレーム、尾 = 出し始めのフレーム(「尾の長さ」を入れたら、頭からその分だけ後ろ)
  *   振っている間はキャラクターに付いていき、止めた後はその場に残って、「消えるまでの時間」で消える
+ *   HoldInPlace()を呼ぶと、振っている途中でも、その時のキャラクターの位置・向きで止めて、その場に残したまま伸ばす
+ *   (奇襲が当たった瞬間に呼ぶ(CS_PlayerAmbushEffect)。連続奇襲のスロー中は当たった後の振りがゆっくり進むため、
+ *    その間にキャラクターが動く・向きを変えると、斬撃が一緒に動いてずれて見えるのを防ぐ。次に出し始める時に解除する)
  * ・遅らせる(フレーム)
  *   頭を、武器(今のモーションのフレーム)より その分だけ後ろにして、武器を追いかけるように伸ばす
  *   止めた後も、遅れた分は振っていた時の速さ(攻撃の速さが変わってもそれに合わせる)で伸ばしきってから、消え始める
@@ -167,6 +170,8 @@ public abstract class CS_MotionTrailBase : MonoBehaviour
     private float _fadeStartTime;
     private float _fadeTailFrom;
     private Matrix4x4 _strokeSpace;      // 線・面を置くキャラクターの位置・向き(止めた後はその時の物のまま)
+    private bool _holdSpace;             // その場に残したまま伸ばす(キャラクターに付いていかない。HoldInPlace)
+    private int _holdRequestFrame = -1;  // HoldInPlaceを呼んだフレーム(Time.frameCount。同じフレームに出し始めた物にも効かせる)
     private float _dissolve;             // 崩れ具合(0: そのまま 〜 1: 消えた)
     private string _playingText = "";
 
@@ -410,6 +415,8 @@ public abstract class CS_MotionTrailBase : MonoBehaviour
             _catchingUp = false;
             _fading = false;
             _dissolve = 0.0f;
+            _strokeSpace = _animator.transform.localToWorldMatrix;
+            _holdSpace = _holdRequestFrame == Time.frameCount;   // 同じフレームにHoldInPlaceを呼ばれていたら、出し始めからその場に残す
             Advance(c.frame, now);
         }
 
@@ -462,8 +469,15 @@ public abstract class CS_MotionTrailBase : MonoBehaviour
 
         _headFrame = Mathf.Max(_strokeStart, _motionHead - Mathf.Max(0.0f, _delayFrames));
         UpdateTail();
-        _strokeSpace = _animator.transform.localToWorldMatrix;   // 出している間はキャラクターに付いていく
+        if (!_holdSpace) _strokeSpace = _animator.transform.localToWorldMatrix;   // 出している間はキャラクターに付いていく(HoldInPlaceの後は、その場に残す)
         if (frame >= _strokeEnd) Finish(now);
+    }
+
+    // 今出している物(このフレームに出し始める物も)を、今のキャラクターの位置・向きで止めて、その場に残したまま伸ばす
+    public void HoldInPlace()
+    {
+        _holdRequestFrame = Time.frameCount;
+        if (_emitting) _holdSpace = true;
     }
 
     private void UpdateTail()

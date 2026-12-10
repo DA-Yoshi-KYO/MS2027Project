@@ -31,6 +31,7 @@ using UnityEngine.Serialization;
  *   ※ ダッシュの画面効果(CS_PlayerDashScreenEffect)は、奇襲の飛び込み中にはかけない(こちらの専用の効果に移した)
  * ・場面3 命中(onAmbushHitTiming)
  *   全員の画面に: 対象の位置にBurst(PlayerAmbushBurst。衝撃波・火花・星の破片)
+ *   手元で: 武器の斬撃(CS_MotionTrailBase)を当たった場所に残す(HoldInPlace。スロー中に当たった後の振りがゆっくり伸びる間、プレイヤーが動いても一緒に動かない)
  *   自分の画面だけ: 画面効果(_hitScreenEffect。モーションブラーを強く・色収差を一瞬)を1回かける
  *                   星マークを弾けさせる
  *                   大きめのカメラ揺れ(_hitShakeForce。グループの最後の1人でフィニッシュカメラ(CS_PlayerAmbushFinishCamera)の時は、もっと強い_finishHitShakeForce)
@@ -146,6 +147,7 @@ public class CS_PlayerAmbushEffect : MonoBehaviour
     private CS_PlayerScreenEffect _screenEffect;
     private CS_NetworkEffectPlayer _effectPlayer;
     private CinemachineImpulseSource _impulseSource;   // 付いていなければ揺らさない
+    private readonly List<CS_MotionTrailBase> _trails = new List<CS_MotionTrailBase>();   // 当たった時に、その場に残す武器の斬撃
     private CS_PlayerAmbushComboHud _comboHud;         // コンボ数の表示(使う時に作る)
     private bool _wasComboActive;                      // 前のフレームでコンボ数を出していたか(確定の演出のきっかけ)
     private CinemachineImpulseSource _microImpulse;    // 命中の細かい揺れ専用(使う時に実行時に作る。他の揺れの設定と分けるため)
@@ -295,6 +297,11 @@ public class CS_PlayerAmbushEffect : MonoBehaviour
             ? villain.transform.position + _burstOffset
             : transform.position + transform.forward + _burstOffset;
         _effectPlayer.PlayForEveryone(CSE_EffectId.PlayerAmbushBurst, position, transform.rotation);
+
+        // 武器の斬撃(CS_MotionTrailBase)を、当たった場所に残す(スロー中にゆっくり伸びる間、プレイヤーが動いても一緒に動かないように)
+        GetComponentsInChildren(true, _trails);
+        foreach (CS_MotionTrailBase trail in _trails) trail.HoldInPlace();
+        _trails.Clear();
 
         if (!_player.isLocalPlayer) return;
 

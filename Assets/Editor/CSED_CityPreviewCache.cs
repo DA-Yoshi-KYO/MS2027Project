@@ -19,8 +19,8 @@ using UnityEngine.Rendering;
 public static class CSED_CityPreviewCache
 {
     private const string cacheFolder = "Library/CityPreviewCache";
-    private const string meshPrefix = "[編集用の街] ";
-    private const int fileVersion = 2;
+    private const string meshPrefix = "CityPreview_";
+    private const int fileVersion = 3;
 
     // GPUに送る頂点1つ分(28バイト)
     [StructLayout(LayoutKind.Sequential)]
@@ -92,7 +92,7 @@ public static class CSED_CityPreviewCache
             for (int i = 0; i < area.parts.Count; i++)
             {
                 Mesh mesh = area.parts[i].mesh;
-                var header = new Header { meshName = $"{meshPrefix}{key} #{i}", bounds = mesh.bounds, vertexCount = mesh.vertexCount, indexCounts = new int[mesh.subMeshCount] };
+                var header = new Header { meshName = $"{meshPrefix}{key}_{i}", bounds = mesh.bounds, vertexCount = mesh.vertexCount, indexCounts = new int[mesh.subMeshCount] };
                 for (int s = 0; s < mesh.subMeshCount; s++) header.indexCounts[s] = (int)mesh.GetIndexCount(s);
                 WriteHeader(writer, area.parts[i], header);
                 headers.Add(header);
@@ -178,7 +178,7 @@ public static class CSED_CityPreviewCache
 
     private static Dictionary<string, Mesh> FindRemainingMeshes(string key)
     {
-        string prefix = $"{meshPrefix}{key} #";
+        string prefix = $"{meshPrefix}{key}_";
         var result = new Dictionary<string, Mesh>();
         foreach (Mesh mesh in Resources.FindObjectsOfTypeAll<Mesh>())
         {

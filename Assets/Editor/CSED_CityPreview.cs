@@ -22,7 +22,7 @@ public static class CSED_CityPreview
 {
     private const string menuRebuild = "Tools/建物/編集用の街を作り直す";
     private const string menuShowParts = "Tools/建物/ゲーム用の部品を表示する";
-    private const string previewPrefix = "[編集用の街] ";
+    private const string previewPrefix = "CityPreview_";
     private const string showPartsKey = "CSED_CityPreview.showParts";
 
     // ゲーム用の部品を表示している間は、編集用の街を出さない(Unityを閉じるまで覚えておく)

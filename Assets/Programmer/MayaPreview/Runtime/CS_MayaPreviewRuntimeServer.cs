@@ -18,6 +18,7 @@ using UnityEngine.Rendering;
               Runtime上でMeshを生成・更新する
  作者       : ヨシモト リョウ
  履歴       : 2026/09/14 新規作成
+              2026/12/10 起動オプション -mpPort（受信ポートを変える。試験用）
 =====================================+
 */
 
@@ -27,8 +28,18 @@ public class CS_MayaPreviewRuntimeServer : MonoBehaviour
     // 定数
     // =========================================================
 
-    // Maya → Unity
-    private const int PORT = 50001;
+    // Maya → Unity。起動オプション -mpPort <番号> で変えられる（試験用に2つ目の exe を並べて動かす時）
+    private const int DEFAULT_PORT = 50001;
+
+    private static readonly int PORT = ReadPort();
+
+    private static int ReadPort()
+    {
+        string[] args = Environment.GetCommandLineArgs();
+        for (int i = 0; i + 1 < args.Length; i++)
+            if (args[i] == "-mpPort" && int.TryParse(args[i + 1], out int port) && port > 0 && port < 65536) return port;
+        return DEFAULT_PORT;
+    }
 
     // Mayaはcm、Unityはm。Mayaの実寸のまま表示する（Maya 170cm → Unity 1.7m、FBX取り込みと同じ）
     private const float MAYA_TO_UNITY_SCALE = 1.0f;
@@ -124,6 +135,9 @@ public class CS_MayaPreviewRuntimeServer : MonoBehaviour
 
         // スキンメッシュの時だけ（ジョイント・ウェイト・バインドポーズ）。positions はバインドポーズ
         public CS_MayaPreviewSkin.SkinData skin;
+
+        // ブレンドシェイプ（顔のリグ）がある時だけ。positions / normals はウェイト0の形
+        public CS_MayaPreviewBlendShapes.ShapeData[] blendShapes;
     }
 
 
@@ -536,6 +550,15 @@ public class CS_MayaPreviewRuntimeServer : MonoBehaviour
                     );
                     break;
 
+                case "BLEND_WEIGHTS":
+                    // 表情のコントローラーを動かした・再生した: ブレンドシェイプのウェイトだけ
+                    CS_MayaPreviewBlendShapes.ApplyWeights(
+                        JsonUtility.FromJson<CS_MayaPreviewBlendShapes.WeightsData>(
+                            received.json
+                        )
+                    );
+                    break;
+
                 case "MESH_REMOVE":
                     RemoveLiveObject(
                         received.header.name
@@ -752,7 +775,8 @@ public class CS_MayaPreviewRuntimeServer : MonoBehaviour
                     header.type == "SESSION" ||
                     header.type == "MATERIAL_DEF" ||
                     header.type == "MESH_REMOVE" ||
-                    header.type == "JOINT_POSE"
+                    header.type == "JOINT_POSE" ||
+                    header.type == "BLEND_WEIGHTS"
                 )
             )
             {
@@ -1287,6 +1311,18 @@ public class CS_MayaPreviewRuntimeServer : MonoBehaviour
         ApplyMaterials(
             targetObject,
             materialNames
+        );
+
+        // ブレンドシェイプ（顔のリグ）: ウェイト0の形にターゲットを足す（無ければ外す）。
+        // スキンメッシュはスキンの前に足すので、Skin.Apply より先に渡す
+        CS_MayaPreviewBlendShapes.Apply(
+            targetObject,
+            mesh,
+            meshData.name,
+            meshData.positions,
+            meshData.normals,
+            meshData.blendShapes,
+            CS_MayaPreviewSkin.IsSkinned(meshData.skin, meshData.positions)
         );
 
         // スキンメッシュ: バインドポーズから今のポーズへ変形する（スキン無しなら外す）

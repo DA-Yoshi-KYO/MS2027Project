@@ -586,7 +586,7 @@ public partial class CS_MayaPreviewMaterialLibrary
         if (!after) return;
         foreach (Record target in WithLayers(owner))
         {
-            ApplyMask(target, target.material, InfoOf(target), reload);
+            ApplyLook(target, target.material, InfoOf(target), reload);
             Validate(target.material);
         }
     }
@@ -629,6 +629,7 @@ public partial class CS_MayaPreviewMaterialLibrary
         };
         saved.layers = new SavedLayer[record.layers.Count];
         for (int i = 0; i < record.layers.Count; i++) saved.layers[i] = ToSavedLayer(record.layers[i]);
+        saved.variations = ToSavedVariations(record);
         return saved;
     }
 
@@ -637,6 +638,7 @@ public partial class CS_MayaPreviewMaterialLibrary
         record.shader = ShaderOf(saved.shader);
         ReadValues(record, saved.floats, saved.colors, saved.vectors, saved.textures);
         record.mask = string.IsNullOrEmpty(saved.mask) ? null : saved.mask;
+        ReadSavedVariations(record, saved.variations);
         if (saved.layers == null) return;
         foreach (SavedLayer layer in saved.layers)
             if (layer != null && record.layers.Count < MaxLayers) ReadSavedLayer(record, layer);
@@ -661,6 +663,7 @@ public partial class CS_MayaPreviewMaterialLibrary
         record.mask = null;
         foreach (Record layer in record.layers) Forget(layer);
         record.layers.Clear();
+        record.variations.Clear();      // 表示中の行（shownVariation）は残す（Undo で戻した後も同じカラバリを見せる）
     }
 
     private static SavedLayer ToSavedLayer(Record layer) => new SavedLayer

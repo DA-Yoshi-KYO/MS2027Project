@@ -538,15 +538,20 @@ NTE_HALF_FORWARD(NTE_Skin)
 
 // ---------------- Hair: soft band, top-lit gradient, highlight ----------------
 // Back faces are shaded like front faces (hair cards are seen from both sides).
-float3 NTE_HairShade(NTEToonInput i, float3 posWS, float sharpness, float sky, float bottom, float3 highlight)
+// hmShift / hmOn: the HM map (Wuthering Waves style hair map, see NTE_HairMapped). hmShift moves the light /
+// shadow edge per strand; with a map (hmOn 1) the highlight also stays out of the strands in shadow.
+float3 NTE_HairShade(NTEToonInput i, float3 posWS, float sharpness, float sky, float bottom, float3 highlight,
+    float hmShift, float hmOn)
 {
     float shade = NTE_ShadeAmount(posWS);
-    float lit = NTE_ShadeBand(NTE_LitBand(i), shade);
+    float hl = dot(i.N, i.L) * 0.5 + 0.5 + hmShift;
+    float band = smoothstep(i.threshold - i.softness, i.threshold + i.softness, hl);
+    float lit = NTE_ShadeBand(band, shade);
     float3 col = NTE_Diffuse(i, lit);
     float3 punctual = NTE_PunctualLights(i, posWS, 1.0, sharpness);
     col = NTE_Environment(i, col, lit, 1.0, sky * (1.0 - shade), bottom, 0.0)     // crown catches the moonlight, underside darker
         + punctual;
-    highlight *= 1.0 - shade;
+    highlight *= (1.0 - shade) * lerp(1.0, band, hmOn);
     // The article adds the highlight to the colour as it is shown (a gamma space project). Added to the linear
     // colour here it would come out twice as wide and as bright.
     if (any(highlight > 0.0))
@@ -560,7 +565,7 @@ float3 NTE_HairShade(NTEToonInput i, float3 posWS, float sharpness, float sky, f
 void NTE_Hair_float(NTE_ARGS)
 {
     NTE_INPUT;
-    Color = NTE_HairShade(i, PositionWS, LightSharpness, SkyLight, BottomShade, float3(0.0, 0.0, 0.0));
+    Color = NTE_HairShade(i, PositionWS, LightSharpness, SkyLight, BottomShade, float3(0.0, 0.0, 0.0), 0.0, 0.0);
 }
 NTE_HALF_FORWARD(NTE_Hair)
 
@@ -1178,8 +1183,13 @@ void NTE_ClothFabric_half(half4 Tex, half4 BaseColor, half3 ShadowColor, half3 N
     Color = c;
 }
 
-// ---------------- Hair: height map ----------------
-// White = raised, black = sunk. It bends the normal, so the shade and the highlight follow the strands.
+// ---------------- Hair: height map, HM map ----------------
+// Height map: white = raised, black = sunk. It bends the normal, so the shade and the highlight follow the strands.
+// HM map (Wuthering Waves style hair map, painted per strand, linear data):
+//   G = where the strand turns to shadow. Darker = in shadow sooner, black = always in shadow. Its value minus
+//       HMCenter, times HMShadow, is added to the light (half-Lambert) before the light / shadow cut.
+//   R = where the highlight (angel ring) may show (HMRing 1); 0 = no highlight there.
+// Empty HM slot: the hair shades as before.
 void NTE_HairMapped_float(float4 Tex, float4 BaseColor, float3 ShadowColor, float3 NormalWS, float3 ViewWS, float3 TangentWS,
     float3 MainLightDirection, float ShadowThreshold, float ShadowSoftness, float ShadowSaturation, float3 RimColor,
     float RimStrength, float RimWidth, float ShadowStrength, float Brightness, float3 SpecColor, float SpecStrength,
@@ -1188,9 +1198,22 @@ void NTE_HairMapped_float(float4 Tex, float4 BaseColor, float3 ShadowColor, floa
     UnityTexture2D HeightMap, float HeightStrength,
     float3 BitangentWS, UnityTexture2D JitterMap, float4 HighlightColor, float HighlightStrength, float HighlightPosition,
     float HighlightSharpness, float JitterStrength, float JitterStreaks, float HighlightFlow,
+    UnityTexture2D HMMap, float HMShadow, float HMCenter, float HMRing,
     out float3 Color)
 {
     NTE_INPUT;
+    float hmOn = NTE_HasMap(HMMap);
+    float hmShift = 0.0, hmRing = 1.0;
+    float2 hmDx = 0.0, hmDy = 0.0;          // no derivatives in ray tracing passes: the full size picture there
+#if !defined(SHADER_STAGE_RAY_TRACING)
+    hmDx = ddx(UV.xy); hmDy = ddy(UV.xy);
+#endif
+    if (hmOn > 0.5)
+    {
+        float4 hm = SAMPLE_TEXTURE2D_GRAD(HMMap.tex, HMMap.samplerstate, UV.xy, hmDx, hmDy);
+        hmShift = (hm.g - HMCenter) * max(HMShadow, 0.0);
+        hmRing = lerp(1.0, hm.r, saturate(HMRing));
+    }
     if (NTE_HasMap(HeightMap) * step(0.001, HeightStrength) > 0.5)
     {
         float3 T, B;
@@ -1207,7 +1230,7 @@ void NTE_HairMapped_float(float4 Tex, float4 BaseColor, float3 ShadowColor, floa
     if (HighlightStrength > 0.0)
         highlight = pow(max(HighlightColor.rgb, 1e-6), 1.0 / 2.2) * (HighlightStrength * NTE_HairHighlight(i, BitangentWS, UV.xy, JitterMap,
             HighlightPosition, HighlightSharpness, JitterStrength, JitterStreaks, HighlightFlow));     // follows the height map
-    Color = NTE_HairShade(i, PositionWS, LightSharpness, SkyLight, BottomShade, highlight);
+    Color = NTE_HairShade(i, PositionWS, LightSharpness, SkyLight, BottomShade, highlight * hmRing, hmShift, hmOn);
 }
 void NTE_HairMapped_half(half4 Tex, half4 BaseColor, half3 ShadowColor, half3 NormalWS, half3 ViewWS, half3 TangentWS,
     half3 MainLightDirection, half ShadowThreshold, half ShadowSoftness, half ShadowSaturation, half3 RimColor,
@@ -1217,6 +1240,7 @@ void NTE_HairMapped_half(half4 Tex, half4 BaseColor, half3 ShadowColor, half3 No
     UnityTexture2D HeightMap, half HeightStrength,
     half3 BitangentWS, UnityTexture2D JitterMap, half4 HighlightColor, half HighlightStrength, half HighlightPosition,
     half HighlightSharpness, half JitterStrength, half JitterStreaks, half HighlightFlow,
+    UnityTexture2D HMMap, half HMShadow, half HMCenter, half HMRing,
     out half3 Color)
 {
     float3 c;
@@ -1224,7 +1248,8 @@ void NTE_HairMapped_half(half4 Tex, half4 BaseColor, half3 ShadowColor, half3 No
         ShadowSoftness, ShadowSaturation, RimColor, RimStrength, RimWidth, ShadowStrength, Brightness, SpecColor, SpecStrength,
         SpecSize, FaceSign, UV, SkyLight, BottomShade, BackFaceShade, DetailScale, DetailStrength, PositionWS, FabricSheen,
         LightSharpness, HeightMap, HeightStrength, BitangentWS, JitterMap, HighlightColor, HighlightStrength,
-        HighlightPosition, HighlightSharpness, JitterStrength, JitterStreaks, HighlightFlow, c);
+        HighlightPosition, HighlightSharpness, JitterStrength, JitterStreaks, HighlightFlow, HMMap, HMShadow, HMCenter,
+        HMRing, c);
     Color = c;
 }
 

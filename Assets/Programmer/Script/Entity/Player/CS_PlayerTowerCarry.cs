@@ -27,6 +27,11 @@
  *   無敵(CS_PlayerHealth.SetInvincible)。警察に見つからない(CS_PlayerCharacterが、変身中のタグを外す。isCarryingを見る)
  *   Rigidbodyはキネマティックにして、MovePositionで動かす(補間が効いてなめらかに動く)
  * ・着いたら、キネマティックを戻し、速度0で操作できるようにする。無敵もすぐ切る
+ * ・暗転(_useFadeがオンの時。CS_ScreenFade)
+ *   飛び始めると同時に、_fadeOutTime秒かけて画面を黒くする(いきなり黒くしない)
+ *   真っ黒になったら、飛んでいる途中でもタワーの上へ移す(カメラもすぐ追いつかせる)。_blackHoldTime秒そのまま待つ
+ *   その後_fadeInTime秒かけて戻し、明るくなりきったら操作できるようにする(暗い間は操作できない・無敵のまま)
+ *   _useFadeがオフなら、今までどおり弧を描いてタワーの上まで飛ぶ
  */
 // ========================================
 
@@ -49,6 +54,21 @@ public class CS_PlayerTowerCarry : MonoBehaviour
     [SerializeField][Min(0.1f)] private float _maxDuration = 3f;         // 運ぶ時間の最長(秒)
     [SerializeField][Min(0f)] private float _landOffset = 0.1f;          // 屋上からどれだけ浮かせて降ろすか(m。地面にめり込まないように)
 
+    [Header("暗転")]
+    [SerializeField] private bool _useFade = true;                       // オンなら、運ぶ間に暗転する(黒くなったらタワーの上へ移す)
+    [SerializeField][Min(0f)] private float _fadeOutTime = 0.6f;         // 黒くなるまでの時間(秒)
+    [SerializeField][Min(0f)] private float _blackHoldTime = 0.4f;       // 真っ黒のまま待つ時間(秒。タワーの上へ移した後)
+    [SerializeField][Min(0f)] private float _fadeInTime = 0.6f;          // 明るく戻るまでの時間(秒)
+
+    // 暗転の段階
+    private enum FadePhase
+    {
+        None,       // 暗転しない(または終わった)
+        FadingOut,  // 飛びながら黒くなっている
+        Black,      // 真っ黒(タワーの上へ移した後、待っている)
+        FadingIn,   // 明るく戻っている
+    }
+
     private CS_Player _player;
     private CS_PlayerHealth _health;
     private CS_PlayerHide _hide;
@@ -65,6 +85,8 @@ public class CS_PlayerTowerCarry : MonoBehaviour
     private Vector3 _end;
     private bool _wasKinematic;
     private bool _lastAreaCleared;          // 直前に決着したエリアを守れたか(onAreaClearedはonAreaChangedより先に呼ばれる)
+    private FadePhase _fadePhase = FadePhase.None;
+    private float _blackRemaining;          // 真っ黒のまま待つ残り時間(秒)
 
     public bool isCarrying => _isCarrying;   // 運んでいる間か(待っている間は含まない)
 
@@ -81,6 +103,11 @@ public class CS_PlayerTowerCarry : MonoBehaviour
     {
         Unsubscribe();
         if (_isCarrying) FinishCarry();
+        if (_fadePhase != FadePhase.None)
+        {
+            _fadePhase = FadePhase.None;
+            CS_ScreenFade.FadeIn(0f);   // 暗いまま残らないように、すぐ戻す
+        }
     }
 
     private void Update()
@@ -95,17 +122,48 @@ public class CS_PlayerTowerCarry : MonoBehaviour
             _waitRemaining -= Time.deltaTime;
             if (_waitRemaining < 0f) StartCarry();
         }
+
+        UpdateFade();
+    }
+
+    // 暗転を進める(黒くなったらタワーの上へ移す → 待つ → 明るく戻す → 操作できるようにする)
+    private void UpdateFade()
+    {
+        switch (_fadePhase)
+        {
+            case FadePhase.FadingOut:
+                if (!CS_ScreenFade.isBlack) return;
+                WarpToEnd();
+                _blackRemaining = _blackHoldTime;
+                _fadePhase = FadePhase.Black;
+                break;
+
+            case FadePhase.Black:
+                _blackRemaining -= Time.unscaledDeltaTime;
+                if (_blackRemaining > 0f) return;
+                CS_ScreenFade.FadeIn(_fadeInTime);
+                _fadePhase = FadePhase.FadingIn;
+                break;
+
+            case FadePhase.FadingIn:
+                if (!CS_ScreenFade.isClear) return;
+                _fadePhase = FadePhase.None;
+                if (_isCarrying) FinishCarry();
+                break;
+        }
     }
 
     private void FixedUpdate()
     {
         if (!_isCarrying) return;
+        if (_fadePhase == FadePhase.Black || _fadePhase == FadePhase.FadingIn) return;   // もうタワーの上にいる(暗転が終わるのを待つ)
 
         _elapsed += Time.fixedDeltaTime;
         float t = Mathf.Clamp01(_elapsed / _duration);
         _rigidbody.MovePosition(GetArcPoint(Mathf.SmoothStep(0f, 1f, t)));
 
-        if (t >= 1f) FinishCarry();
+        // 暗転する時は、着いても暗転が進むまで待つ(操作できるようにするのは明るく戻ってから)
+        if (t >= 1f && _fadePhase == FadePhase.None) FinishCarry();
     }
 
     private void Subscribe()
@@ -167,6 +225,21 @@ public class CS_PlayerTowerCarry : MonoBehaviour
         _wasKinematic = _rigidbody.isKinematic;
         _rigidbody.isKinematic = true;
         _isCarrying = true;
+
+        if (_useFade)
+        {
+            CS_ScreenFade.FadeOut(_fadeOutTime);
+            _fadePhase = FadePhase.FadingOut;
+        }
+    }
+
+    // 暗転している間に、タワーの上へ移す(カメラもすぐ追いつかせる)
+    private void WarpToEnd()
+    {
+        _elapsed = _duration;
+        _rigidbody.position = _end;
+        transform.position = _end;
+        _player.SetCarried(true);   // カメラを今の位置からすぐ追わせる
     }
 
     private void FinishCarry()

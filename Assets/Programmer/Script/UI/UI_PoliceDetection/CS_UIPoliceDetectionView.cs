@@ -37,7 +37,8 @@ public class CS_UIPoliceDetectionView :
 
     [Header("フクロウUI")]
 
-    [Tooltip("フクロウ先導中かつカメラに写っていないときに表示するアイコンPrefab")]
+    [Tooltip("フクロウ先導中かつカメラに写っていないときに表示するアイコンPrefab。" +
+             "警察アイコンと同じく、Prefab内のImageが外側へ向くように回転する")]
     [SerializeField]
     private GameObject _owlIconPrefab;
 
@@ -69,6 +70,18 @@ public class CS_UIPoliceDetectionView :
     /// 初回表示時に生成し、以後は表示/非表示を切り替えて使い回す。
     /// </summary>
     private RectTransform _owlIcon;
+
+    /// <summary>
+    /// フクロウのアイコンのうち、向きに合わせて回転させるRectTransform。
+    /// 警察アイコンと同じく、Prefab内のImageを回転させる(人数表示などは回転させない)。
+    /// Imageがなければ、アイコンのルートを回転させる。
+    /// </summary>
+    private RectTransform _owlRotateTarget;
+
+    /// <summary>
+    /// 回転させるRectTransformの、Prefab上の初期回転。
+    /// </summary>
+    private Quaternion _owlBaseRotation = Quaternion.identity;
 
     // =========================================================
     // Presenter
@@ -158,7 +171,7 @@ public class CS_UIPoliceDetectionView :
     /// <summary>
     /// フクロウのアイコンを楕円軌道上へ表示する。
     /// 警察アイコンと同じ位置計算を使う。
-    /// 向きは回転させず、常に正立のまま表示する。
+    /// 向きは警察アイコンと同じく、楕円の中心から外側へ向くように回転する。
     /// </summary>
     /// <param name="angle">
     /// プレイヤー前方を0とした角度(ラジアン)。
@@ -185,6 +198,34 @@ public class CS_UIPoliceDetectionView :
 
                 Mathf.Cos(angle) *
                     _ellipseRadiusY
+            );
+
+        // 警察アイコンと同じ向きの計算で、外側へ向くように回転する。
+        ApplyOwlDirection(angle);
+    }
+
+    /// <summary>
+    /// フクロウのアイコンを、楕円の中心から外側へ向くように回転する。
+    /// 計算は警察アイコンのApplyDirectionと同じ。
+    /// </summary>
+    private void ApplyOwlDirection(float angle)
+    {
+        if (_owlRotateTarget == null)
+            return;
+
+        // 位置計算が
+        // X = Sin(angle)
+        // Y = Cos(angle)
+        // なので、angleをZ軸の時計回り方向へ変換する。
+        float directionRotation =
+            -angle * Mathf.Rad2Deg;
+
+        _owlRotateTarget.localRotation =
+            _owlBaseRotation *
+            Quaternion.Euler(
+                0f,
+                0f,
+                directionRotation
             );
     }
 
@@ -250,6 +291,20 @@ public class CS_UIPoliceDetectionView :
         }
 
         _owlIcon = iconRect;
+
+        // 回転させる対象を決める。警察アイコンと同じく、Prefab内のImageを優先する。
+        Image owlImage =
+            iconObject.GetComponentInChildren<
+                Image
+            >(true);
+
+        _owlRotateTarget =
+            owlImage != null
+                ? owlImage.rectTransform
+                : iconRect;
+
+        _owlBaseRotation =
+            _owlRotateTarget.localRotation;
 
         return _owlIcon;
     }
@@ -525,6 +580,7 @@ public class CS_UIPoliceDetectionView :
             );
 
             _owlIcon = null;
+            _owlRotateTarget = null;
         }
     }
 

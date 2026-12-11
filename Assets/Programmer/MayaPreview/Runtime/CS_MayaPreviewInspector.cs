@@ -140,6 +140,7 @@ public partial class CS_MayaPreviewInspector : MonoBehaviour
         TickExportRestore();
         TickContextMenu();
         CS_MayaPreviewOutline.Tick();
+        CS_MayaPreviewMaskLayers.Tick();
         CS_MayaPreviewClothSeams.Tick();
         CS_ToonShade.TickScene();
         CS_MayaPreviewFileDialog.Tick();

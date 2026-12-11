@@ -40,6 +40,13 @@ using UnityEngine.Rendering;
           2026/11/29 Maya data turned to Maya's FBX axes: the model faced backwards in Unity (-Z) until
                      an animation played. The outline of a skinned mesh is skinned too (it did not move).
                      Manifest version 5: Maya node transforms in those axes
+          2026/12/09 Mask layers (other shaders on the colours of a mask): a child "<name>_Mask<n>" per
+                     layer number with the parts that have it; base maps cut to their colour are written
+                     as png (texture.masked)
+          2026/12/10 The HM map of hair (_HairHMMap) is a data map (no sRGB, no compression)
+          2026/12/10 Colour variations: one more material "<material>_<name>" per variation, base map
+                     recoloured (variantOf). Written after the FBX (not used by it); the shown variation is
+                     taken off while exporting, so the material itself is written as it is
 =====================================+
 */
 
@@ -126,6 +133,7 @@ public class CS_MayaPreviewExportMaterial
     public CS_MayaPreviewExportVector[] vectors;
     public CS_MayaPreviewExportTexture[] textures;
     public float outlineWidth;   // outline (SHG_Outline) part: line width in world metres; 0 = not an outline
+    public string variantOf;     // colour variation of this material (preview name); not in the FBX, "" = a material of the FBX
 }
 
 [Serializable] public class CS_MayaPreviewExportFloat { public string prop; public float value; }
@@ -143,6 +151,7 @@ public class CS_MayaPreviewExportTexture
     public bool linear;
     public Vector2 scale = Vector2.one;
     public Vector2 offset;
+    public bool masked;          // base map cut to a colour of a mask (written from the preview, not a picked file)
 }
 
 [Serializable]
@@ -604,6 +613,10 @@ public static class CS_MayaPreviewExport
         var w = new Writer { root = root, textureFolder = type.materials ? TextureFolder + "/" + type.id : null };
         string fbxFile = FbxFile(type, name);
         w.type = type;
+        int variations = 0;
+        // The materials as they are: a colour variation shown in the preview is taken off while exporting.
+        CS_MayaPreviewMaterialLibrary library = CS_MayaPreviewMaterialLibrary.Current;
+        library?.SuspendVariations();
         try
         {
             if (type.materials) ReadClaimedTextures(w, ManifestPath(root, type.id, name));
@@ -632,6 +645,7 @@ public static class CS_MayaPreviewExport
             var materialNames = new List<string>();
             foreach (CS_MayaPreviewExportMaterial material in w.materials) materialNames.Add(material.asset);
             CS_MayaPreviewFbx.Write(root + "/" + fbxFile, w.fbx, materialNames, w.materialColors, "MS2027 Maya Preview");
+            if (type.materials) variations = AddVariations(w);   // after the FBX: not materials of the FBX
 
             var manifest = new CS_MayaPreviewExportManifest
             {
@@ -659,9 +673,11 @@ public static class CS_MayaPreviewExport
             Debug.LogException(exception);
             return "書き出しに失敗しました: " + exception.Message;
         }
+        finally { library?.ResumeVariations(); }
 
         string message = "書き出しました（" + type.label + " / " + name + "）: メッシュ " + w.meshCount +
-                         (type.materials ? "、マテリアル " + w.materials.Count + "、テクスチャ " + w.copiedTextures.Count : "") +
+                         (type.materials ? "、マテリアル " + w.materials.Count + (variations > 0 ? "（うちカラバリ " + variations + "）" : "") +
+                                           "、テクスチャ " + w.copiedTextures.Count : "") +
                          "\n" + fbxFile;
         if (type.materials && w.renamed.Count > 0) message += "\n名前をルールに合わせました: " + string.Join(", ", w.renamed);
         if (type.materials || type.prefab)
@@ -731,6 +747,7 @@ public static class CS_MayaPreviewExport
         w.nodes[index].mayaPath = live ? ShapePath(o) : "";
         WriteRenderer(w, index, o);
         WriteOutline(w, index, o);
+        if (live) WriteMaskLayers(w, index, o);
     }
 
     // Scene object: the object (with its world transform) and the children that render something.
@@ -774,6 +791,85 @@ public static class CS_MayaPreviewExport
                             live ? Turned(t.localRotation) : t.localRotation, t.localScale);
         if (live && WriteSkinnedOutline(w, child, o, outline)) return;
         WriteMesh(w, child, outline.OutlineRenderer, false);
+    }
+
+    // Mask layers (CS_MayaPreviewMaskLayers): a child "<name>_Mask<n>" per layer number with the parts of the
+    // mesh that have layer n, each with that layer's material. Every base map is cut to its own colour of the
+    // mask, so in the game the mesh and its layers draw like in the preview.
+    // A skinned Maya mesh: the bind pose, skinned to the same joints with the same weights (same vertices).
+    private static void WriteMaskLayers(Writer w, int index, GameObject o)
+    {
+        var library = CS_MayaPreviewMaterialLibrary.Current;
+        if (library == null || string.IsNullOrEmpty(w.nodes[index].mesh)) return;
+        if (!o.TryGetComponent(out MeshRenderer renderer) || !o.TryGetComponent(out MeshFilter filter)) return;
+        Material[] shared = renderer.sharedMaterials;
+        var layers = new List<Material>[shared.Length];
+        int depth = 0;
+        for (int i = 0; i < shared.Length; i++)
+        {
+            layers[i] = new List<Material>();
+            library.AddLayerMaterials(shared[i], layers[i]);
+            depth = Mathf.Max(depth, layers[i].Count);
+        }
+        if (depth == 0) return;
+
+        // The same shape the mesh itself was written from (WriteMesh), with its blend shapes
+        CS_MayaPreviewSkin mayaSkin = o.GetComponent<CS_MayaPreviewSkin>();
+        bool bind = mayaSkin != null && mayaSkin.VertexCount > 0;
+        Mesh baseMesh = bind ? null : CS_MayaPreviewBlendShapes.BaseMeshOf(o, filter.sharedMesh);
+        bool temporary = bind || baseMesh != null;
+        Mesh shape = bind ? mayaSkin.BindMesh() : baseMesh != null ? baseMesh : filter.sharedMesh;
+        float[] blendWeights = CS_MayaPreviewBlendShapes.WeightsPercentOf(o);
+        try
+        {
+            if (shape == null || !shape.isReadable) return;
+            int parts = Mathf.Min(shape.subMeshCount, shared.Length);
+            var used = new List<int>();
+            var materials = new List<Material>();
+            for (int n = 0; n < depth; n++)
+                if (PartsWithLayer(layers, parts, n, used, materials)) WriteMaskLayer(w, index, n + 1, shape, used, materials, blendWeights);
+        }
+        finally { if (temporary && shape != null) UnityEngine.Object.Destroy(shape); }
+    }
+
+    // The parts that have layer n (index from 0) and its material there. false = none (no layer n, or hidden).
+    private static bool PartsWithLayer(List<Material>[] layers, int parts, int n, List<int> used, List<Material> materials)
+    {
+        used.Clear();
+        materials.Clear();
+        for (int i = 0; i < parts; i++)
+        {
+            if (n >= layers[i].Count || layers[i][n] == null) continue;
+            used.Add(i);
+            materials.Add(layers[i][n]);
+        }
+        return used.Count > 0;
+    }
+
+    // One layer number: a copy of the shape with only the parts in used.
+    private static void WriteMaskLayer(Writer w, int index, int number, Mesh shape, List<int> used, List<Material> materials, float[] blendWeights)
+    {
+        Mesh part = UnityEngine.Object.Instantiate(shape);
+        try
+        {
+            part.subMeshCount = used.Count;
+            for (int j = 0; j < used.Count; j++) part.SetIndices(shape.GetIndices(used[j]), shape.GetTopology(used[j]), j, false);
+            int child = AddNode(w, w.nodes[index].name + "_Mask" + number, index, Vector3.zero, Quaternion.identity, Vector3.one);
+            CS_MayaPreviewExportNode node = w.nodes[child];
+            CS_MayaPreviewFbxMesh data = CS_MayaPreviewFbxMesh.From(part, MayaToNode, node.name);
+            data.SetBlendWeights(blendWeights);     // the mask follows the face's expressions
+            var indices = new int[materials.Count];
+            for (int j = 0; j < indices.Length; j++) indices[j] = AddMaterial(w, materials[j]);
+            data.materials = indices;
+            w.fbx[child].mesh = data;
+            CS_MayaPreviewFbxSkin skin = w.fbx[index].skin;
+            if (skin != null && data.vertices.Length == shape.vertexCount)
+                w.fbx[child].skin = new CS_MayaPreviewFbxSkin { boneNodes = skin.boneNodes, bones = skin.bones, weights = skin.weights };
+            node.mesh = node.name;
+            node.materials = indices;
+            w.meshCount++;
+        }
+        finally { UnityEngine.Object.Destroy(part); }
     }
 
     // The outline of a skinned Maya mesh: made again from the bind pose and skinned to the mesh's joints,
@@ -862,6 +958,9 @@ public static class CS_MayaPreviewExport
         {
             var filter = o.GetComponent<MeshFilter>();
             mesh = filter != null ? filter.sharedMesh : null;
+            // A Maya mesh with blend shapes (no skin): the shape at weight 0, with the blend shapes.
+            if (IsLive(o)) baked = CS_MayaPreviewBlendShapes.BaseMeshOf(o, mesh);
+            if (baked != null) mesh = baked;
         }
 
         try
@@ -869,6 +968,7 @@ public static class CS_MayaPreviewExport
             if (mesh == null) return;
             if (!mesh.isReadable) { w.warnings.Add("メッシュを読めません（モデルの Read/Write を有効に）: " + o.name); return; }
             CS_MayaPreviewFbxMesh data = CS_MayaPreviewFbxMesh.From(mesh, toNode, node.name);
+            if (IsLive(o)) data.SetBlendWeights(CS_MayaPreviewBlendShapes.WeightsPercentOf(o));
             Material[] shared = renderer.sharedMaterials;
             var indices = new int[Mathf.Max(1, mesh.subMeshCount)];
             for (int i = 0; i < indices.Length; i++)
@@ -1004,7 +1104,7 @@ public static class CS_MayaPreviewExport
         };
 
         // Asset name: always "MT_...", unique in this export.
-        string asset = MaterialAssetName(data.name, w.type);
+        string asset = MaterialAssetName(data.name.Replace(CS_MayaPreviewMaterialLibrary.LayerMark, "_Mask"), w.type);
         string unique = asset;
         for (int n = 2; !w.materialAssets.Add(unique); n++) unique = asset + "_" + n;
         data.asset = unique;
@@ -1037,21 +1137,8 @@ public static class CS_MayaPreviewExport
                     vectors.Add(new CS_MayaPreviewExportVector { prop = prop, value = material.GetVector(prop) });
                     break;
                 case ShaderPropertyType.Texture:
-                    if (shader.GetPropertyTextureDimension(p) != TextureDimension.Tex2D) break;
-                    if ((shader.GetPropertyFlags(p) & ShaderPropertyFlags.NonModifiableTextureData) != 0) break;    // part of the shader
-                    Texture texture = material.GetTexture(prop);
-                    if (texture == null) break;
-                    bool normal = maya ? library.IsNormalProp(mayaName, prop) : (shader.GetPropertyFlags(p) & ShaderPropertyFlags.Normal) != 0;
-                    bool linear = maya ? library.IsLinearProp(mayaName, prop) : normal;
-                    var entry = new CS_MayaPreviewExportTexture
-                    {
-                        prop = prop, textureName = texture.name, normal = normal, linear = linear,
-                        scale = material.GetTextureScale(prop), offset = material.GetTextureOffset(prop),
-                        source = prop == CS_MayaPreviewClothSeams.MapProp ? CS_MayaPreviewClothSeams.FileOf(material)
-                               : maya ? library.SourcePath(mayaName, prop) : CS_MayaPreviewOutline.TexturePathOf(material, prop) ?? TextureFileOf(texture), file = ""
-                    };
-                    entry.file = CopyTexture(w, entry.source, texture);
-                    textures.Add(entry);
+                    CS_MayaPreviewExportTexture entry = AddTexture(w, material, p, maya ? mayaName : null);
+                    if (entry != null) textures.Add(entry);
                     break;
             }
         }
@@ -1069,12 +1156,116 @@ public static class CS_MayaPreviewExport
         return index;
     }
 
+    // Colour variations (CS_MayaPreviewMaterialLibrary.Variation) of the Maya materials written so far: one more
+    // material "<asset>_<Name>" each, a copy of the material with its base map recoloured (and the base colour
+    // baked into it, so the base colour is white). Nothing in the FBX uses them; in Unity they are swapped in.
+    // Returns how many were added.
+    private static int AddVariations(Writer w)
+    {
+        var library = CS_MayaPreviewMaterialLibrary.Current;
+        if (library == null) return 0;
+        var written = new List<KeyValuePair<Material, int>>(w.materialIndex);
+        written.Sort((a, b) => a.Value.CompareTo(b.Value));
+        int added = 0;
+        foreach (KeyValuePair<Material, int> pair in written)
+        {
+            CS_MayaPreviewExportMaterial source = w.materials[pair.Value];
+            if (!source.maya) continue;
+            foreach (string variation in library.VariationNames(pair.Key))
+            {
+                Texture2D baked = library.BakeVariation(pair.Key, variation, out string baseProp, out string tintProp, out Color tint,
+                    out string fileName, out string problem);
+                if (baked == null)
+                {
+                    w.warnings.Add("カラバリ " + source.name + " / " + variation + " は書き出せませんでした" + (problem != null ? ": " + problem : ""));
+                    continue;
+                }
+                try
+                {
+                    w.materials.Add(VariantOf(w, source, pair.Key, variation, baked, baseProp, tintProp, tint, fileName));
+                    w.materialColors.Add(Color.white);
+                    added++;
+                }
+                finally { UnityEngine.Object.Destroy(baked); }
+            }
+        }
+        return added;
+    }
+
+    private static CS_MayaPreviewExportMaterial VariantOf(Writer w, CS_MayaPreviewExportMaterial source, Material material, string variation,
+        Texture2D baked, string baseProp, string tintProp, Color tint, string fileName)
+    {
+        var data = JsonUtility.FromJson<CS_MayaPreviewExportMaterial>(JsonUtility.ToJson(source));
+        string asset = source.asset + "_" + UpperCamel(variation);
+        string unique = asset;
+        for (int n = 2; !w.materialAssets.Add(unique); n++) unique = asset + "_" + n;
+        data.asset = unique;
+        data.name = source.name + " / " + variation;
+        data.maya = false;            // Load() restores it with its material (the material's settings hold the variations)
+        data.mayaSettings = "";
+        data.variantOf = source.name;
+        data.outlineWidth = 0f;
+
+        if (tintProp != null && data.colors != null)
+            foreach (CS_MayaPreviewExportColor c in data.colors)
+                if (c.prop == tintProp) c.value = new Color(1f, 1f, 1f, tint.a);
+
+        // Recoloured base map: the pixels are written (the source name only keeps the file the same on every export).
+        var entry = new CS_MayaPreviewExportTexture
+        {
+            prop = baseProp, textureName = SafeName(fileName), normal = false, linear = false,
+            scale = material.GetTextureScale(baseProp), offset = material.GetTextureOffset(baseProp),
+            masked = true, source = "ColorVariations/" + SafeName(fileName) + ".png"
+        };
+        entry.file = CopyTexture(w, entry.source, baked);
+        var textures = new List<CS_MayaPreviewExportTexture>();
+        if (data.textures != null)
+            foreach (CS_MayaPreviewExportTexture t in data.textures)
+                if (t.prop != baseProp) textures.Add(t);
+        textures.Add(entry);
+        data.textures = textures.ToArray();
+        return data;
+    }
+
     // Texture files go to <root>/Texture/<type>; the manifest keeps that relative path, so the materials
     // do not depend on where the picture was picked from.
     //   - already in that root (an earlier copy): referenced as it is
     //   - the file is there: copied
     //   - the file is gone but its pixels are loaded: written as png
     //   - no file (textures of scene materials): found by name in the editor
+    // One 2D texture of a material: copied next to the export (null = none / part of the shader).
+    // mayaName: the preview's name of a Maya material (null = a scene material).
+    private static CS_MayaPreviewExportTexture AddTexture(Writer w, Material material, int p, string mayaName)
+    {
+        Shader shader = material.shader;
+        string prop = shader.GetPropertyName(p);
+        if (shader.GetPropertyTextureDimension(p) != TextureDimension.Tex2D) return null;
+        if ((shader.GetPropertyFlags(p) & ShaderPropertyFlags.NonModifiableTextureData) != 0) return null;    // part of the shader
+        Texture texture = material.GetTexture(prop);
+        if (texture == null) return null;
+        var library = CS_MayaPreviewMaterialLibrary.Current;
+        bool maya = mayaName != null && library != null;
+        bool normal = maya ? library.IsNormalProp(mayaName, prop) : (shader.GetPropertyFlags(p) & ShaderPropertyFlags.Normal) != 0;
+        bool linear = maya ? library.IsLinearProp(mayaName, prop) : normal;
+        var entry = new CS_MayaPreviewExportTexture
+        {
+            prop = prop, textureName = texture.name, normal = normal, linear = linear,
+            scale = material.GetTextureScale(prop), offset = material.GetTextureOffset(prop),
+            source = prop == CS_MayaPreviewClothSeams.MapProp ? CS_MayaPreviewClothSeams.FileOf(material)
+                   : maya ? library.SourcePath(mayaName, prop) : CS_MayaPreviewOutline.TexturePathOf(material, prop) ?? TextureFileOf(texture), file = ""
+        };
+        if (maya && library.MaskedTexture(material, prop, out Texture2D masked, out string maskedName))
+        {
+            // Cut to its colour of the mask: the pixels are written (the source name only keeps the file the same on every export).
+            entry.masked = true;
+            entry.textureName = maskedName;
+            entry.source = "MaskLayers/" + maskedName + ".png";
+            texture = masked;
+        }
+        entry.file = CopyTexture(w, entry.source, texture);
+        return entry;
+    }
+
     private static string CopyTexture(Writer w, string source, Texture texture)
     {
         try
@@ -1149,6 +1340,7 @@ public static class CS_MayaPreviewExport
             foreach (CS_MayaPreviewExportMaterial material in manifest.materials)
             {
                 if (material == null || !material.maya || string.IsNullOrEmpty(material.name)) continue;
+                if (CS_MayaPreviewMaterialLibrary.IsLayerKey(material.name)) continue;   // restored with its material
                 CS_MayaPreviewUndo.RecordMayaMaterial(library, material.name, "Load export", false);
                 library.Restore(material.name, WithExportedTextures(material, exportRoot));
                 CS_MayaPreviewUndo.Close();
@@ -1214,6 +1406,7 @@ public static class CS_MayaPreviewExport
         {
             if (string.IsNullOrEmpty(texture.file)) continue;
             if (texture.prop == CS_MayaPreviewClothSeams.MapProp) continue;     // measured again, not a picture someone picked
+            if (texture.masked) continue;                                       // cut again from the picture and the mask
             if (!string.IsNullOrEmpty(texture.source) && File.Exists(texture.source)) continue;
             string copy = Normalize(root) + "/" + texture.file;
             if (File.Exists(copy)) copies[texture.prop] = copy;
@@ -1240,5 +1433,6 @@ public static class CS_MayaPreviewExport
     public static bool IsDataMap(string prop) =>
         prop == CS_MayaPreviewClothSeams.MapProp ||
         prop == "_FaceSDFMap" || prop == "_HairHeightMap" || prop == "_HairHighlightJitterMap" || prop == "_EyeHighlightMask" ||
+        prop == "_HairHMMap" ||
         prop == "_ClothThreadMap" || prop == "_ClothFuzzMap" || prop == "_ClothStitchMask";
 }

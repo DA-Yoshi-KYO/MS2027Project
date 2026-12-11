@@ -3,7 +3,57 @@ guid: f6ac44997e8f82f4099e2d589b7a76d8
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MT_Character_MLamClothes1
+    second: {fileID: 2100000, guid: feb8f8ba4346e8644828a12d724b2789, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MT_Character_MLamClothes2
+    second: {fileID: 2100000, guid: ae984053e5015b246a490b982f2a231a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MT_Character_MLamEye
+    second: {fileID: 2100000, guid: 730249d2c81cbed4cb65aae255bf6e82, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MT_Character_MLamFace
+    second: {fileID: 2100000, guid: b4816299333909841802b019aa32577b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MT_Character_MLamHair
+    second: {fileID: 2100000, guid: ec688074623d8874e90ffd36cc535133, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MT_Character_MLamMetal
+    second: {fileID: 2100000, guid: c693118f8a2f3b44cadc7595a6917968, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MT_Character_MLamNose
+    second: {fileID: 2100000, guid: 66cfe7d65e36fb340b546ea96e83b932, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MT_Character_MLamSkin
+    second: {fileID: 2100000, guid: a9e9e1c626183c9479054013060966fd, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MT_Character_MLamSkinMask1
+    second: {fileID: 2100000, guid: 6b932c2f6585db04bbf7e091b7871038, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MT_Character_MLamWeapon
+    second: {fileID: 2100000, guid: d79ea6a13ccf4cc47bb30110df5deea7, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -31,7 +81,7 @@ ModelImporter:
     extraExposedTransformPaths: []
     extraUserProperties: []
     clipAnimations: []
-    isReadable: 0
+    isReadable: 1
   meshes:
     lODScreenPercentages: []
     globalScale: 1
@@ -42,8 +92,8 @@ ModelImporter:
     importPhysicalCameras: 1
     importVisibility: 1
     importBlendShapes: 1
-    importCameras: 1
-    importLights: 1
+    importCameras: 0
+    importLights: 0
     nodeNameCollisionStrategy: 1
     fileIdsGeneration: 2
     swapUVChannels: 0
@@ -80,7 +130,7 @@ ModelImporter:
     blendShapeNormalImportMode: 1
     normalSmoothingSource: 0
   referencedClips: []
-  importAnimation: 1
+  importAnimation: 0
   humanDescription:
     serializedVersion: 3
     human: []
@@ -99,7 +149,7 @@ ModelImporter:
     skeletonHasParents: 1
   lastHumanDescriptionAvatarSource: {instanceID: 0}
   autoGenerateAvatarMappingIfUnspecified: 1
-  animationType: 2
+  animationType: 0
   humanoidOversampling: 1
   avatarSetup: 0
   addHumanoidExtraRootOnlyWhenUsingAvatar: 1

@@ -4,6 +4,7 @@
  * 制作者：宇留野陸斗
  * ------------------------------------------------
  * 2026-12-07 | 初回作成
+ * 2026-12-11 | 駆け付けの抽選(CS_PoliceDispatchLottery)で、来させるかを決めるようにした(戦闘の駆け付けと同じ結果)
  * ================================================ */
 
 using System.Collections.Generic;
@@ -17,6 +18,7 @@ using UnityEngine;
 /// ・きっかけ: 悪人が倒された時(CS_VillainHealth.onAnyVillainDefeated)に、その悪人のグループに、倒れていない悪人が残っていなければ
 ///   (グループに入っていない悪人は、その悪人を倒した時)
 ///   倒した悪人から決めた距離以内の、一番近いプレイヤーを、倒したプレイヤーとみなす(NPCは除く)
+/// ・駆け付けの抽選(CS_PoliceDispatchLottery)に外れたグループでは出さない。戦闘が始まった時に引いた結果を使う(始まりを見つけずに倒した時は、ここで引く)
 /// ・出口: プレイヤーが今いる、道路でない床の、歩いてつながっている所から、道路に出る所(CS_PoliceRoadMap.FindAreaExits)
 ///   プレイヤーが道路の上・空中・屋上などで、出口が見つからなければ出さない
 /// ・出口ごとに、道路の向きを調べ、倒してから決めた時間(exitPatrolArriveTime)で出口の前に着くよう、道路に沿って警察を出す
@@ -34,9 +36,11 @@ public class CS_PoliceExitPatrol
     {
         public Vector3 position;
         public CS_VillainGroup group;
+        public object lotteryKey;     // 抽選の結果を引く鍵(グループ。グループが無い悪人は、悪人自身)
     }
 
     private readonly CSO_PoliceAlertData _data = null;
+    private readonly CS_PoliceDispatchLottery _lottery = null;
     private readonly CS_PoliceRoadPatrolSpawner _spawner = null;
 
     private readonly List<Defeat> _defeats = new List<Defeat>();
@@ -45,9 +49,11 @@ public class CS_PoliceExitPatrol
     private readonly List<CS_PoliceRoadMap.AreaExit> _exits = new List<CS_PoliceRoadMap.AreaExit>();
     private readonly HashSet<CS_VillainGroup> _handledGroups = new HashSet<CS_VillainGroup>();
 
-    public CS_PoliceExitPatrol(CSO_PoliceAlertData data)
+    /// <param name="lottery">駆け付けの抽選(戦闘の駆け付けと共通)</param>
+    public CS_PoliceExitPatrol(CSO_PoliceAlertData data, CS_PoliceDispatchLottery lottery)
     {
         _data = data;
+        _lottery = lottery;
         if (data == null) return;
 
         _spawner = new CS_PoliceRoadPatrolSpawner(data);
@@ -89,7 +95,8 @@ public class CS_PoliceExitPatrol
         if (villain == null || !IsActive()) return;
 
         CS_VillainCombat combat = villain.GetComponent<CS_VillainCombat>();
-        _defeats.Add(new Defeat { position = villain.transform.position, group = combat != null ? combat.group : null });
+        CS_VillainGroup group = combat != null ? combat.group : null;
+        _defeats.Add(new Defeat { position = villain.transform.position, group = group, lotteryKey = group != null ? (object)group : villain });
     }
 
     private bool IsActive()
@@ -109,6 +116,15 @@ public class CS_PoliceExitPatrol
             if (defeat.group != null)
             {
                 if (defeat.group.isAlive || !_handledGroups.Add(defeat.group)) continue;   // まだ残っている・同じグループは1回だけ
+            }
+
+            // 抽選に外れたグループでは出さない(戦闘の駆け付けと同じ結果。このグループの結果は、もう使わない)
+            bool isWon = _lottery == null || _lottery.GetOrDraw(defeat.lotteryKey, defeat.position);
+            _lottery?.Forget(defeat.lotteryKey);
+            if (!isWon)
+            {
+                Log("悪人グループを倒したが、駆け付けの抽選に外れたので出さない");
+                continue;
             }
 
             CS_Player player = FindDefeatingPlayer(defeat.position);

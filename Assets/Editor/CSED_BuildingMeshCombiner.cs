@@ -16,6 +16,7 @@ using UnityEngine.SceneManagement;
 /// ・シーンやPrefabのファイルは書き換えない(読み込んだシーンにだけ適用される)
 /// ・地区は、子に「Colliders」を持つオブジェクト(CSED_HdaTopOutputBaker が作る地区Prefab)
 /// ・結合した部品は、描画用のコンポーネントを消す(約4万個残っていると、それだけで重いため)。当たり判定は変えない
+/// ・結合の処理(Combine)は、編集中の街(CSED_CityPreview)も使う
 /// </summary>
 public class CSED_BuildingMeshCombiner : IProcessSceneWithReport
 {
@@ -29,33 +30,62 @@ public class CSED_BuildingMeshCombiner : IProcessSceneWithReport
         public readonly List<CombineInstance> instances = new List<CombineInstance>();
     }
 
+    // 結合したメッシュ1つ分(地区×マテリアル)
+    public class CombinedMesh
+    {
+        public Transform district;      // 部品が属する地区
+        public Material material;
+        public MeshRenderer template;   // 影などの設定を写す元
+        public Mesh mesh;               // 結合したメッシュ(呼んだ側が使い終わったら消す・保存する)
+    }
+
+    // ゲーム用の部品をオンにする処理(CSED_BuildingPartsActivator、-10)の後に動く
     public int callbackOrder => 0;
 
     public void OnProcessScene(Scene scene, BuildReport report)
     {
         double startTime = EditorApplication.timeSinceStartup;
-        var groups = new Dictionary<(Transform district, Material material), CombineGroup>();
-        var readableMeshes = new Dictionary<Mesh, Mesh>();
-        var sources = new List<MeshRenderer>();
-
+        var renderers = new List<MeshRenderer>();
         foreach (GameObject rootObject in scene.GetRootGameObjects())
         {
             // Awake前に呼ばれるので、非アクティブも含めて取り、有効かどうかは自分で調べる
-            foreach (MeshRenderer renderer in rootObject.GetComponentsInChildren<MeshRenderer>(true))
-            {
-                if (TryAddPart(renderer, groups, readableMeshes)) sources.Add(renderer);
-            }
+            renderers.AddRange(rootObject.GetComponentsInChildren<MeshRenderer>(true));
         }
 
-        if (sources.Count > 0)
+        List<CombinedMesh> combined = Combine(renderers, true, null, out List<MeshRenderer> sources);
+        if (sources.Count == 0) return;
+
+        foreach (CombinedMesh part in combined)
         {
-            foreach (var pair in groups)
-            {
-                CreateCombinedRenderer(pair.Key.district, pair.Key.material, pair.Value);
-            }
-            RemoveSources(sources);
-            double seconds = EditorApplication.timeSinceStartup - startTime;
-            Debug.Log($"[BuildingMeshCombiner] {scene.name}: 建物の部品 {sources.Count} 個を {groups.Count} 個に結合しました({seconds:F1}秒)。");
+            CreateCombinedRenderer(part);
+        }
+        RemoveSources(sources);
+        double seconds = EditorApplication.timeSinceStartup - startTime;
+        Debug.Log($"[BuildingMeshCombiner] {scene.name}: 建物の部品 {sources.Count} 個を {combined.Count} 個に結合しました({seconds:F1}秒)。");
+    }
+
+    /// <summary>
+    /// 建物の部品を、地区×マテリアルごとに1つのメッシュへ結合して返す(シーンには何も作らない)。
+    /// requireActive: 非アクティブの部品を除くか。space: 結合したメッシュの座標の基準(null なら地区ごと)。
+    /// sources には結合した部品が入る。
+    /// </summary>
+    public static List<CombinedMesh> Combine(IEnumerable<MeshRenderer> renderers, bool requireActive, Transform space, out List<MeshRenderer> sources)
+    {
+        var groups = new Dictionary<(Transform district, Material material), CombineGroup>();
+        var readableMeshes = new Dictionary<Mesh, Mesh>();
+        sources = new List<MeshRenderer>();
+
+        foreach (MeshRenderer renderer in renderers)
+        {
+            if (TryAddPart(renderer, requireActive, space, groups, readableMeshes)) sources.Add(renderer);
+        }
+
+        var result = new List<CombinedMesh>();
+        foreach (var pair in groups)
+        {
+            Mesh mesh = new Mesh { name = $"{pair.Key.district.name}_{pair.Key.material.name}", indexFormat = IndexFormat.UInt32 };
+            mesh.CombineMeshes(pair.Value.instances.ToArray(), true, true);
+            result.Add(new CombinedMesh { district = pair.Key.district, material = pair.Key.material, template = pair.Value.template, mesh = mesh });
         }
 
         // 読み取り用に作った部品のコピーは、結合が終わったら消す
@@ -63,14 +93,16 @@ public class CSED_BuildingMeshCombiner : IProcessSceneWithReport
         {
             Object.DestroyImmediate(copy);
         }
+        return result;
     }
 
     /// <summary>
     /// 結合の対象なら、地区とマテリアルのまとまりに追加して true を返す。
     /// </summary>
-    private static bool TryAddPart(MeshRenderer renderer, Dictionary<(Transform district, Material material), CombineGroup> groups, Dictionary<Mesh, Mesh> readableMeshes)
+    private static bool TryAddPart(MeshRenderer renderer, bool requireActive, Transform space, Dictionary<(Transform district, Material material), CombineGroup> groups, Dictionary<Mesh, Mesh> readableMeshes)
     {
-        if (!renderer.enabled || !IsActive(renderer.transform)) return false;
+        if (!renderer.enabled) return false;
+        if (requireActive && !IsActive(renderer.transform)) return false;
 
         MeshFilter meshFilter = renderer.GetComponent<MeshFilter>();
         if (meshFilter == null || meshFilter.sharedMesh == null || !meshFilter.sharedMesh.name.StartsWith(meshPrefix)) return false;
@@ -79,7 +111,8 @@ public class CSED_BuildingMeshCombiner : IProcessSceneWithReport
         if (district == null) return false;
 
         Mesh mesh = GetReadableMesh(meshFilter.sharedMesh, readableMeshes);
-        Matrix4x4 toDistrict = district.worldToLocalMatrix * renderer.transform.localToWorldMatrix;
+        Transform basis = space != null ? space : district;
+        Matrix4x4 toDistrict = basis.worldToLocalMatrix * renderer.transform.localToWorldMatrix;
         Material[] materials = renderer.sharedMaterials;
         for (int i = 0; i < mesh.subMeshCount && i < materials.Length; i++)
         {
@@ -224,24 +257,27 @@ public class CSED_BuildingMeshCombiner : IProcessSceneWithReport
     }
 
     /// <summary>
-    /// まとまりを1つのメッシュに結合して、地区の子に Renderer を作る。
+    /// 結合したメッシュを描く Renderer を、地区の子に作る。
     /// </summary>
-    private static void CreateCombinedRenderer(Transform district, Material material, CombineGroup group)
+    private static void CreateCombinedRenderer(CombinedMesh part)
     {
-        Mesh mesh = new Mesh { name = $"{district.name}_{material.name}", indexFormat = IndexFormat.UInt32 };
-        mesh.CombineMeshes(group.instances.ToArray(), true, true);
+        GameObject combined = new GameObject($"Combined_{part.material.name}") { layer = part.template.gameObject.layer };
+        combined.transform.SetParent(part.district, false);
+        combined.AddComponent<MeshFilter>().sharedMesh = part.mesh;
+        CopyRendererSettings(part.template, combined.AddComponent<MeshRenderer>(), part.material);
+    }
 
-        GameObject combined = new GameObject($"Combined_{material.name}") { layer = group.template.gameObject.layer };
-        combined.transform.SetParent(district, false);
-        combined.AddComponent<MeshFilter>().sharedMesh = mesh;
-
-        MeshRenderer renderer = combined.AddComponent<MeshRenderer>();
+    /// <summary>
+    /// 部品の Renderer の設定(影・プローブなど)を、結合したメッシュの Renderer に写す。
+    /// </summary>
+    private static void CopyRendererSettings(MeshRenderer template, MeshRenderer renderer, Material material)
+    {
         renderer.sharedMaterial = material;
-        renderer.shadowCastingMode = group.template.shadowCastingMode;
-        renderer.receiveShadows = group.template.receiveShadows;
-        renderer.lightProbeUsage = group.template.lightProbeUsage;
-        renderer.reflectionProbeUsage = group.template.reflectionProbeUsage;
-        renderer.renderingLayerMask = group.template.renderingLayerMask;
+        renderer.shadowCastingMode = template.shadowCastingMode;
+        renderer.receiveShadows = template.receiveShadows;
+        renderer.lightProbeUsage = template.lightProbeUsage;
+        renderer.reflectionProbeUsage = template.reflectionProbeUsage;
+        renderer.renderingLayerMask = template.renderingLayerMask;
         renderer.rayTracingMode = RayTracingMode.Static;    // 動かないので、レイトレ用のデータを作り直さない
     }
 }

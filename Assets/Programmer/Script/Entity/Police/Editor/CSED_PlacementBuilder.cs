@@ -5,6 +5,7 @@
  * ------------------------------------------------
  * 2026-11-16 | 初回作成
  * 2026-12-09 | 「プレハブへ反映」の反映先を、Field_Solo1.prefab から Field.prefab に変えた
+ * 2026-12-11 | 動くSAポイントで、広告ドローンを置けるようにした(秋野翔太)
  * ================================================ */
 
 using System.Collections.Generic;
@@ -26,6 +27,7 @@ public static partial class CSED_PlacementBuilder
     public const string hidePointPrefabPath = _prefabFolder + "HidePoint/HidePoint.prefab";
     public const string trafficLightPrefabPath = _prefabFolder + "TrafficLight/TrafficLight.prefab";
     public const string grapplePrefabPath = _prefabFolder + "GrapplePoint/GrapplePoint.prefab";
+    public const string adDronePrefabPath = _prefabFolder + "AdDrone/AdDrone.prefab";
     private const string _headMaterialPath = "Assets/Programmer/Material/MT_SAPoint.mat";                       // SAObjectの頭のマテリアル
     private const string _poleMaterialPath = "Assets/Programmer/PlaceholderAsset/Field/Material/Road.mat";      // SAObjectの柱のマテリアル
     public const string fieldPrefabPath = "Assets/Programmer/Prefab/Field/Field.prefab";      // 「プレハブへ反映」の反映先
@@ -475,8 +477,7 @@ public static partial class CSED_PlacementBuilder
     /// </summary>
     public static CS_PathFollower BeginMoving(Vector3 firstPoint)
     {
-        string saPath = CSED_PlacementState.movingKind == CSED_PlacementState.MovingKind.Grapple ? grapplePrefabPath
-            : (CSED_PlacementState.movingKind == CSED_PlacementState.MovingKind.HidePoint ? hidePointPrefabPath : trafficLightPrefabPath);
+        string saPath = GetMovingPrefabPath(CSED_PlacementState.movingKind);
         GameObject saPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(saPath);
         if (saPrefab == null)
         {
@@ -521,7 +522,7 @@ public static partial class CSED_PlacementBuilder
 
         GameObject point = new GameObject($"Point_{pathPoints.childCount}");
         point.transform.SetParent(pathPoints, false);
-        point.transform.position = position + Vector3.up * CSED_PlacementState.movingHeight;
+        point.transform.position = GetMovingPointPosition(follower, position);
         CS_PathFollowerPoint component = point.AddComponent<CS_PathFollowerPoint>();
         SerializedObject serialized = new SerializedObject(component);
         serialized.FindProperty("_waitTime").floatValue = Mathf.Max(0.0f, CSED_PlacementState.movingWait);
@@ -530,6 +531,35 @@ public static partial class CSED_PlacementBuilder
         Undo.RegisterCreatedObjectUndo(point, "動くSAポイントの制御点を足す");
         if (CountMovingPoints(follower) >= 2) follower.RefreshForEditor();     // 制御点が1つだけの時は、CS_PathFollowerが読み込めない(2つ以上必要)ので、呼ばない
         EditorUtility.SetDirty(follower);
+    }
+
+    /// <summary>
+    /// 動くSAポイントにする種類の、SAポイントのプレハブの場所を返すメソッド
+    /// </summary>
+    private static string GetMovingPrefabPath(CSED_PlacementState.MovingKind kind)
+    {
+        switch (kind)
+        {
+            case CSED_PlacementState.MovingKind.Grapple: return grapplePrefabPath;
+            case CSED_PlacementState.MovingKind.HidePoint: return hidePointPrefabPath;
+            case CSED_PlacementState.MovingKind.AdDrone: return adDronePrefabPath;
+            default: return trafficLightPrefabPath;
+        }
+    }
+
+    /// <summary>
+    /// クリックした面の点から、制御点を置く位置を返すメソッド(面から設定の高さだけ上)
+    /// 広告ドローンは、2つ目からの点を最初の点と同じ高さにそろえる(上下に動くと、乗っている人が置いていかれるため)
+    /// </summary>
+    /// <param name="follower">制御点を足す動くSAポイント(まだ無ければnull)</param>
+    /// <param name="surfacePoint">クリックした面の点</param>
+    public static Vector3 GetMovingPointPosition(CS_PathFollower follower, Vector3 surfacePoint)
+    {
+        Vector3 position = surfacePoint + Vector3.up * CSED_PlacementState.movingHeight;
+        Transform pathPoints = follower != null ? follower.transform.Find("PathPoints") : null;
+        bool isAdDrone = follower != null && follower.GetComponentInChildren<CS_AdDroneSAPoint>(true) != null;
+        if (isAdDrone && pathPoints != null && pathPoints.childCount > 0) position.y = pathPoints.GetChild(0).position.y;
+        return position;
     }
 
     /// <summary>

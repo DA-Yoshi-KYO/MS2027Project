@@ -210,7 +210,10 @@ public class CSED_PlayerTuningWindow : EditorWindow
             new FieldDef("_isAssistEnabled", "補正を使う", ""),
             new FieldDef("_range", "補正する距離(m)", ""),
             new FieldDef("_angle", "補正する角度(度)", "狙っている方向から左右何度以内の相手を補正するか"),
+            new FieldDef("_omniRange", "向きに関係なく補正する距離(m)", "この距離以内の相手は、後ろにいても補正する"),
             new FieldDef("_maxLungeDistance", "踏み込む最大距離(m)", "0で踏み込まない"),
+            new FieldDef("_blinkDistance", "ブリンクの距離(m)", "相手がいない時に前へ進む距離。0でブリンクしない"),
+            new FieldDef("_blinkSpeed", "ブリンクの速さ(m/秒)", "踏み込み・ブリンクの速さ"),
         }),
     };
 

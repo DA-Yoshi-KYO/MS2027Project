@@ -7,6 +7,7 @@
  * 2026-12-04 | 防犯カメラを置けるようにした
  * 2026-12-06 | 防犯カメラの視線の動き(範囲を塗りつぶす・ルート)を選べるようにした
  * 2026-12-09 | 「調整」の道具を足した。「プレハブへ反映」の反映先を、Field.prefab にした
+ * 2026-12-11 | 動くSAポイントで広告ドローンを選んだ時の説明を足した(秋野翔太)
  * ================================================ */
 
 using UnityEditor;
@@ -318,6 +319,10 @@ public class CSED_PlacementWindow : EditorWindow
         CSED_PlacementState.movingSpeed = Mathf.Max(0.1f, EditorGUILayout.FloatField(new GUIContent("次の点までの速さ(m/秒)", "新しい制御点に入れる値"), CSED_PlacementState.movingSpeed));
         CSED_PlacementState.movingWait = Mathf.Max(0.0f, EditorGUILayout.FloatField(new GUIContent("待ち時間(秒)", "新しい制御点に入れる値"), CSED_PlacementState.movingWait));
         CSED_PlacementState.movingHeight = EditorGUILayout.FloatField(new GUIContent("制御点の高さ(m)", "クリックした面から何m上に制御点を置くか"), CSED_PlacementState.movingHeight);
+        if (CSED_PlacementState.movingKind == CSED_PlacementState.MovingKind.AdDrone)
+        {
+            EditorGUILayout.HelpBox("広告ドローン: 2つ目からの点は、最初の点と同じ高さになります。飛び乗れるのはプレイヤーから70m以内なので、高さは地面から15〜30m(速さは8〜12m/秒)がおすすめです。ドローンの下の SAReachBox(幅50m・高さ60m)の中にいる時に飛び乗れます", MessageType.Info);
+        }
 
         CS_PathFollower active = CSED_PlacementState.activeFollower;
         if (active != null)

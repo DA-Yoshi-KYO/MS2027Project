@@ -35,6 +35,10 @@ Material:
         m_Texture: {fileID: 2800000, guid: aa356fcdd5cd339e08119cc3d7b50608, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _HairHMMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _HairHeightMap:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
@@ -88,6 +92,9 @@ Material:
     - _EnableFogOnTransparent: 1
     - _ExcludeFromTUAndAA: 0
     - _FabricSheen: 0
+    - _HairHMCenter: 0.35
+    - _HairHMRing: 1
+    - _HairHMShadow: 2
     - _HairHeightStrength: 1
     - _HairHighlightFlow: 1
     - _HairHighlightJitter: 0.5

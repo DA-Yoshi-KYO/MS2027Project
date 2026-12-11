@@ -9,7 +9,7 @@ using UnityEngine.Rendering;
 /*
 +=====================================
  File   : CSE_MayaPreviewHostBuild
- Summary: Builds the Maya preview player (MS2027.exe) from HDRP_Maya_Toon_Scene_01 (the export scene).
+ Summary: Builds the Maya preview player (MS2027.exe) from "HDRP_Maya_Toon_Scene 1" (the export scene).
           - Menu: Tools > Maya Preview > Build Preview Host
           - Command line (the project must not be open in another editor):
             Unity.exe -batchmode -quit -projectPath <project>
@@ -27,11 +27,13 @@ using UnityEngine.Rendering;
                      player (StreamingAssets/MayaPreviewVersion.txt); the window title shows it
           2026/11/18 Models of the scene are built with Read/Write on (only for the build, then put
                      back), so the player's Export can write scene objects (Chara_Test_UNLIT ...)
+          2026/12/10 Scene path follows the rename to "HDRP_Maya_Toon_Scene 1" (the build failed: no such scene)
 =====================================+
 */
 public static class CSE_MayaPreviewHostBuild
 {
-    private const string Scene = "Assets/Programmer/Scene/Test/Maya/HDRP_Maya_Toon_Scene_01.unity";
+    // The scene of the Build Profile "MayaPreviewHost_Windows" (renamed from HDRP_Maya_Toon_Scene_01 on 2026/12/09).
+    private const string Scene = "Assets/Programmer/Scene/Test/Maya/HDRP_Maya_Toon_Scene 1.unity";
 
     public static string DefaultFolder =>
         Path.GetFullPath(Path.Combine(Application.dataPath, "..", "out", "maya_unity"));

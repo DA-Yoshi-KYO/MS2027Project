@@ -107,6 +107,18 @@
         },
         {
             "m_Id": "eb31239f35c44868976d1691d6a3cb28"
+        },
+        {
+            "m_Id": "4ec3649c5e5745ed887ca2225bfe514e"
+        },
+        {
+            "m_Id": "a23301d0a287471fb826c54e68c6f85f"
+        },
+        {
+            "m_Id": "e542e77fbbda419383e2a0032d64a581"
+        },
+        {
+            "m_Id": "c8cc047678494a1083f4bddbaa44e3d9"
         }
     ],
     "m_Keywords": [],
@@ -287,6 +299,18 @@
         },
         {
             "m_Id": "20532d135c6249b5a4df18df315af706"
+        },
+        {
+            "m_Id": "08c8a49399cf408bb81df1a41cee5659"
+        },
+        {
+            "m_Id": "728ce19a10254b328ef600e5fbae98e3"
+        },
+        {
+            "m_Id": "f1abc4dbb15f4a61ae595c58a7e6a8a9"
+        },
+        {
+            "m_Id": "8bf60e6851854c0e9a998a6863c96838"
         }
     ],
     "m_GroupDatas": [],
@@ -1018,6 +1042,62 @@
                     "m_Id": "3187bdf89db649d997ed5cfcb159b146"
                 },
                 "m_SlotId": 8
+            }
+        },
+        {
+            "m_OutputSlot": {
+                "m_Node": {
+                    "m_Id": "08c8a49399cf408bb81df1a41cee5659"
+                },
+                "m_SlotId": 0
+            },
+            "m_InputSlot": {
+                "m_Node": {
+                    "m_Id": "03c660c14b494b47bae82cd3b4d2fd21"
+                },
+                "m_SlotId": 40
+            }
+        },
+        {
+            "m_OutputSlot": {
+                "m_Node": {
+                    "m_Id": "728ce19a10254b328ef600e5fbae98e3"
+                },
+                "m_SlotId": 0
+            },
+            "m_InputSlot": {
+                "m_Node": {
+                    "m_Id": "03c660c14b494b47bae82cd3b4d2fd21"
+                },
+                "m_SlotId": 41
+            }
+        },
+        {
+            "m_OutputSlot": {
+                "m_Node": {
+                    "m_Id": "f1abc4dbb15f4a61ae595c58a7e6a8a9"
+                },
+                "m_SlotId": 0
+            },
+            "m_InputSlot": {
+                "m_Node": {
+                    "m_Id": "03c660c14b494b47bae82cd3b4d2fd21"
+                },
+                "m_SlotId": 42
+            }
+        },
+        {
+            "m_OutputSlot": {
+                "m_Node": {
+                    "m_Id": "8bf60e6851854c0e9a998a6863c96838"
+                },
+                "m_SlotId": 0
+            },
+            "m_InputSlot": {
+                "m_Node": {
+                    "m_Id": "03c660c14b494b47bae82cd3b4d2fd21"
+                },
+                "m_SlotId": 43
             }
         }
     ],
@@ -3726,6 +3806,18 @@
             "m_Id": "8a0440f7e31543649ef257e24641d4a7"
         },
         {
+            "m_Id": "a3ecb1531e524791a620ce734bbc1b4a"
+        },
+        {
+            "m_Id": "4391023a2c2041f490714d1191480fcb"
+        },
+        {
+            "m_Id": "46ba980bef444e35a9f4326db740c8cc"
+        },
+        {
+            "m_Id": "5572895008b34c4bacf0dbc8a3a0e9fc"
+        },
+        {
             "m_Id": "5991105e731b4e07b8b3b733c41007c5"
         }
     ],
@@ -5493,6 +5585,18 @@
         },
         {
             "m_Id": "51ca739b609e44078b38936860fa3088"
+        },
+        {
+            "m_Id": "4ec3649c5e5745ed887ca2225bfe514e"
+        },
+        {
+            "m_Id": "a23301d0a287471fb826c54e68c6f85f"
+        },
+        {
+            "m_Id": "e542e77fbbda419383e2a0032d64a581"
+        },
+        {
+            "m_Id": "c8cc047678494a1083f4bddbaa44e3d9"
         }
     ]
 }
@@ -6996,5 +7100,439 @@
         "y": 0.0,
         "z": 0.0
     },
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Internal.Texture2DShaderProperty",
+    "m_ObjectId": "4ec3649c5e5745ed887ca2225bfe514e",
+    "m_Guid": {
+        "m_GuidSerialized": "91d97940-bbce-479d-aec2-db337cfbfbc0"
+    },
+    "promotedFromAssetID": "",
+    "promotedFromCategoryName": "",
+    "promotedOrdering": -1,
+    "m_Name": "HMマップ (G=毛束の影 / R=天使の輪)",
+    "m_DefaultRefNameVersion": 1,
+    "m_RefNameGeneratedByDisplayName": "HairHMMap",
+    "m_DefaultReferenceName": "_HairHMMap",
+    "m_OverrideReferenceName": "_HairHMMap",
+    "m_GeneratePropertyBlock": true,
+    "m_UseCustomSlotLabel": false,
+    "m_CustomSlotLabel": "",
+    "m_DismissedVersion": 0,
+    "m_Precision": 0,
+    "overrideHLSLDeclaration": false,
+    "hlslDeclarationOverride": 0,
+    "m_Hidden": false,
+    "m_PerRendererData": false,
+    "m_customAttributes": [],
+    "m_Value": {
+        "m_SerializedTexture": "",
+        "m_Guid": ""
+    },
+    "isMainTexture": false,
+    "useTilingAndOffset": false,
+    "useTexelSize": true,
+    "isHDR": false,
+    "m_Modifiable": true,
+    "m_DefaultType": 1
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.PropertyNode",
+    "m_ObjectId": "08c8a49399cf408bb81df1a41cee5659",
+    "m_Group": {
+        "m_Id": ""
+    },
+    "m_Name": "Property",
+    "m_DrawState": {
+        "m_Expanded": true,
+        "m_Position": {
+            "serializedVersion": "2",
+            "x": -1500.0,
+            "y": 2240.0,
+            "width": 200.0,
+            "height": 80.0
+        }
+    },
+    "m_Slots": [
+        {
+            "m_Id": "21a5573bc3b14a86b07143cc659d7a0d"
+        }
+    ],
+    "synonyms": [],
+    "m_Precision": 0,
+    "m_PreviewExpanded": false,
+    "m_DismissedVersion": 0,
+    "m_PreviewMode": 0,
+    "m_CustomColors": {
+        "m_SerializableColors": []
+    },
+    "m_Property": {
+        "m_Id": "4ec3649c5e5745ed887ca2225bfe514e"
+    }
+}
+
+{
+    "m_SGVersion": 0,
+    "m_ObjectId": "21a5573bc3b14a86b07143cc659d7a0d",
+    "m_Id": 0,
+    "m_DisplayName": "HMマップ (G=毛束の影 / R=天使の輪)",
+    "m_SlotType": 1,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "Out",
+    "m_StageCapability": 3,
+    "m_Type": "UnityEditor.ShaderGraph.Texture2DMaterialSlot",
+    "m_BareResource": false
+}
+
+{
+    "m_SGVersion": 0,
+    "m_ObjectId": "a3ecb1531e524791a620ce734bbc1b4a",
+    "m_Id": 40,
+    "m_DisplayName": "HMMap",
+    "m_SlotType": 0,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "HMMap",
+    "m_StageCapability": 3,
+    "m_Type": "UnityEditor.ShaderGraph.Texture2DInputMaterialSlot",
+    "m_BareResource": false,
+    "m_Texture": {
+        "m_SerializedTexture": "",
+        "m_Guid": ""
+    },
+    "m_DefaultType": 1
+}
+
+{
+    "m_SGVersion": 1,
+    "m_Type": "UnityEditor.ShaderGraph.Internal.Vector1ShaderProperty",
+    "m_ObjectId": "a23301d0a287471fb826c54e68c6f85f",
+    "m_Guid": {
+        "m_GuidSerialized": "8aacc7dc-5960-4902-9f0c-24a3bf16da0f"
+    },
+    "promotedFromAssetID": "",
+    "promotedFromCategoryName": "",
+    "promotedOrdering": -1,
+    "m_Name": "HMの影の効き",
+    "m_DefaultRefNameVersion": 1,
+    "m_RefNameGeneratedByDisplayName": "HairHMShadow",
+    "m_DefaultReferenceName": "_HairHMShadow",
+    "m_OverrideReferenceName": "_HairHMShadow",
+    "m_GeneratePropertyBlock": true,
+    "m_UseCustomSlotLabel": false,
+    "m_CustomSlotLabel": "",
+    "m_DismissedVersion": 0,
+    "m_Precision": 0,
+    "overrideHLSLDeclaration": false,
+    "hlslDeclarationOverride": 0,
+    "m_Hidden": false,
+    "m_PerRendererData": false,
+    "m_customAttributes": [],
+    "m_Value": 2.0,
+    "m_FloatType": 1,
+    "m_LiteralFloatMode": false,
+    "m_RangeValues": {
+        "x": 0.0,
+        "y": 6.0
+    },
+    "m_SliderType": 0,
+    "m_SliderPower": 3.0,
+    "m_EnumType": 0,
+    "m_CSharpEnumString": "",
+    "m_EnumNames": [
+        "Default"
+    ],
+    "m_EnumValues": [
+        0
+    ]
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.PropertyNode",
+    "m_ObjectId": "728ce19a10254b328ef600e5fbae98e3",
+    "m_Group": {
+        "m_Id": ""
+    },
+    "m_Name": "Property",
+    "m_DrawState": {
+        "m_Expanded": true,
+        "m_Position": {
+            "serializedVersion": "2",
+            "x": -1500.0,
+            "y": 2370.0,
+            "width": 200.0,
+            "height": 80.0
+        }
+    },
+    "m_Slots": [
+        {
+            "m_Id": "c13538425c0b449e8ebdcf715e110847"
+        }
+    ],
+    "synonyms": [],
+    "m_Precision": 0,
+    "m_PreviewExpanded": false,
+    "m_DismissedVersion": 0,
+    "m_PreviewMode": 0,
+    "m_CustomColors": {
+        "m_SerializableColors": []
+    },
+    "m_Property": {
+        "m_Id": "a23301d0a287471fb826c54e68c6f85f"
+    }
+}
+
+{
+    "m_SGVersion": 0,
+    "m_ObjectId": "c13538425c0b449e8ebdcf715e110847",
+    "m_Id": 0,
+    "m_DisplayName": "HMの影の効き",
+    "m_SlotType": 1,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "Out",
+    "m_StageCapability": 3,
+    "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
+    "m_Value": 0.0,
+    "m_DefaultValue": 0.0,
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 0,
+    "m_ObjectId": "4391023a2c2041f490714d1191480fcb",
+    "m_Id": 41,
+    "m_DisplayName": "HMShadow",
+    "m_SlotType": 0,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "HMShadow",
+    "m_StageCapability": 3,
+    "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
+    "m_Value": 0.0,
+    "m_DefaultValue": 0.0,
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 1,
+    "m_Type": "UnityEditor.ShaderGraph.Internal.Vector1ShaderProperty",
+    "m_ObjectId": "e542e77fbbda419383e2a0032d64a581",
+    "m_Guid": {
+        "m_GuidSerialized": "fbea1f0e-1cd5-4c14-a5ae-06b9ae65244d"
+    },
+    "promotedFromAssetID": "",
+    "promotedFromCategoryName": "",
+    "promotedOrdering": -1,
+    "m_Name": "HMの基準値",
+    "m_DefaultRefNameVersion": 1,
+    "m_RefNameGeneratedByDisplayName": "HairHMCenter",
+    "m_DefaultReferenceName": "_HairHMCenter",
+    "m_OverrideReferenceName": "_HairHMCenter",
+    "m_GeneratePropertyBlock": true,
+    "m_UseCustomSlotLabel": false,
+    "m_CustomSlotLabel": "",
+    "m_DismissedVersion": 0,
+    "m_Precision": 0,
+    "overrideHLSLDeclaration": false,
+    "hlslDeclarationOverride": 0,
+    "m_Hidden": false,
+    "m_PerRendererData": false,
+    "m_customAttributes": [],
+    "m_Value": 0.35,
+    "m_FloatType": 1,
+    "m_LiteralFloatMode": false,
+    "m_RangeValues": {
+        "x": 0.0,
+        "y": 1.0
+    },
+    "m_SliderType": 0,
+    "m_SliderPower": 3.0,
+    "m_EnumType": 0,
+    "m_CSharpEnumString": "",
+    "m_EnumNames": [
+        "Default"
+    ],
+    "m_EnumValues": [
+        0
+    ]
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.PropertyNode",
+    "m_ObjectId": "f1abc4dbb15f4a61ae595c58a7e6a8a9",
+    "m_Group": {
+        "m_Id": ""
+    },
+    "m_Name": "Property",
+    "m_DrawState": {
+        "m_Expanded": true,
+        "m_Position": {
+            "serializedVersion": "2",
+            "x": -1500.0,
+            "y": 2500.0,
+            "width": 200.0,
+            "height": 80.0
+        }
+    },
+    "m_Slots": [
+        {
+            "m_Id": "3b98ede22540473fbd122dcf5657eabe"
+        }
+    ],
+    "synonyms": [],
+    "m_Precision": 0,
+    "m_PreviewExpanded": false,
+    "m_DismissedVersion": 0,
+    "m_PreviewMode": 0,
+    "m_CustomColors": {
+        "m_SerializableColors": []
+    },
+    "m_Property": {
+        "m_Id": "e542e77fbbda419383e2a0032d64a581"
+    }
+}
+
+{
+    "m_SGVersion": 0,
+    "m_ObjectId": "3b98ede22540473fbd122dcf5657eabe",
+    "m_Id": 0,
+    "m_DisplayName": "HMの基準値",
+    "m_SlotType": 1,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "Out",
+    "m_StageCapability": 3,
+    "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
+    "m_Value": 0.0,
+    "m_DefaultValue": 0.0,
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 0,
+    "m_ObjectId": "46ba980bef444e35a9f4326db740c8cc",
+    "m_Id": 42,
+    "m_DisplayName": "HMCenter",
+    "m_SlotType": 0,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "HMCenter",
+    "m_StageCapability": 3,
+    "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
+    "m_Value": 0.0,
+    "m_DefaultValue": 0.0,
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 1,
+    "m_Type": "UnityEditor.ShaderGraph.Internal.Vector1ShaderProperty",
+    "m_ObjectId": "c8cc047678494a1083f4bddbaa44e3d9",
+    "m_Guid": {
+        "m_GuidSerialized": "5da9d19b-8fdc-4185-b991-39eb8158de80"
+    },
+    "promotedFromAssetID": "",
+    "promotedFromCategoryName": "",
+    "promotedOrdering": -1,
+    "m_Name": "天使の輪をHMのRで絞る",
+    "m_DefaultRefNameVersion": 1,
+    "m_RefNameGeneratedByDisplayName": "HairHMRing",
+    "m_DefaultReferenceName": "_HairHMRing",
+    "m_OverrideReferenceName": "_HairHMRing",
+    "m_GeneratePropertyBlock": true,
+    "m_UseCustomSlotLabel": false,
+    "m_CustomSlotLabel": "",
+    "m_DismissedVersion": 0,
+    "m_Precision": 0,
+    "overrideHLSLDeclaration": false,
+    "hlslDeclarationOverride": 0,
+    "m_Hidden": false,
+    "m_PerRendererData": false,
+    "m_customAttributes": [],
+    "m_Value": 1.0,
+    "m_FloatType": 1,
+    "m_LiteralFloatMode": false,
+    "m_RangeValues": {
+        "x": 0.0,
+        "y": 1.0
+    },
+    "m_SliderType": 0,
+    "m_SliderPower": 3.0,
+    "m_EnumType": 0,
+    "m_CSharpEnumString": "",
+    "m_EnumNames": [
+        "Default"
+    ],
+    "m_EnumValues": [
+        0
+    ]
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.PropertyNode",
+    "m_ObjectId": "8bf60e6851854c0e9a998a6863c96838",
+    "m_Group": {
+        "m_Id": ""
+    },
+    "m_Name": "Property",
+    "m_DrawState": {
+        "m_Expanded": true,
+        "m_Position": {
+            "serializedVersion": "2",
+            "x": -1500.0,
+            "y": 2630.0,
+            "width": 200.0,
+            "height": 80.0
+        }
+    },
+    "m_Slots": [
+        {
+            "m_Id": "dcd0de6514054392b456a5bda913b5c0"
+        }
+    ],
+    "synonyms": [],
+    "m_Precision": 0,
+    "m_PreviewExpanded": false,
+    "m_DismissedVersion": 0,
+    "m_PreviewMode": 0,
+    "m_CustomColors": {
+        "m_SerializableColors": []
+    },
+    "m_Property": {
+        "m_Id": "c8cc047678494a1083f4bddbaa44e3d9"
+    }
+}
+
+{
+    "m_SGVersion": 0,
+    "m_ObjectId": "dcd0de6514054392b456a5bda913b5c0",
+    "m_Id": 0,
+    "m_DisplayName": "天使の輪をHMのRで絞る",
+    "m_SlotType": 1,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "Out",
+    "m_StageCapability": 3,
+    "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
+    "m_Value": 0.0,
+    "m_DefaultValue": 0.0,
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 0,
+    "m_ObjectId": "5572895008b34c4bacf0dbc8a3a0e9fc",
+    "m_Id": 43,
+    "m_DisplayName": "HMRing",
+    "m_SlotType": 0,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "HMRing",
+    "m_StageCapability": 3,
+    "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
+    "m_Value": 0.0,
+    "m_DefaultValue": 0.0,
     "m_Labels": []
 }

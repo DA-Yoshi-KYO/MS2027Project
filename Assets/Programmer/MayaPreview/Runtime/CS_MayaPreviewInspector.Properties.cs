@@ -317,7 +317,8 @@ public partial class CS_MayaPreviewInspector
             float nameColumn = Mathf.Min(nameWidth + 14f, space * 0.62f);
             string shader = slot.material.shader != null ? slot.material.shader.name : "";
             int layers = slot.maya && CS_MayaPreviewMaterialLibrary.Current != null ? CS_MayaPreviewMaterialLibrary.Current.LayerCount(slot.key) : 0;
-            string shown = ShortShader(shader) + (layers > 0 ? "  +マスク" + layers : "");
+            int variations = slot.maya && CS_MayaPreviewMaterialLibrary.Current != null ? CS_MayaPreviewMaterialLibrary.Current.VariationCount(slot.key) : 0;
+            string shown = ShortShader(shader) + (layers > 0 ? "  +マスク" + layers : "") + (variations > 0 ? "  +カラバリ" + variations : "");
             GUI.Label(new Rect(x, row.y, nameColumn, row.height), Fit(slot.name, _row, nameColumn - 6f), _row);
             GUI.Label(new Rect(x + nameColumn, row.y, space - nameColumn, row.height),
                 Fit(shown, active ? _row : _dim, space - nameColumn - 4f), active ? _row : _dim);
@@ -458,6 +459,7 @@ public partial class CS_MayaPreviewInspector
         if (active.maya && library != null)
         {
             DrawMaskSection(active, library);
+            DrawVariationSection(active, library);   // colour variations (.Variation)
             edit = EditedSlot(active, library);
         }
 
@@ -685,7 +687,8 @@ public partial class CS_MayaPreviewInspector
             }
             case ShaderPropertyType.Color:
             {
-                Color value = material.GetColor(prop);
+                // A shown colour variation (.Variation) bakes the base colour into the picture: the value before it is shown.
+                Color value = maya ? library.ShownColor(slot.key, prop, material.GetColor(prop)) : material.GetColor(prop);
                 Color edited = ColorField(label, value, (flags & ShaderPropertyFlags.HDR) != 0, prop, tip, HasAlpha(shader, prop));
                 if (edited != value)
                 {

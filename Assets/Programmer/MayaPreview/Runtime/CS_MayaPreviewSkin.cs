@@ -14,9 +14,12 @@ using UnityEngine;
           - The live object keeps its MeshFilter / MeshRenderer (selection, materials, outlines and
             export keep working); this component rewrites the mesh vertices / normals.
           - Export: BindMesh() gives the bind-pose mesh and the joints for the FBX skeleton + skin.
+          - Blend shapes (CS_MayaPreviewBlendShapes, the face rig) are added to the bind pose first,
+            and BindMesh() carries them for the export.
           All matrices are kept in Maya's convention (row vectors, centimetres, right-handed) as
           Unity Matrix4x4 in column form (transposed); the result is converted to Unity (Z flipped).
  History: 2026/11/26 New
+          2026/12/10 Blend shapes before the skin
 =====================================+
 */
 public class CS_MayaPreviewSkin : MonoBehaviour
@@ -61,6 +64,7 @@ public class CS_MayaPreviewSkin : MonoBehaviour
     private int[] _bones;
     private float[] _weights;
     private Vector3[] _vertices, _normals;
+    private Vector3[] _blendedPositions, _blendedNormals;   // bind pose + blend shapes (Maya space)
     private Matrix4x4[] _skin;
     private Mesh _mesh;
     private bool _dirty;
@@ -72,13 +76,18 @@ public class CS_MayaPreviewSkin : MonoBehaviour
     // From the runtime server
     // =========================================================
 
+    // true = Apply() will skin this mesh.
+    public static bool IsSkinned(SkinData skin, float[] positions) =>
+        skin != null && skin.joints != null && skin.joints.Length > 0 && positions != null
+        && skin.bones != null && skin.weights != null
+        && skin.bones.Length == positions.Length / 3 * 4 && skin.weights.Length == skin.bones.Length
+        && skin.bindPre != null && skin.bindPre.Length == skin.joints.Length * 16;
+
     // MESH_DATA_V2: positions / normals are the raw Maya values (bind pose when skinned).
+    // The blend shapes of the mesh are applied first (CS_MayaPreviewBlendShapes.Apply).
     public static void Apply(GameObject target, Mesh mesh, float[] positions, float[] normals, SkinData skin)
     {
-        bool skinned = skin != null && skin.joints != null && skin.joints.Length > 0 && positions != null
-                       && skin.bones != null && skin.weights != null
-                       && skin.bones.Length == positions.Length / 3 * 4 && skin.weights.Length == skin.bones.Length
-                       && skin.bindPre != null && skin.bindPre.Length == skin.joints.Length * 16;
+        bool skinned = IsSkinned(skin, positions);
         var component = target.GetComponent<CS_MayaPreviewSkin>();
         if (!skinned)
         {
@@ -171,6 +180,9 @@ public class CS_MayaPreviewSkin : MonoBehaviour
         if (_dirty) Deform();
     }
 
+    // The blend shape weights changed: deform again this frame.
+    public void MarkDirty() => _dirty = true;
+
     private void Deform()
     {
         _dirty = false;
@@ -179,10 +191,19 @@ public class CS_MayaPreviewSkin : MonoBehaviour
         // Maya: p' = p * bindPre * pose  ->  column form: pose * bindPre * p
         for (int j = 0; j < _skin.Length; j++) _skin[j] = Pose[j] * BindPre[j];
 
+        // Blend shapes first (in the bind pose, like Maya: blendShape before skinCluster).
+        Vector3[] bindPositions = _bindPositions, bindNormals = _bindNormals;
+        if (TryGetComponent(out CS_MayaPreviewBlendShapes blend)
+            && blend.Blend(_bindPositions, _bindNormals, ref _blendedPositions, ref _blendedNormals))
+        {
+            bindPositions = _blendedPositions;
+            if (_bindNormals != null) bindNormals = _blendedNormals;
+        }
+
         int count = _bindPositions.Length;
         for (int i = 0; i < count; i++)
         {
-            Vector3 p = _bindPositions[i];
+            Vector3 p = bindPositions[i];
             Vector3 position = Vector3.zero, normal = Vector3.zero;
             float total = 0f;
             int o = i * 4;
@@ -194,10 +215,10 @@ public class CS_MayaPreviewSkin : MonoBehaviour
                 if ((uint)b >= (uint)_skin.Length) continue;
                 Matrix4x4 m = _skin[b];
                 position += m.MultiplyPoint3x4(p) * w;
-                if (_bindNormals != null) normal += m.MultiplyVector(_bindNormals[i]) * w;
+                if (bindNormals != null) normal += m.MultiplyVector(bindNormals[i]) * w;
                 total += w;
             }
-            if (total <= 0f) { position = p; normal = _bindNormals != null ? _bindNormals[i] : Vector3.zero; }
+            if (total <= 0f) { position = p; normal = bindNormals != null ? bindNormals[i] : Vector3.zero; }
             else if (Mathf.Abs(total - 1f) > 1e-4f) position /= total;
             // Maya (X Y Z) -> Unity (X Y -Z), same as the mesh sync.
             _vertices[i] = new Vector3(position.x, position.y, -position.z);
@@ -218,7 +239,8 @@ public class CS_MayaPreviewSkin : MonoBehaviour
     // Export
     // =========================================================
 
-    // The bind-pose mesh (Unity space, same units as the live mesh). Caller destroys it.
+    // The bind-pose mesh (Unity space, same units as the live mesh), at blend shape weight 0 with the
+    // blend shapes on it. Caller destroys it.
     public Mesh BindMesh()
     {
         if (_mesh == null || _bindPositions == null) return null;
@@ -234,6 +256,7 @@ public class CS_MayaPreviewSkin : MonoBehaviour
             copy.SetNormals(normals);
         }
         copy.RecalculateBounds();
+        if (TryGetComponent(out CS_MayaPreviewBlendShapes blend)) blend.AddTo(copy);
         return copy;
     }
 

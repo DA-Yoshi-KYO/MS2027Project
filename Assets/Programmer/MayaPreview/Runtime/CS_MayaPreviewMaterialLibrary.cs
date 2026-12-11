@@ -14,13 +14,15 @@ using UnityEngine.Rendering.HighDefinition;
               ・シェーダーと値は PreviewHost の Inspector で変更する
               ・変更はマテリアル名ごとのJSONに保存（保存先はMayaから SESSION で受け取る）
                 → 形やUVを直しても、別のシーンでも、同じ名前なら同じ設定で表示
-              ・テクスチャはファイル更新日時が変わったら読み直す（Substance再書き出し対応）
+              ・テクスチャはファイルが上書きされたら自動で読み直す（1秒ごとに更新日時を確認。Substance再書き出し対応）
  作者       : ヨシモト リョウ
  履歴       : 2026/10/10 新規作成 / 自動HDRP/Lit + Inspector編集 + 保存 に変更
               2026/11/22 SDF・ハイトマップはリニアで読む / 書き出したコピーへのパス差し替え
               2026/11/22 トゥーンは特定キャラの調整値ではなくシェーダーの初期値から始める
               2026/11/22 シェーダー内蔵の画像（布の織り目など）を空にしない
               2026/12/09 マスクで塗り分け（色ごとに別シェーダーのレイヤー）。.Mask.cs
+              2026/12/10 カラーバリエーション（マスクの色の所だけ色を替えた色違い）。.Variation.cs
+              2026/12/11 上書きされた画像を自動で読み直す（入れ直し・exeの開き直しが要らない）
 =====================================+
 */
 
@@ -73,6 +75,7 @@ public partial class CS_MayaPreviewMaterialLibrary : IDisposable
         public TextureValue[] textures;
         public string mask;                   // マスク画像（色ごとにレイヤーを割り当てる）
         public SavedLayer[] layers;           // マスクの色ごとのシェーダーと値
+        public SavedVariation[] variations;   // カラーバリエーション（.Variation.cs）
     }
 
 
@@ -116,6 +119,11 @@ public partial class CS_MayaPreviewMaterialLibrary : IDisposable
         public readonly List<Record> layers = new List<Record>();
         public string mask;                   // マスク画像のファイル
         public MaskState state;               // 色分け・合成した画像
+
+        // カラーバリエーション（.Variation.cs）。親マテリアルだけが持つ
+        public readonly List<Variation> variations = new List<Variation>();
+        public int shownVariation = -1;       // 表示中の行（-1 = 元の色）。保存しない
+        public VariationLook look;            // 表示中のカラバリで差し替えた画像と元の値
     }
 
     // Mayaの値（色・ベースマップ・ノーマル）はレイヤーも親マテリアルの物を使う
@@ -125,7 +133,11 @@ public partial class CS_MayaPreviewMaterialLibrary : IDisposable
     {
         public Texture2D texture;
         public DateTime stamp;
+        public DateTime pending;          // 上書きを見つけた時の更新日時（次の確認でも同じなら読み直す）
     }
+
+    private const float TexturePollInterval = 1f;
+    private float _nextTexturePoll;
 
     private readonly Dictionary<string, ShaderInfo> _shaders =
         new Dictionary<string, ShaderInfo>(StringComparer.OrdinalIgnoreCase);
@@ -318,7 +330,7 @@ public partial class CS_MayaPreviewMaterialLibrary : IDisposable
         {
             ShaderInfo targetInfo = InfoOf(target);
             ApplyMaya(target, target.material, targetInfo);
-            ApplyMask(target, target.material, targetInfo, true);   // 画像が書き直されたかもしれない
+            ApplyLook(target, target.material, targetInfo, true);   // 画像が書き直されたかもしれない
             Validate(target.material);
         }
     }
@@ -393,7 +405,7 @@ public partial class CS_MayaPreviewMaterialLibrary : IDisposable
     // 値を変えた後: マスクで切り抜く設定を保ち（ベースマップを変えたら合成し直す）、キーワードを合わせて保存
     private void AfterEdit(Record record)
     {
-        ApplyMask(record, record.material, InfoOf(record), false);
+        ApplyLook(record, record.material, InfoOf(record), false);
         Validate(record.material);
         MarkDirty(record);
     }
@@ -490,14 +502,16 @@ public partial class CS_MayaPreviewMaterialLibrary : IDisposable
         Debug.Log("Maya Preview Material : 保存先 " + (_folder ?? "(なし)"));
     }
 
-    // 毎フレーム呼ぶ。変更から少し待ってまとめて保存。マスク画像が描き直されたら読み直す
+    // 毎フレーム呼ぶ。変更から少し待ってまとめて保存。画像・マスク画像が描き直されたら読み直す
     public void Tick(float time)
     {
         if (_saveAt >= 0f && time >= _saveAt)
         {
             SaveDirty();
         }
+        PollTextures(time);
         PollMasks(time);
+        PollVariations(time);
     }
 
     // レイヤーの変更は親マテリアルのファイルに保存する
@@ -522,7 +536,7 @@ public partial class CS_MayaPreviewMaterialLibrary : IDisposable
             {
                 bool empty = record.shader == null && record.floats.Count == 0 && record.colors.Count == 0 &&
                     record.vectors.Count == 0 && record.textures.Count == 0 &&
-                    string.IsNullOrEmpty(record.mask) && record.layers.Count == 0;
+                    string.IsNullOrEmpty(record.mask) && record.layers.Count == 0 && record.variations.Count == 0;
                 if (empty)
                 {
                     if (File.Exists(path)) File.Delete(path);
@@ -614,7 +628,7 @@ public partial class CS_MayaPreviewMaterialLibrary : IDisposable
             if (texture != null) material.SetTexture(pair.Key, texture);
         }
 
-        ApplyMask(record, material, info, false);   // マスクがあれば、ベースマップをこの部分だけに切り抜く
+        ApplyLook(record, material, info, false);   // マスクで切り抜き、カラバリを表示中なら色を替える
         Validate(material);
 
         Material previous = record.material;
@@ -767,6 +781,64 @@ public partial class CS_MayaPreviewMaterialLibrary : IDisposable
         return texture;
     }
 
+    // 読み込んだ画像のファイルが上書きされたら読み直す。同じTexture2Dに読み直すので、使っているMaterialはそのまま変わる。
+    // 書き込み途中を読まないよう、更新日時が1回の確認の間変わらず、ファイルの終わりまで書けている時だけ読む
+    private void PollTextures(float time)
+    {
+        if (time < _nextTexturePoll) return;
+        _nextTexturePoll = time + TexturePollInterval;
+
+        List<string> changed = null;
+        foreach (KeyValuePair<string, CachedTexture> pair in _textures)
+        {
+            CachedTexture cached = pair.Value;
+            if (cached.texture == null) continue;
+            string path = pair.Key.Substring(0, pair.Key.LastIndexOf('|'));
+            DateTime stamp;
+            try
+            {
+                if (!File.Exists(path)) continue;
+                stamp = File.GetLastWriteTimeUtc(path);
+            }
+            catch (Exception)
+            {
+                continue;
+            }
+            if (stamp == cached.stamp) { cached.pending = default; continue; }
+            if (stamp != cached.pending) { cached.pending = stamp; continue; }
+            (changed ??= new List<string>()).Add(pair.Key);
+        }
+        if (changed == null) return;
+
+        foreach (string key in changed)
+        {
+            int bar = key.LastIndexOf('|');
+            string path = key.Substring(0, bar);
+            if (!IsWhole(path)) continue;
+            LoadTexture(path, key.Substring(bar + 1) == "linear");
+            Debug.Log("Maya Preview Material : 画像を読み直しました " + path);
+        }
+    }
+
+    // PNG は IEND、JPG は FFD9 で終わっているか（書き込み途中のファイルを読まない）
+    private static bool IsWhole(string path)
+    {
+        try
+        {
+            byte[] data = File.ReadAllBytes(path);
+            int n = data.Length;
+            if (n > 12 && data[0] == 0x89 && data[1] == 0x50)
+                return data[n - 8] == 0x49 && data[n - 7] == 0x45 && data[n - 6] == 0x4E && data[n - 5] == 0x44;
+            if (n > 4 && data[0] == 0xFF && data[1] == 0xD8)
+                return data[n - 2] == 0xFF && data[n - 1] == 0xD9;
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+    }
+
     private void Warn(string key, string message)
     {
         if (_warned.Add(key)) Debug.LogWarning(message);
@@ -784,6 +856,7 @@ public partial class CS_MayaPreviewMaterialLibrary : IDisposable
         {
             foreach (Record layer in record.layers) Forget(layer);
             DropMaskState(record);
+            DropVariationLook(record);
             if (record.material != null) UnityEngine.Object.Destroy(record.material);
         }
         if (_gapMaterial != null) UnityEngine.Object.Destroy(_gapMaterial);

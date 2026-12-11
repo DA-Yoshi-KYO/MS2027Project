@@ -23,6 +23,7 @@ using UnityEngine;
  * ・種類ごとの違いは、このクラスを継承して作る(例: 隠れられる箱を持つCS_HidePoint、飛ぶだけのCS_TrafficLightSAPoint)
  *   隠れられる箱を持つ種類は、Contains・hasHideBox・GetHideBoxPointを上書きする(持たない種類は何もしなくてよい)
  *   強調UIを立つ位置以外に出したい種類はmarkerTransformを、立つ位置が見えなくても飛ばせたい種類はneedsSightToStandPointを上書きする
+ *   見ている先とみなす角度・距離を変えたい種類はlookAngle・lookDistanceを上書きする(飛んでいて狙いにくい広告ドローンCS_AdDroneSAPointは広くする)
  *   (タワーからの降下CS_TowerDescentSAPoint: 着く位置ははるか下なので、強調UIは屋上の壁際に出し、見えているかは見ない)
  * ・有効な間は一覧(activePoints)に登録する。1つのSAポイントに何人でも入れる
  * ・ネットワークの同期はしない(全員のフィールドに同じ位置で置かれている前提)
@@ -59,6 +60,8 @@ public abstract class CS_SAPoint : MonoBehaviour
 
     public virtual Transform markerTransform => standTransform;   // 強調UI(SAのボタン)を出す位置。既定は立つ位置
     public virtual bool needsSightToStandPoint => true;          // 立つ位置が画面に映っていて、壁に隠れていない時だけ飛べるか(タワーからの降下のように、見えない遠くへ飛ぶ種類はfalse)
+    public virtual float lookAngle => -1f;                       // 見ている先とみなす、画面の真ん中からの角度(度)。0以下ならCS_PlayerHideの_lookAngleを使う
+    public virtual float lookDistance => -1f;                    // 見ている先とみなす、プレイヤーからの距離(m)。0以下ならCS_PlayerHideの_lookDistanceを使う
 
     // ========================================
     // 隠れられる箱(持つ種類だけ上書きする)

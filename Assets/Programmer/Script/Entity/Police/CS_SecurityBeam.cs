@@ -5,6 +5,7 @@
  * ------------------------------------------------
  * 2026-12-04 | 初回作成
  * 2026-12-04 | 防犯カメラの斜めの光でも使えるようにし、名前をCS_SecurityLightBeamから変えた
+ * 2026-12-11 | 真下を照らす光(ストリートライト)は、形のメッシュを最初に1回だけ作り、高さは縦の大きさで合わせるようにした(毎フレームの作り直しが重いため)
  * ================================================ */
 
 using System.Collections.Generic;
@@ -16,6 +17,8 @@ using UnityEngine;
 /// ・地面の光の跡。照らされる範囲が分かるように、円の縁を明るくする
 /// ・色は、普段は青で、点滅の赤の時は赤。光を表示しない間(消灯中など)は消す
 /// 形に必要な値は、親の防犯装置(ISecurityBeamSource)から受け取る。マテリアルは、警察の視界の光と同じ(加算の半透明。色と濃さは頂点カラー)
+/// 真下を照らす光(ストリートライト)は、高さ1mの形のメッシュを、普段の色・警戒の色の2つだけ最初に作り、高さはこのオブジェクトの縦の大きさで合わせる(作り直さない)
+/// 斜めに照らす光(防犯カメラ)は、形が毎回変わるので、動いた時に作り直す
 /// </summary>
 [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
 public class CS_SecurityBeam : MonoBehaviour
@@ -70,21 +73,33 @@ public class CS_SecurityBeam : MonoBehaviour
 
     private ISecurityBeamSource _source = null;
     private MeshRenderer _renderer = null;
-    private Mesh _mesh = null;
+    private MeshFilter _filter = null;
 
-    // 今の形と色を作った時の値(変わった時だけ作り直す。座標は、このオブジェクト基準)
+    // 斜めの光の、毎回作り直すメッシュと、今の形を作った時の値(変わった時だけ作り直す。座標は、このオブジェクト基準)
+    private Mesh _mesh = null;
     private Vector3 _builtLens = Vector3.positiveInfinity;
     private Vector3 _builtCenter = Vector3.positiveInfinity;
     private float _builtDiameter = 0.0f;
     private bool _builtAlert = false;
 
+    // 真下を照らす光の、高さ1mの形のメッシュ(普段の色・警戒の色)と、作った時の大きさ
+    private Mesh _normalMesh = null;
+    private Mesh _alertMesh = null;
+    private float _bakedDiameter = 0.0f;
+    private float _bakedLensRadius = 0.0f;
+
+    // 真下を照らす光を、今置いている位置(光が出る所の真下の、レンズの高さ)と高さ(m)
+    private Vector3 _placedPosition = Vector3.positiveInfinity;
+    private float _placedHeight = 0.0f;
+
+    // 光の束の高さの下限(m。0にすると、大きさが0になって消えるため)
+    private const float _minBeamHeight = 0.05f;
+
     private void Awake()
     {
         _source = GetComponentInParent<ISecurityBeamSource>();
         _renderer = GetComponent<MeshRenderer>();
-        _mesh = new Mesh { name = "SecurityBeam" };
-        _mesh.MarkDynamic();
-        GetComponent<MeshFilter>().sharedMesh = _mesh;
+        _filter = GetComponent<MeshFilter>();
         if (_discRenderer != null) _discRenderer.enabled = false;
     }
 
@@ -94,6 +109,56 @@ public class CS_SecurityBeam : MonoBehaviour
         if (!_renderer.enabled) return;
 
         bool isAlert = _blink != null && _blink.isShowingAlert;
+        if (_source.isBeamVertical) UpdateVertical(isAlert);
+        else UpdateFree(isAlert);
+    }
+
+    // 真下を照らす光: 作っておいたメッシュを色で選び、位置と縦の大きさだけを変える
+    private void UpdateVertical(bool isAlert)
+    {
+        float diameter = _source.beamDiameter;
+        float lensRadius = _source.beamLensRadius;
+        if (_normalMesh == null || !Mathf.Approximately(diameter, _bakedDiameter) || !Mathf.Approximately(lensRadius, _bakedLensRadius)) BakeVertical(diameter, lensRadius);
+
+        Mesh mesh = isAlert ? _alertMesh : _normalMesh;
+        if (_filter.sharedMesh != mesh) _filter.sharedMesh = mesh;
+
+        Vector3 center = _source.beamFloorCenter;
+        float height = Mathf.Max(_source.beamLensPosition.y - center.y, _minBeamHeight);
+        Vector3 position = new Vector3(center.x, center.y + height, center.z);
+        if ((position - _placedPosition).sqrMagnitude < _rebuildDistance * _rebuildDistance && Mathf.Abs(height - _placedHeight) < _rebuildDistance) return;
+
+        _placedPosition = position;
+        _placedHeight = height;
+        transform.SetPositionAndRotation(position, Quaternion.identity);
+        Vector3 parentScale = transform.parent != null ? transform.parent.lossyScale : Vector3.one;
+        transform.localScale = new Vector3(1.0f / parentScale.x, height / parentScale.y, 1.0f / parentScale.z);
+    }
+
+    // 高さ1m(光が出る所が原点、床の円がその1m下)の形のメッシュを、普段の色・警戒の色で作る
+    private void BakeVertical(float diameter, float lensRadius)
+    {
+        _bakedDiameter = diameter;
+        _bakedLensRadius = lensRadius;
+        if (_normalMesh == null) _normalMesh = new Mesh { name = "SecurityBeam_Normal" };
+        if (_alertMesh == null) _alertMesh = new Mesh { name = "SecurityBeam_Alert" };
+
+        Vector3 lens = Vector3.zero;
+        Vector3 center = Vector3.down;
+        Build(_normalMesh, _normalColor, lens, center, diameter * 0.5f, lensRadius, Matrix4x4.identity);
+        Build(_alertMesh, _alertColor, lens, center, diameter * 0.5f, lensRadius, Matrix4x4.identity);
+    }
+
+    // 斜めに照らす光: 光が出る所・床の円が動いた時だけ、形を作り直す
+    private void UpdateFree(bool isAlert)
+    {
+        if (_mesh == null)
+        {
+            _mesh = new Mesh { name = "SecurityBeam" };
+            _mesh.MarkDynamic();
+            _filter.sharedMesh = _mesh;
+        }
+
         Vector3 lens = transform.InverseTransformPoint(_source.beamLensPosition);
         Vector3 center = transform.InverseTransformPoint(_source.beamFloorCenter);
         float diameter = _source.beamDiameter;
@@ -105,16 +170,23 @@ public class CS_SecurityBeam : MonoBehaviour
         _builtLens = lens;
         _builtCenter = center;
         _builtDiameter = diameter;
-        Rebuild(isAlert ? _alertColor : _normalColor);
+        Build(_mesh, isAlert ? _alertColor : _normalColor, _source.beamLensPosition, _source.beamFloorCenter, diameter * 0.5f, _source.beamLensRadius, transform.worldToLocalMatrix);
     }
 
     private void OnDestroy()
     {
         if (_mesh != null) Destroy(_mesh);
+        if (_normalMesh != null) Destroy(_normalMesh);
+        if (_alertMesh != null) Destroy(_alertMesh);
     }
 
-    // 光の形を作り直す
-    private void Rebuild(Color color)
+    /// <summary>
+    /// 光の形(光の束 + 床の光の跡)を、メッシュに作るメソッド
+    /// </summary>
+    /// <param name="lens">光が出る所の中心</param>
+    /// <param name="center">床の円の中心</param>
+    /// <param name="toLocal">位置と面の向きを、メッシュの座標へ変える行列</param>
+    private void Build(Mesh target, Color color, Vector3 lens, Vector3 center, float radius, float lensRadius, Matrix4x4 toLocal)
     {
         _vertices.Clear();
         _normals.Clear();
@@ -122,26 +194,21 @@ public class CS_SecurityBeam : MonoBehaviour
         _softWeights.Clear();
         _triangles.Clear();
 
-        AddBeam(color);
-        AddPool(color);
+        AddBeam(color, lens, center, radius, lensRadius, toLocal);
+        AddPool(color, center, radius, toLocal);
 
-        _mesh.Clear();
-        _mesh.SetVertices(_vertices);
-        _mesh.SetNormals(_normals);
-        _mesh.SetColors(_colors);
-        _mesh.SetUVs(0, _softWeights);
-        _mesh.SetTriangles(_triangles, 0);
-        _mesh.RecalculateBounds();
+        target.Clear();
+        target.SetVertices(_vertices);
+        target.SetNormals(_normals);
+        target.SetColors(_colors);
+        target.SetUVs(0, _softWeights);
+        target.SetTriangles(_triangles, 0);
+        target.RecalculateBounds();
     }
 
     // 光が出る所から床の円まで広がる、光の束(円すい)を足す。輪郭は、シェーダーでぼかす
-    private void AddBeam(Color color)
+    private void AddBeam(Color color, Vector3 lens, Vector3 center, float radius, float lensRadius, Matrix4x4 toLocal)
     {
-        float radius = _source.beamDiameter * 0.5f;
-        float lensRadius = _source.beamLensRadius;
-        Vector3 lens = _source.beamLensPosition;
-        Vector3 center = _source.beamFloorCenter;
-
         int start = _vertices.Count;
         for (int i = 0; i <= _segments; i++)
         {
@@ -157,18 +224,16 @@ public class CS_SecurityBeam : MonoBehaviour
             for (int k = 0; k <= _beamSteps; k++)
             {
                 float rate = (float)k / _beamSteps;
-                AddVertex(Vector3.Lerp(top, bottom, rate), normal, color, Mathf.Lerp(_beamTopAlpha, _beamBottomAlpha, rate), 1.0f);
+                AddVertex(Vector3.Lerp(top, bottom, rate), normal, color, Mathf.Lerp(_beamTopAlpha, _beamBottomAlpha, rate), 1.0f, toLocal);
             }
         }
         AddGridTriangles(start, _beamSteps + 1);
     }
 
     // 床の光の跡を足す(中は薄く、縁を明るくして、その外はすぐに消す)
-    private void AddPool(Color color)
+    private void AddPool(Color color, Vector3 center, float radius, Matrix4x4 toLocal)
     {
         float[] alphas = { _poolAlpha, _poolAlpha, _poolAlpha * 1.5f, _poolEdgeAlpha, 0.0f };
-        float radius = _source.beamDiameter * 0.5f;
-        Vector3 center = _source.beamFloorCenter;
 
         int start = _vertices.Count;
         for (int i = 0; i <= _segments; i++)
@@ -176,7 +241,7 @@ public class CS_SecurityBeam : MonoBehaviour
             Vector3 direction = GetDirection(i);
             for (int k = 0; k < _poolRadii.Length; k++)
             {
-                AddVertex(center + direction * (radius * _poolRadii[k]), Vector3.up, color, alphas[k], 0.0f);
+                AddVertex(center + direction * (radius * _poolRadii[k]), Vector3.up, color, alphas[k], 0.0f, toLocal);
             }
         }
         AddGridTriangles(start, _poolRadii.Length);
@@ -188,12 +253,12 @@ public class CS_SecurityBeam : MonoBehaviour
         return new Vector3(Mathf.Sin(angle), 0.0f, Mathf.Cos(angle));
     }
 
-    // 頂点を足す(位置と面の向きはワールドで受け取り、このオブジェクト基準にして入れる)
-    private void AddVertex(Vector3 position, Vector3 normal, Color color, float alpha, float softWeight)
+    // 頂点を足す(位置と面の向きを受け取り、行列でメッシュの座標にして入れる)
+    private void AddVertex(Vector3 position, Vector3 normal, Color color, float alpha, float softWeight, Matrix4x4 toLocal)
     {
         color.a = alpha;
-        _vertices.Add(transform.InverseTransformPoint(position));
-        _normals.Add(transform.InverseTransformDirection(normal));
+        _vertices.Add(toLocal.MultiplyPoint3x4(position));
+        _normals.Add(toLocal.MultiplyVector(normal));
         _colors.Add(color);
         _softWeights.Add(new Vector2(softWeight, 0.0f));
     }

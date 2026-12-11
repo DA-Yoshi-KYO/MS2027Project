@@ -14,6 +14,7 @@
  * 2026-12-04 | 増援に、出した時点で見つかった場所へ向かう指示を渡すようにした(防犯レーザー・ライトで出た増援が、出てすぐ帰ることがないように)
  * 2026-12-07 | プレイヤーの行く先(道案内の点線)の道路に、着く頃に警察を巡回させるようにした(CS_PoliceRoutePatrol)
  * 2026-12-07 | 悪人グループを倒した後に、プレイヤーが今いる場所の出口すべてへ警察を来させるようにした(CS_PoliceExitPatrol)
+ * 2026-12-11 | 戦闘の駆け付けと出口の巡回に、共通の駆け付けの抽選(CS_PoliceDispatchLottery)を渡すようにした
  * ================================================ */
 
 using System.Collections.Generic;
@@ -160,6 +161,9 @@ public class CS_PoliceAlertManager : MonoBehaviour
     // 悪人グループを倒した後に、今いる場所の出口すべてへ、警察を来させる処理
     private CS_PoliceExitPatrol _exitPatrol = null;
 
+    // 戦闘の駆け付けと出口の巡回を、来させるかを決める抽選(両方で共通)
+    private CS_PoliceDispatchLottery _dispatchLottery = null;
+
     [Header("＝＝＝ 警戒状態 ＝＝＝")]
     [SerializeField]
     [Tooltip("警戒状態の設定(付近の範囲・防犯装置に触れた時・増援・減点)。警戒状態は、警察・巡回ドローンの実際の状態から決まる")]
@@ -283,9 +287,10 @@ public class CS_PoliceAlertManager : MonoBehaviour
         _instance = this;
         if (_alertData != null)
         {
-            _battleResponse = new CS_PoliceBattleResponse(_alertData);
+            _dispatchLottery = new CS_PoliceDispatchLottery(_alertData);
+            _battleResponse = new CS_PoliceBattleResponse(_alertData, _dispatchLottery);
             _routePatrol = new CS_PoliceRoutePatrol(_alertData);
-            _exitPatrol = new CS_PoliceExitPatrol(_alertData);
+            _exitPatrol = new CS_PoliceExitPatrol(_alertData, _dispatchLottery);
         }
     }
 
@@ -300,6 +305,7 @@ public class CS_PoliceAlertManager : MonoBehaviour
         _battleResponse?.Clear();
         _routePatrol?.Clear();
         _exitPatrol?.Clear();
+        _dispatchLottery?.Clear();
     }
 
     private void Update()

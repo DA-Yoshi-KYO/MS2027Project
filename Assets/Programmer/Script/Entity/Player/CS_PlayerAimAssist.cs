@@ -13,11 +13,16 @@
  * ・目的: 「誰でも遊べるように」(仕様書「プレイヤー」の操作について)、狙いが多少ずれていても攻撃が当たるようにする
  * ・流れ(攻撃している本人の手元でだけ動く。CS_PlayerAttack / CS_PlayerSpecialAttackの開始イベントは本人の手元でしか発生しない)
  *   1. 攻撃(各段)・必殺技の開始時に、_range以内・狙っている方向から左右_angle度以内の敵を探す
+ *      ただし_omniRange以内の敵は、向きに関係なく(後ろにいても)探す対象にする(向いている方向にしか攻撃できず当てづらいため)
  *      狙っている方向は、スティック(移動入力)を_stickThreshold以上倒していればその方向、倒していなければカメラの向き
- *      近さと角度で点数を付け、一番狙いやすい1体を選ぶ(見つからなければ何もしない = いつも通りカメラの向きで攻撃する)
+ *      近さと角度で点数を付け、一番狙いやすい1体を選ぶ
  *   2. 選んだ相手の方へすぐに向きを変え(CS_Player.SetAimFacing)、判定が出るまで相手を追って向き続ける
- *   3. 攻撃が届かない距離なら、判定が出るまでに届く距離まで踏み込む(CS_Player.Lunge。最大_maxLungeDistance)
+ *   3. 相手の方へ踏み込む(CS_Player.Lunge)。判定の中心が相手に重なる所まで(最大_maxLungeDistance)
+ *      速さは_blinkSpeed(m/秒)で、判定が出る前に着くように縮める(ブリンクのように素早く詰める)
  *   4. 判定が出てから_facingHoldTime秒後に補正をやめ、いつも通りカメラの向きへ戻る
+ * ・相手が見つからない時の通常攻撃は、狙っている方向へ_blinkDistanceだけ素早く前へブリンクする
+ *   スティックを倒していればその方向を向いて(判定が出るまで)、倒していなければ今の体の向きのまま前へ進む
+ *   必殺技(自分中心の範囲攻撃)は、相手がいない時はブリンクしない
  * ・判定は、攻撃した本人の手元の位置・向きをサーバーへ送って行う(CS_PlayerAttack / CS_PlayerSpecialAttack)
  *   そのため、補正した向き・踏み込んだ位置のまま当たる(オンラインでもNetworkTransformの遅れでずれない)
  * ・補正する相手は悪人を優先する。範囲内に悪人が1体でもいれば悪人の中から選び、悪人がいない時だけ他のプレイヤー(人・NPC)を補正する
@@ -41,8 +46,12 @@ public class CS_PlayerAimAssist : MonoBehaviour
     [SerializeField] private bool _targetPlayers = true;            // 他のプレイヤー(人・NPC)も補正の対象にするか(悪人がいない時だけ)
     [SerializeField][Range(0f, 1f)] private float _stickThreshold = 0.3f;  // スティックをこれ以上倒していれば、その方向を狙っている方向にする
 
-    [Header("踏み込み")]
-    [SerializeField][Min(0f)] private float _maxLungeDistance = 1.5f;   // 踏み込む最大の距離(m。0で踏み込まない)
+    [SerializeField][Min(0f)] private float _omniRange = 5f;        // この距離(m)以内の相手は、向きに関係なく補正する(後ろにいても)
+
+    [Header("踏み込み(ブリンク)")]
+    [SerializeField][Min(0f)] private float _maxLungeDistance = 1.5f;   // 相手へ踏み込む最大の距離(m。0で踏み込まない)
+    [SerializeField][Min(0f)] private float _blinkDistance = 1.2f;      // 相手がいない時に、前へブリンクする距離(m。0でブリンクしない)
+    [SerializeField][Min(1f)] private float _blinkSpeed = 25f;          // 踏み込み・ブリンクの速さ(m/秒。判定が出るまでに着かない時はもっと速くする)
     [SerializeField][Range(0.1f, 1f)] private float _lungeTimeRate = 0.8f; // 判定が出るまでの時間のうち、踏み込みに使う割合
 
     [Header("向き")]
@@ -114,12 +123,12 @@ public class CS_PlayerAimAssist : MonoBehaviour
         var steps = _attack.attackSteps;
         if (stepIndex < 0 || stepIndex >= steps.Count) return;
 
-        Begin(steps[stepIndex]);
+        Begin(steps[stepIndex], true);
     }
 
     private void HandleSpecialStarted()
     {
-        Begin(_special.specialAttackData);
+        Begin(_special.specialAttackData, false);
     }
 
     private void HandleHitTiming(int stepIndex)
@@ -136,18 +145,41 @@ public class CS_PlayerAimAssist : MonoBehaviour
     // 補正
     // ========================================
 
-    // 攻撃の開始時に相手を選び、向きを補正し、届かなければ踏み込む
-    private void Begin(CSO_AttackData data)
+    // 攻撃の開始時に相手を選び、向きを補正して踏み込む。相手がいなければ(通常攻撃は)前へブリンクする
+    private void Begin(CSO_AttackData data, bool canBlink)
     {
         Release();
         if (!_isAssistEnabled || data == null) return;
 
         _target = FindTarget();
-        if (_target == null) return;
+        if (_target == null)
+        {
+            if (canBlink) BlinkForward(data);
+            return;
+        }
 
         _isTracking = true;
         FaceTarget();
         TryLunge(data);
+    }
+
+    // 相手がいない時に、狙っている方向(スティックの方向。倒していなければ体の向き)へ素早く前へ進む
+    private void BlinkForward(CSO_AttackData data)
+    {
+        if (_blinkDistance <= 0f) return;
+
+        Vector3 direction = transform.forward;
+        Vector3 stick = _player.moveDirection;
+        if (stick.magnitude >= _stickThreshold)
+        {
+            direction = stick.normalized;
+            // 判定が出るまで、その方向を向いておく(攻撃もその方向へ出る)
+            _player.SetAimFacing(Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg);
+            _isTracking = false;
+            _releaseTime = Time.time + data.hitDelay + _facingHoldTime;
+        }
+
+        _player.Lunge(direction, _blinkDistance, GetLungeDuration(_blinkDistance, data));
     }
 
     // 判定が出たので相手を追うのをやめ、少しだけ向きを保ってから戻す
@@ -175,25 +207,33 @@ public class CS_PlayerAimAssist : MonoBehaviour
         _player.SetAimFacing(Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg);
     }
 
-    // 判定が届かない距離なら、届く距離まで踏み込む(判定が出るまでに着くように)
-    // 通常攻撃: 判定の球(正面hitRange先)の中心が相手に重なる距離まで / 必殺技(自分中心): 範囲の半分の距離まで
+    // 相手の方へ踏み込む(判定が出るまでに着くように)
+    // 通常攻撃: 判定の球(正面hitRange先)の中心が相手に重なる距離まで詰める(近くてもブリンクのように少し前へ出る)
+    // 必殺技(自分中心): 届かない距離の時だけ、範囲の半分の距離まで
     private void TryLunge(CSO_AttackData data)
     {
         if (_maxLungeDistance <= 0f) return;
 
         float distance = HorizontalDistance(_target.position);
         bool isForward = data.hitRange > 0f;
-        float reach = isForward ? data.hitRange + data.hitRadius * 0.5f : data.hitRadius * 0.7f;
-        if (distance <= reach) return;
+        if (!isForward && distance <= data.hitRadius * 0.7f) return;
 
         float stopDistance = isForward ? data.hitRange : data.hitRadius * 0.5f;
         float lungeDistance = Mathf.Min(distance - stopDistance, _maxLungeDistance);
-        float duration = Mathf.Max(Time.fixedDeltaTime, data.hitDelay * _lungeTimeRate);
+        if (lungeDistance <= 0.05f) return;   // もう十分近い(相手にめり込まないように進まない)
 
-        _player.Lunge(HorizontalDirection(_target.position), lungeDistance, duration);
+        _player.Lunge(HorizontalDirection(_target.position), lungeDistance, GetLungeDuration(lungeDistance, data));
+    }
+
+    // 踏み込みにかける時間。_blinkSpeedで進むが、判定が出るまで(hitDelay × _lungeTimeRate)に着かない時はもっと速くする
+    private float GetLungeDuration(float distance, CSO_AttackData data)
+    {
+        float limit = Mathf.Max(Time.fixedDeltaTime, data.hitDelay * _lungeTimeRate);
+        return Mathf.Clamp(distance / _blinkSpeed, Time.fixedDeltaTime, limit);
     }
 
     // _range以内・狙っている方向から_angle度以内で、一番狙いやすい相手を探す(近いほど・正面に近いほど優先)
+    // _omniRange以内の相手は、角度に関係なく候補にする
     // 悪人を優先する: 範囲内に悪人が1体でもいれば悪人の中から選び、悪人がいない時だけプレイヤーの中から選ぶ
     private Transform FindTarget()
     {
@@ -211,9 +251,10 @@ public class CS_PlayerAimAssist : MonoBehaviour
 
             Vector3 direction = HorizontalDirection(damageable.transform.position);
             float angle = direction == Vector3.zero ? 0f : Vector3.Angle(aim, direction);
-            if (angle > _angle) continue;
+            float distance = HorizontalDistance(damageable.transform.position);
+            if (angle > _angle && distance > _omniRange) continue;
 
-            float score = HorizontalDistance(damageable.transform.position) / Mathf.Max(0.01f, _range)
+            float score = distance / Mathf.Max(0.01f, _range)
                         + angle / Mathf.Max(0.01f, _angle) * _anglePriority;
 
             if (damageable is CS_VillainHealth)
@@ -279,5 +320,8 @@ public class CS_PlayerAimAssist : MonoBehaviour
         Vector3 right = Quaternion.Euler(0f, yaw + _angle, 0f) * Vector3.forward * _range;
         Gizmos.DrawLine(transform.position, transform.position + left);
         Gizmos.DrawLine(transform.position, transform.position + right);
+
+        Gizmos.color = new Color(1f, 0.6f, 0.2f, 0.6f);
+        Gizmos.DrawWireSphere(transform.position, _omniRange);
     }
 }

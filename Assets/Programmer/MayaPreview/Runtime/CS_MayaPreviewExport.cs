@@ -813,10 +813,13 @@ public static class CS_MayaPreviewExport
         }
         if (depth == 0) return;
 
-        // The same shape the mesh itself was written from (WriteMesh)
+        // The same shape the mesh itself was written from (WriteMesh), with its blend shapes
         CS_MayaPreviewSkin mayaSkin = o.GetComponent<CS_MayaPreviewSkin>();
         bool bind = mayaSkin != null && mayaSkin.VertexCount > 0;
-        Mesh shape = bind ? mayaSkin.BindMesh() : filter.sharedMesh;
+        Mesh baseMesh = bind ? null : CS_MayaPreviewBlendShapes.BaseMeshOf(o, filter.sharedMesh);
+        bool temporary = bind || baseMesh != null;
+        Mesh shape = bind ? mayaSkin.BindMesh() : baseMesh != null ? baseMesh : filter.sharedMesh;
+        float[] blendWeights = CS_MayaPreviewBlendShapes.WeightsPercentOf(o);
         try
         {
             if (shape == null || !shape.isReadable) return;
@@ -824,9 +827,9 @@ public static class CS_MayaPreviewExport
             var used = new List<int>();
             var materials = new List<Material>();
             for (int n = 0; n < depth; n++)
-                if (PartsWithLayer(layers, parts, n, used, materials)) WriteMaskLayer(w, index, n + 1, shape, used, materials);
+                if (PartsWithLayer(layers, parts, n, used, materials)) WriteMaskLayer(w, index, n + 1, shape, used, materials, blendWeights);
         }
-        finally { if (bind && shape != null) UnityEngine.Object.Destroy(shape); }
+        finally { if (temporary && shape != null) UnityEngine.Object.Destroy(shape); }
     }
 
     // The parts that have layer n (index from 0) and its material there. false = none (no layer n, or hidden).
@@ -844,7 +847,7 @@ public static class CS_MayaPreviewExport
     }
 
     // One layer number: a copy of the shape with only the parts in used.
-    private static void WriteMaskLayer(Writer w, int index, int number, Mesh shape, List<int> used, List<Material> materials)
+    private static void WriteMaskLayer(Writer w, int index, int number, Mesh shape, List<int> used, List<Material> materials, float[] blendWeights)
     {
         Mesh part = UnityEngine.Object.Instantiate(shape);
         try
@@ -854,6 +857,7 @@ public static class CS_MayaPreviewExport
             int child = AddNode(w, w.nodes[index].name + "_Mask" + number, index, Vector3.zero, Quaternion.identity, Vector3.one);
             CS_MayaPreviewExportNode node = w.nodes[child];
             CS_MayaPreviewFbxMesh data = CS_MayaPreviewFbxMesh.From(part, MayaToNode, node.name);
+            data.SetBlendWeights(blendWeights);     // the mask follows the face's expressions
             var indices = new int[materials.Count];
             for (int j = 0; j < indices.Length; j++) indices[j] = AddMaterial(w, materials[j]);
             data.materials = indices;
@@ -954,6 +958,9 @@ public static class CS_MayaPreviewExport
         {
             var filter = o.GetComponent<MeshFilter>();
             mesh = filter != null ? filter.sharedMesh : null;
+            // A Maya mesh with blend shapes (no skin): the shape at weight 0, with the blend shapes.
+            if (IsLive(o)) baked = CS_MayaPreviewBlendShapes.BaseMeshOf(o, mesh);
+            if (baked != null) mesh = baked;
         }
 
         try
@@ -961,6 +968,7 @@ public static class CS_MayaPreviewExport
             if (mesh == null) return;
             if (!mesh.isReadable) { w.warnings.Add("メッシュを読めません（モデルの Read/Write を有効に）: " + o.name); return; }
             CS_MayaPreviewFbxMesh data = CS_MayaPreviewFbxMesh.From(mesh, toNode, node.name);
+            if (IsLive(o)) data.SetBlendWeights(CS_MayaPreviewBlendShapes.WeightsPercentOf(o));
             Material[] shared = renderer.sharedMaterials;
             var indices = new int[Mathf.Max(1, mesh.subMeshCount)];
             for (int i = 0; i < indices.Length; i++)

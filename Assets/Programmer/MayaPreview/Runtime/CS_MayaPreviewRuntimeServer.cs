@@ -135,6 +135,9 @@ public class CS_MayaPreviewRuntimeServer : MonoBehaviour
 
         // スキンメッシュの時だけ（ジョイント・ウェイト・バインドポーズ）。positions はバインドポーズ
         public CS_MayaPreviewSkin.SkinData skin;
+
+        // ブレンドシェイプ（顔のリグ）がある時だけ。positions / normals はウェイト0の形
+        public CS_MayaPreviewBlendShapes.ShapeData[] blendShapes;
     }
 
 
@@ -547,6 +550,15 @@ public class CS_MayaPreviewRuntimeServer : MonoBehaviour
                     );
                     break;
 
+                case "BLEND_WEIGHTS":
+                    // 表情のコントローラーを動かした・再生した: ブレンドシェイプのウェイトだけ
+                    CS_MayaPreviewBlendShapes.ApplyWeights(
+                        JsonUtility.FromJson<CS_MayaPreviewBlendShapes.WeightsData>(
+                            received.json
+                        )
+                    );
+                    break;
+
                 case "MESH_REMOVE":
                     RemoveLiveObject(
                         received.header.name
@@ -763,7 +775,8 @@ public class CS_MayaPreviewRuntimeServer : MonoBehaviour
                     header.type == "SESSION" ||
                     header.type == "MATERIAL_DEF" ||
                     header.type == "MESH_REMOVE" ||
-                    header.type == "JOINT_POSE"
+                    header.type == "JOINT_POSE" ||
+                    header.type == "BLEND_WEIGHTS"
                 )
             )
             {
@@ -1298,6 +1311,18 @@ public class CS_MayaPreviewRuntimeServer : MonoBehaviour
         ApplyMaterials(
             targetObject,
             materialNames
+        );
+
+        // ブレンドシェイプ（顔のリグ）: ウェイト0の形にターゲットを足す（無ければ外す）。
+        // スキンメッシュはスキンの前に足すので、Skin.Apply より先に渡す
+        CS_MayaPreviewBlendShapes.Apply(
+            targetObject,
+            mesh,
+            meshData.name,
+            meshData.positions,
+            meshData.normals,
+            meshData.blendShapes,
+            CS_MayaPreviewSkin.IsSkinned(meshData.skin, meshData.positions)
         );
 
         // スキンメッシュ: バインドポーズから今のポーズへ変形する（スキン無しなら外す）

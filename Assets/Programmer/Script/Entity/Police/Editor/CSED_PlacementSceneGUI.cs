@@ -7,6 +7,7 @@
  * 2026-12-04 | 防犯カメラを置けるようにした
  * 2026-12-06 | 防犯カメラの視線の動き(範囲を塗りつぶす・ルート)を選べるようにした
  * 2026-12-09 | 置いてある警察・ドローンの巡回ポイントを直せるようにした(調整)
+ * 2026-12-11 | 動くSAポイントの次の点の表示を、広告ドローンの高さのそろえ方に合わせた(秋野翔太)
  * ================================================ */
 
 using UnityEditor;
@@ -479,7 +480,7 @@ public static class CSED_PlacementSceneGUI
                 Handles.DrawWireDisc(hit.point, Vector3.forward, 0.4f);
                 break;
             case CSED_PlacementState.Tool.Moving:
-                if (CSED_PlacementState.activeFollower != null) DrawNextSegment(CSED_PlacementState.activeFollower.transform.Find("PathPoints"), hit.point + Vector3.up * CSED_PlacementState.movingHeight, false);
+                if (CSED_PlacementState.activeFollower != null) DrawNextSegment(CSED_PlacementState.activeFollower.transform.Find("PathPoints"), CSED_PlacementBuilder.GetMovingPointPosition(CSED_PlacementState.activeFollower, hit.point), false);
                 break;
             case CSED_PlacementState.Tool.Villain:
                 DrawVillainPreview(hit.point);

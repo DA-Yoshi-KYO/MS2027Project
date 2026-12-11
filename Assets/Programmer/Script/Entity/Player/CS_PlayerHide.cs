@@ -362,9 +362,12 @@ public class CS_PlayerHide : NetworkBehaviour
             if (!IsOnScreen(viewCamera, target)) continue;
 
             // 見ている先(画面の真ん中から_lookAngle度以内・プレイヤーから_lookDistance m以内)のSAポイントだけを候補にする
+            // SAポイントが角度・距離を持っていれば、そちらを使う(飛んでいて狙いにくい広告ドローンは広い)
+            float lookAngle = point.lookAngle > 0f ? point.lookAngle : _lookAngle;
+            float lookDistance = point.lookDistance > 0f ? point.lookDistance : _lookDistance;
             float angle = Vector3.Angle(cameraForward, target - viewCamera.transform.position);
-            if (angle > _lookAngle) continue;
-            if ((target - transform.position).sqrMagnitude > _lookDistance * _lookDistance) continue;
+            if (angle > lookAngle) continue;
+            if ((target - transform.position).sqrMagnitude > lookDistance * lookDistance) continue;
             if (angle >= bestAngle) continue;
 
             // 壁などに隠れて、隠れられる箱が十分に見えていないハイドポイントには飛べない

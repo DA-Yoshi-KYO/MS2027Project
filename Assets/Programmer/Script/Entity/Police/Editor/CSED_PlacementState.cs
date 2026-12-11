@@ -7,6 +7,7 @@
  * 2026-12-04 | 防犯カメラを置けるようにした
  * 2026-12-06 | 防犯カメラの視線の動き(範囲を塗りつぶす・ルート)を選べるようにした
  * 2026-12-09 | 「調整」の道具を足した
+ * 2026-12-11 | 動くSAポイントの種類に、広告ドローンを足した(秋野翔太)
  * ================================================ */
 
 using System.Collections.Generic;
@@ -48,6 +49,7 @@ public static class CSED_PlacementState
         TrafficLight,   // 信号機
         HidePoint,      // ハイドポイント
         Grapple,        // グラップル
+        AdDrone,        // 広告ドローン(飛び乗ると運ばれる。パスの点は最初の点の高さにそろえる)
     }
 
     private const string _prefix = "CSED_Placement_";

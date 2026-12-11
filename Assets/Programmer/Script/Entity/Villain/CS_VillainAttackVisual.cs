@@ -2,7 +2,7 @@ using UnityEngine;
 
 /*
  * 悪人の攻撃の溜めと攻撃判定を見えるようにするクラス
- * 溜め中は体の色を変え、攻撃判定が出る直前は赤い予告を出し、攻撃判定が出ている間は判定の範囲(球)を表示する
+ * 攻撃判定が出る直前は予告(エフェクト・SE)を出し、攻撃判定が出ている間は判定の範囲(球)を表示する
  *
  * 制作者：　中出峻輔
  */
@@ -11,11 +11,10 @@ using UnityEngine;
 /*
  * メモ
  * ・攻撃の段階はCS_VillainCombat.attackPhase(NetworkVariable)を見るので、全クライアントで表示される
- * ・体の色はMaterialPropertyBlockで上書きする(マテリアル自体は書き換えない)
- *   溜めが終わったら上書きを消して元の色に戻す
+ * ・体の色は変えない(以前は溜め中に黄色・予告中に赤くしていたが、消した)
  * ・攻撃の予告(回避タイミングを教える)
  *   攻撃判定が出る warningLeadTime 秒前(= 溜め開始から chargeTime - warningLeadTime 秒後)に予告を出し、攻撃判定が出たら消す
- *   予告中は体の色を Warning Color(赤)にし、Warning Effect Prefab が設定されていればエフェクトも出す
+ *   Warning Effect Prefab が設定されていればエフェクトを出す
  *   エフェクトの位置 = Warning Effect Bone(既定: 右手 hand.r)の位置 + Warning Effect Offset
  *   → Offsetは悪人の向き基準(X: 右 / Y: 上 / Z: 前)。ボーンの回転・スケールの影響は受けない
  *   → ボーンが見つからない(名前が空・モデル差し替えで名前が変わった)時は、悪人の中心を基準にする
@@ -32,24 +31,13 @@ using UnityEngine;
 [RequireComponent(typeof(CS_VillainCombat))]
 public class CS_VillainAttackVisual : MonoBehaviour
 {
-    private static readonly int _baseColorId = Shader.PropertyToID("_BaseColor");
-
-    [Header("溜め")]
-    [SerializeField]
-    [Tooltip("溜め中の体の色")]
-    private Color _chargeColor = new Color(1f, 0.5f, 0f);
-
     [Header("攻撃の予告")]
     [SerializeField, Min(0f)]
     [Tooltip("攻撃判定が出る何秒前から予告を出すか")]
     private float _warningLeadTime = 0.3f;
 
     [SerializeField]
-    [Tooltip("予告中の体の色")]
-    private Color _warningColor = Color.red;
-
-    [SerializeField]
-    [Tooltip("予告中に出すエフェクト(任意)。未設定の場合は体の色だけで予告する")]
+    [Tooltip("予告中に出すエフェクト(任意)。未設定の場合はエフェクトを出さない")]
     private GameObject _warningEffectPrefab;
 
     [SerializeField]
@@ -74,12 +62,9 @@ public class CS_VillainAttackVisual : MonoBehaviour
     private Material _hitAreaMaterial;
 
     private CS_VillainCombat _combat;
-    private Renderer[] _bodyRenderers;
-    private MaterialPropertyBlock _propertyBlock;
     private GameObject _hitArea;
     private GameObject _warningEffect;
     private Transform _warningEffectAnchor;   // 予告エフェクトの基準(見つからない時は自分)
-    private bool _isShowingCharge;   // 溜めの色を表示中か(溜めが終わった時に1回だけ元の色へ戻すため)
     private CSE_VillainAttackPhase _previousPhase;
     private float _chargeStartTime;  // このクライアントで溜めに入ったのを見た時刻
     private bool _wasWarning;        // 前のフレームで予告していたか(予告を出した瞬間にSEを鳴らすため)
@@ -87,12 +72,9 @@ public class CS_VillainAttackVisual : MonoBehaviour
     private void Awake()
     {
         _combat = GetComponent<CS_VillainCombat>();
-        _bodyRenderers = GetComponentsInChildren<Renderer>();
-        _propertyBlock = new MaterialPropertyBlock();
 
         if (_showHitArea && _hitAreaMaterial != null) _hitArea = CreateHitArea();
 
-        // 体の色の対象に含めないよう、体のRendererを集めた後に作る
         if (_warningEffectPrefab != null) _warningEffect = CreateWarningEffect();
         _warningEffectAnchor = FindChild(transform, _warningEffectBone);
         if (_warningEffectAnchor == null) _warningEffectAnchor = transform;
@@ -123,14 +105,12 @@ public class CS_VillainAttackVisual : MonoBehaviour
         if (_playWarningSe && isWarning && !_wasWarning) CS_SoundManager.instance?.PlaySe(CSE_SeId.VillainAttackWarning, transform.position);
         _wasWarning = isWarning;
 
-        UpdateChargeColor(isCharging, isWarning);
         UpdateWarningEffect(isWarning);
         UpdateHitArea(phase == CSE_VillainAttackPhase.Hit);
     }
 
     private void OnDisable()
     {
-        UpdateChargeColor(false, false);
         UpdateWarningEffect(false);
         if (_hitArea != null) _hitArea.SetActive(false);
         _previousPhase = CSE_VillainAttackPhase.None;
@@ -147,36 +127,6 @@ public class CS_VillainAttackVisual : MonoBehaviour
     {
         float warningStartTime = Mathf.Max(0f, _combat.chargeTime - _warningLeadTime);
         return Time.time - _chargeStartTime >= warningStartTime;
-    }
-
-    // 溜め中は体の色を変える(予告中は予告の色)
-    private void UpdateChargeColor(bool isCharging, bool isWarning)
-    {
-        if (isCharging)
-        {
-            SetBodyColor(isWarning ? _warningColor : _chargeColor);
-            _isShowingCharge = true;
-            return;
-        }
-
-        if (!_isShowingCharge) return;
-
-        // 溜めが終わったら、色の上書きを消して元の見た目に戻す
-        foreach (Renderer bodyRenderer in _bodyRenderers)
-        {
-            if (bodyRenderer != null) bodyRenderer.SetPropertyBlock(null);
-        }
-        _isShowingCharge = false;
-    }
-
-    private void SetBodyColor(Color color)
-    {
-        foreach (Renderer bodyRenderer in _bodyRenderers)
-        {
-            bodyRenderer.GetPropertyBlock(_propertyBlock);
-            _propertyBlock.SetColor(_baseColorId, color);
-            bodyRenderer.SetPropertyBlock(_propertyBlock);
-        }
     }
 
     private void UpdateWarningEffect(bool isWarning)

@@ -4,6 +4,7 @@
  * 制作者：宇留野陸斗
  * ------------------------------------------------
  * 2026-12-04 | 初回作成
+ * 2026-12-11 | 光が真下を向くか(isBeamVertical)を足した
  * ================================================ */
 
 using UnityEngine;
@@ -24,4 +25,7 @@ public interface ISecurityBeamSource
     // 光が出る所の位置(ワールド座標)と半径(m)
     Vector3 beamLensPosition { get; }
     float beamLensRadius { get; }
+
+    // 光が、いつも真下を向くか(trueなら、光の形を作り直さず、縦の大きさだけで高さを合わせる)
+    bool isBeamVertical { get; }
 }

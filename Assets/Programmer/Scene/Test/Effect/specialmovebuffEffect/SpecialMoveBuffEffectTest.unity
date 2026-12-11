@@ -367,9 +367,25 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 1615122066568999651, guid: d215b6c59d0a5f742a28532f816f11e1, type: 3}
+      propertyPath: m_Enabled
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3272719128871103308, guid: d215b6c59d0a5f742a28532f816f11e1, type: 3}
+      propertyPath: m_Enabled
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 3393995779474389623, guid: d215b6c59d0a5f742a28532f816f11e1, type: 3}
       propertyPath: m_Name
       value: GrpMesh_Giro
+      objectReference: {fileID: 0}
+    - target: {fileID: 3448889286566428345, guid: d215b6c59d0a5f742a28532f816f11e1, type: 3}
+      propertyPath: m_Enabled
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4519111548804907352, guid: d215b6c59d0a5f742a28532f816f11e1, type: 3}
+      propertyPath: m_Enabled
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 5387081774920920816, guid: d215b6c59d0a5f742a28532f816f11e1, type: 3}
       propertyPath: m_LocalPosition.x
@@ -743,7 +759,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1933777857}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 8ae162b7dcaa40788fd2b0def4ea10c6, type: 3}
   m_Name: 

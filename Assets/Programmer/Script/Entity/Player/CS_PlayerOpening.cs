@@ -1,0 +1,519 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+#if UNITY_EDITOR
+using UnityEngine.InputSystem;
+#endif
+
+/*
+ * ソロのオープニングを順に進めるクラス(Issue #703)。SAと奇襲を、実際にボタンを押して行う
+ * 映像① → SA待ち → SA → 映像② → 奇襲待ち → 奇襲 → 映像③ → 鎌の遷移 の順に進め、終わったらCS_PlayerIntroCameraへ返す(螺旋のカメラへ)
+ *
+ * 制作者：　吉田京志郎
+ */
+
+// ========================================
+/*
+ * メモ
+ * ・CS_PlayerIntroCameraが、ソロ(オフライン)で演出を始める時にTryBeginを呼ぶ。シーンにCS_OpeningStageが無ければ始めない(今までどおりのムービー1本)
+ *   マルチでは使わない
+ * ・映像(①②③・奇襲・鎌の遷移)は、CS_OpeningStageの子に置いたCS_TimelineMovie(PF_Opening〜のプレハブ)。流す時だけ出して、終わったら止める
+ *   本素材に替える時は、PF_を書き出しで上書きすればよい。長さはTimelineの長さで決まる(ここでは秒数を持たない)。空の映像は飛ばして次へ進む
+ *   映像の間は、本物のプレイヤーの見た目を隠す(映像の中にはムービー側のプレイヤーの複製が映るため、重ならないように)
+ * ・止まって待つ間(SA待ち・奇襲待ち)は、時間で先へは進まない。ボタンを押すまで待つ
+ *   プレイヤーは待つ位置(CS_OpeningStage)へ移す。カメラは待つ間のカメラ(CS_OpeningStageに置いたTransform)、無ければいつものカメラで映す
+ *   移動・視点の操作は受け付けない(CS_Player.isPlayingIntro)
+ *   SA待ち: CS_PlayerHide.SetOpeningPointで飛ぶ先を決めておくと、ハイドマーカーが出る。ダッシュボタンで本物のSAで飛ぶ
+ *           飛び終わったら(CS_PlayerHide.onFlyEnd)映像②へ
+ *   奇襲待ち: オープニング用の悪人を出し、CS_PlayerLockOnUI.SetOverrideTargetでロックオンの目印を出す。攻撃ボタンで奇襲のムービーへ
+ *             (本物の奇襲は使わない。必ず成功する)
+ * ・映像の途中は飛ばせない。ただしエディタでPlayした時だけ、左クリックでオープニングを全部飛ばせる(確かめる時に待たなくてよいように。ビルドには入らない)
+ *   どこで押しても、終わった時と同じ後片付けをして開始地点へ戻す。続く螺旋のカメラも飛ばす(wasSkippedをCS_PlayerIntroCameraが見る)
+ *   SAで飛んでいる最中に押した時は、着いてから飛ばす(飛んでいる途中で移すとSAの処理が崩れるため)
+ * ・終わったら、プレイヤーを操作を始めた位置(ソロの開始地点)へ戻し、視点の向きも始めの向きに戻す
+ * ・ゲームが始まるまでの扱い(CS_GameStartGate)はCS_PlayerIntroCameraが行う
+ * ・カメラの動き・アニメーションは映像(Timeline)側で作る。ここでは決めない
+ * ・オープニングの間は、本物の悪人・警察・ドローンを隠す(映らないように。ゲームが始まるまで止まっているだけなので)
+ *   見た目(Renderer.forceRenderingOff)・頭上のUI(Canvasのオブジェクト)・ライトを消し、終わったら元に戻す
+ *   他のスクリプトがenabledを切り替えても戻らないよう、RendererはforceRenderingOff、頭上のUIはオブジェクトごと止める(CS_VillainHpUIが距離でCanvasを切り替えるため)
+ * ・オープニングの間は、画面のUI(HUD)を隠す。CS_UIKeepVisibleのDuring Opening Waitが付いたUI(ハイドマーカー・ロックオン)だけ残す
+ *   隠すUIには、無効にしたCanvasを付ける(GameObjectは止めない。UIのスクリプトが動いたままでよいように)。終わったら外す
+ *   ムービーの間は、CS_TimelineMovieが画面のUIを全部隠す
+ * ・映像の間は、上下に黒い帯を出す(CS_UILetterboxModel)。待つ間はしまう。続けて流れる映像の間は出したまま
+ */
+// ========================================
+
+[RequireComponent(typeof(CS_Player))]
+public class CS_PlayerOpening : MonoBehaviour
+{
+    // オープニングの場面
+    private enum Step
+    {
+        None,
+        Movie1,         // 映像①
+        WaitSA,         // SAの入力を待つ
+        SAFlying,       // SAで飛んでいる
+        Movie2,         // 映像②
+        WaitAmbush,     // 奇襲の入力を待つ
+        AmbushMovie,    // 奇襲(専用のムービー)
+        Movie3,         // 映像③
+        SlashMovie,     // 鎌の遷移
+    }
+
+    [Header("止まって待つ間のカメラ")]
+    [SerializeField][Range(-89f, 89f)] private float _waitPitch = 10f;   // 上下の角度(度。プラスで見下ろす)。左右は狙う先の方を向く
+
+    private CS_Player _player;
+    private CS_PlayerHide _hide;
+    private CS_PlayerLockOnUI _lockOn;
+    private CS_OpeningStage _stage;
+    private Step _step;
+    private Action _onFinished;
+    private CS_TimelineMovie _movie;        // 流している映像(流していなければnull)
+    private Action _onMovieFinished;        // 流している映像が終わった時に進む先
+    private float _startYaw;                // 始めた時の視点の向き(終わったら戻す)
+    private float _startPitch;
+    private readonly List<Renderer> _hiddenRenderers = new List<Renderer>();
+    private readonly List<Renderer> _hiddenWorldRenderers = new List<Renderer>();   // 隠した本物の悪人・警察・ドローンの見た目
+    private readonly List<Behaviour> _hiddenWorldBehaviours = new List<Behaviour>(); // 隠した本物の悪人・警察・ドローンのライト
+    private readonly List<GameObject> _hiddenWorldObjects = new List<GameObject>();  // 隠した本物の悪人・警察・ドローンの頭上のUI(Canvasのオブジェクト)
+    private readonly List<Canvas> _addedHudCanvases = new List<Canvas>();       // HUDを隠すために付けたCanvas(終わったら外す)
+    private readonly List<Canvas> _disabledHudCanvases = new List<Canvas>();    // HUDを隠すために無効にした、元からあるCanvas(終わったら戻す)
+    private bool _isHudHidden;
+    private CS_UILetterboxModel _letterbox;
+    private bool _isSkipRequested;          // SAで飛んでいる間に飛ばすよう押されたか(着いたら飛ばす)
+    private bool _wasSkipped;               // 左クリックで飛ばして終えたか(螺旋のカメラも飛ばす)
+
+    public bool isPlaying => _step != Step.None;
+    public bool wasSkipped => _wasSkipped;
+    // いつものカメラで映す場面か(止まって待つ間・SAで飛んでいる間。映像の間は映像のカメラが映す)
+    public bool usesPlayerCamera => _step == Step.WaitSA || _step == Step.SAFlying || _step == Step.WaitAmbush;
+
+    private void Awake()
+    {
+        _player = GetComponent<CS_Player>();
+        _hide = GetComponent<CS_PlayerHide>();
+        _lockOn = GetComponent<CS_PlayerLockOnUI>();
+        _letterbox = new CS_UILetterboxModel();
+    }
+
+    private void OnDestroy()
+    {
+        _letterbox?.Dispose();
+        _letterbox = null;
+    }
+
+    private void OnEnable()
+    {
+        if (_hide == null) return;
+        _hide.onFlyBegin += HandleFlyBegin;
+        _hide.onFlyEnd += HandleFlyEnd;
+    }
+
+    private void OnDisable()
+    {
+        if (_hide != null)
+        {
+            _hide.onFlyBegin -= HandleFlyBegin;
+            _hide.onFlyEnd -= HandleFlyEnd;
+        }
+        Abort();
+    }
+
+    // オープニングを始める(始めたらtrue)。終わったらonFinishedを呼ぶ。CS_PlayerIntroCameraが呼ぶ
+    public bool TryBegin(Action onFinished)
+    {
+        if (!enabled || isPlaying) return false;
+
+        _stage = CS_OpeningStage.instance;
+        if (_stage == null || !_stage.playOpening) return false;
+        if (!_stage.isReady || _hide == null || _lockOn == null)
+        {
+            Debug.LogWarning("[CS_PlayerOpening] オープニングに要る物がそろっていないため、流しません(CS_OpeningStageの参照・CS_PlayerHide・CS_PlayerLockOnUI)", _stage);
+            return false;
+        }
+
+        _onFinished = onFinished;
+        _isSkipRequested = false;
+        _wasSkipped = false;
+        _startYaw = _player.viewYaw;
+        _startPitch = _player.viewPitch;
+        _stage.Begin();
+        SetWorldCharactersVisible(false);
+        SetHudVisible(false);
+        _letterbox.Bind();
+        GoTo(Step.Movie1);
+        return true;
+    }
+
+    private void Update()
+    {
+        if (!isPlaying) return;
+
+#if UNITY_EDITOR
+        // エディタだけ: 左クリックでオープニングを全部飛ばす
+        if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+        {
+            SkipAll();
+            return;
+        }
+#endif
+
+        switch (_step)
+        {
+            case Step.WaitSA:     UpdateWaitSA();     break;
+            case Step.WaitAmbush: UpdateWaitAmbush(); break;
+        }
+    }
+
+    // ========================================
+    // 場面の切り替え
+    // ========================================
+
+    private void GoTo(Step step)
+    {
+        _step = step;
+        switch (step)
+        {
+            case Step.Movie1:      PlayMovie(_stage.movie1, () => GoTo(Step.WaitSA));          break;
+            case Step.WaitSA:      BeginWaitSA();                                              break;
+            case Step.Movie2:      PlayMovie(_stage.movie2, () => GoTo(Step.WaitAmbush));      break;
+            case Step.WaitAmbush:  BeginWaitAmbush();                                          break;
+            case Step.AmbushMovie: PlayMovie(_stage.ambushMovie, () => GoTo(Step.Movie3));     break;
+            case Step.Movie3:      PlayMovie(_stage.movie3, () => GoTo(Step.SlashMovie));      break;
+            case Step.SlashMovie:  PlayMovie(_stage.slashMovie, Finish);                       break;
+        }
+    }
+
+    // 残りを全部飛ばす(エディタの左クリック)。SAで飛んでいる間は、着いてから飛ばす
+    private void SkipAll()
+    {
+        if (_step == Step.SAFlying)
+        {
+            _isSkipRequested = true;
+            return;
+        }
+        SkipNow();
+    }
+
+    // 今の場面の物を片付けて、終える
+    private void SkipNow()
+    {
+        _isSkipRequested = false;
+        _wasSkipped = true;
+        StopMovie();
+        if (_hide != null) _hide.SetOpeningPoint(null);
+        if (_lockOn != null) _lockOn.SetOverrideTarget(null);
+        Finish();
+    }
+
+    // 終える(プレイヤーをソロの開始地点へ戻して、CS_PlayerIntroCameraへ返す)
+    private void Finish()
+    {
+        _step = Step.None;
+        SetPlayerVisible(true);
+        _player.ReturnToSpawn();
+        _player.SetViewAngles(_startYaw, _startPitch);
+        _stage.End();
+        SetWorldCharactersVisible(true);
+        SetHudVisible(true);
+        _letterbox.SetShown(false);
+
+        Action onFinished = _onFinished;
+        _onFinished = null;
+        onFinished?.Invoke();
+    }
+
+    // 途中でやめる(プレイヤーが無効になった時など)。戻せる物だけ戻す
+    private void Abort()
+    {
+        if (!isPlaying) return;
+
+        _step = Step.None;
+        _onFinished = null;
+        StopMovie();
+        SetPlayerVisible(true);
+        if (_hide != null) _hide.SetOpeningPoint(null);
+        if (_lockOn != null) _lockOn.SetOverrideTarget(null);
+        if (_stage != null) _stage.End();
+        SetWorldCharactersVisible(true);
+        SetHudVisible(true);
+        if (_letterbox != null)
+        {
+            _letterbox.SetShown(false);
+            _letterbox.Unbind();
+        }
+    }
+
+    // 止まって待つ間のカメラの位置・向き(待つ間のカメラが置いてあればtrue)。CS_PlayerIntroCameraが使う
+    public bool TryGetWaitCameraPose(out Vector3 position, out Quaternion rotation)
+    {
+        Transform waitCamera = null;
+        if (_step == Step.WaitSA) waitCamera = _stage.saWaitCamera;
+        else if (_step == Step.WaitAmbush) waitCamera = _stage.ambushWaitCamera;
+
+        position = waitCamera != null ? waitCamera.position : Vector3.zero;
+        rotation = waitCamera != null ? waitCamera.rotation : Quaternion.identity;
+        return waitCamera != null;
+    }
+
+    // ========================================
+    // SA
+    // ========================================
+
+    // SAの入力を待ち始める(待つ位置へ移し、飛ぶ先を決めてハイドマーカーを出す)
+    private void BeginWaitSA()
+    {
+        SetPlayerVisible(true);
+        _letterbox.SetShown(false);
+        PlaceAndLookAt(_stage.saWaitPoint, _stage.saPoint.standPosition);
+        _hide.SetOpeningPoint(_stage.saPoint);
+    }
+
+    // ダッシュボタンで、決めたSAポイントへ本物のSAで飛ぶ(飛び始めたらHandleFlyBeginでSAFlyingへ)
+    private void UpdateWaitSA()
+    {
+        if (_player.dashAction == null || !_player.dashAction.WasPressedThisFrame()) return;
+
+        _hide.TryBeginHide();
+    }
+
+    // 決めたSAポイントへ飛び始めたら、飛び終わるのを待つ
+    private void HandleFlyBegin(CS_SAPoint point)
+    {
+        if (_step != Step.WaitSA || point != _stage.saPoint) return;
+
+        _step = Step.SAFlying;
+    }
+
+    // 飛び終わったら映像②へ
+    private void HandleFlyEnd(CS_SAPoint point)
+    {
+        if (_step != Step.SAFlying) return;
+
+        _hide.SetOpeningPoint(null);
+        if (_isSkipRequested)
+        {
+            SkipNow();
+            return;
+        }
+        GoTo(Step.Movie2);
+    }
+
+    // ========================================
+    // 奇襲
+    // ========================================
+
+    // 奇襲の入力を待ち始める(待つ位置へ移し、オープニング用の悪人を出してロックオンする)
+    private void BeginWaitAmbush()
+    {
+        SetPlayerVisible(true);
+        _letterbox.SetShown(false);
+        _stage.SetVillainVisible(true);
+        PlaceAndLookAt(_stage.ambushWaitPoint, _stage.villainMarker.position);
+        _lockOn.SetOverrideTarget(_stage.villainMarker);
+    }
+
+    // 攻撃ボタンで、奇襲のムービーへ
+    private void UpdateWaitAmbush()
+    {
+        if (_player.attackAction == null || !_player.attackAction.WasPressedThisFrame()) return;
+
+        _lockOn.SetOverrideTarget(null);
+        _stage.SetVillainVisible(false);
+        GoTo(Step.AmbushMovie);
+    }
+
+    // プレイヤーを待つ位置へ移し、体と視点をtargetの方へ向ける
+    private void PlaceAndLookAt(Transform waitPoint, Vector3 target)
+    {
+        Vector3 toTarget = target - waitPoint.position;
+        toTarget.y = 0f;
+        Quaternion rotation = toTarget.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(toTarget) : waitPoint.rotation;
+
+        _player.TeleportTo(waitPoint.position, rotation);
+        _player.SetViewAngles(rotation.eulerAngles.y, _waitPitch);
+    }
+
+    // ========================================
+    // 映像
+    // ========================================
+
+    // 映像(CS_OpeningStageの子)を出して流し、終わったらnextへ進む(空なら、すぐ進む)
+    private void PlayMovie(CS_TimelineMovie movie, Action next)
+    {
+        SetPlayerVisible(false);
+        _letterbox.SetShown(true);
+        if (movie == null)
+        {
+            next();
+            return;
+        }
+
+        _movie = movie;
+        _onMovieFinished = next;
+        _movie.gameObject.SetActive(true);
+        _movie.Play(FinishMovie);
+    }
+
+    // 映像を終えて次へ進む
+    private void FinishMovie()
+    {
+        Action next = _onMovieFinished;
+        StopMovie();
+        next?.Invoke();
+    }
+
+    // 流している映像を止めて、隠す
+    private void StopMovie()
+    {
+        _onMovieFinished = null;
+        if (_movie == null) return;
+
+        _movie.gameObject.SetActive(false);
+        _movie = null;
+    }
+
+    // 本物の悪人・警察・ドローンを出す・隠す(隠す時に出ていた物だけを、出す時に戻す)
+    private void SetWorldCharactersVisible(bool visible)
+    {
+        if (!visible)
+        {
+            if (_hiddenWorldRenderers.Count > 0 || _hiddenWorldBehaviours.Count > 0 || _hiddenWorldObjects.Count > 0) return;   // もう隠している
+
+            foreach (CS_VillainCombat target in FindObjectsByType<CS_VillainCombat>(FindObjectsSortMode.None)) HideCharacter(target.gameObject);
+            foreach (CS_PoliceBrain target in FindObjectsByType<CS_PoliceBrain>(FindObjectsSortMode.None)) HideCharacter(target.gameObject);
+            foreach (CS_SecurityDrone target in FindObjectsByType<CS_SecurityDrone>(FindObjectsSortMode.None)) HideCharacter(target.gameObject);
+            return;
+        }
+
+        foreach (Renderer target in _hiddenWorldRenderers)
+        {
+            if (target != null) target.forceRenderingOff = false;
+        }
+        foreach (Behaviour target in _hiddenWorldBehaviours)
+        {
+            if (target != null) target.enabled = true;
+        }
+        foreach (GameObject target in _hiddenWorldObjects)
+        {
+            if (target != null) target.SetActive(true);
+        }
+        _hiddenWorldRenderers.Clear();
+        _hiddenWorldBehaviours.Clear();
+        _hiddenWorldObjects.Clear();
+    }
+
+    // 1体の見た目・頭上のUI・ライトを消す
+    private void HideCharacter(GameObject character)
+    {
+        foreach (Renderer target in character.GetComponentsInChildren<Renderer>())
+        {
+            if (target.forceRenderingOff) continue;
+
+            target.forceRenderingOff = true;
+            _hiddenWorldRenderers.Add(target);
+        }
+        // 頭上のUIは、悪人のスクリプトが距離でCanvasのenabledを切り替えるので、オブジェクトごと止める
+        foreach (Canvas target in character.GetComponentsInChildren<Canvas>())
+        {
+            if (target.gameObject == character || !target.gameObject.activeSelf) continue;
+
+            target.gameObject.SetActive(false);
+            _hiddenWorldObjects.Add(target.gameObject);
+        }
+        foreach (Light target in character.GetComponentsInChildren<Light>()) HideBehaviour(target);
+    }
+
+    private void HideBehaviour(Behaviour target)
+    {
+        if (!target.enabled) return;
+
+        target.enabled = false;
+        _hiddenWorldBehaviours.Add(target);
+    }
+
+    // 画面のUI(HUD)を出す・隠す。隠す時は、待ちの間も出すUI(CS_UIKeepVisible)以外を隠す
+    private void SetHudVisible(bool visible)
+    {
+        if (!visible)
+        {
+            if (_isHudHidden) return;
+
+            _isHudHidden = true;
+            foreach (Canvas canvas in FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (!canvas.isRootCanvas || canvas.renderMode == RenderMode.WorldSpace) continue;
+                if (CS_UIKeepVisible.KeepsDuringMovie(canvas) || CS_UIKeepVisible.KeepsDuringOpeningWait(canvas)) continue;
+
+                foreach (Transform child in canvas.transform) HideHudTree(child);
+            }
+            return;
+        }
+
+        if (!_isHudHidden) return;
+
+        _isHudHidden = false;
+        foreach (Canvas canvas in _addedHudCanvases)
+        {
+            if (canvas != null) Destroy(canvas);
+        }
+        foreach (Canvas canvas in _disabledHudCanvases)
+        {
+            if (canvas != null) canvas.enabled = true;
+        }
+        _addedHudCanvases.Clear();
+        _disabledHudCanvases.Clear();
+    }
+
+    // targetより下のUIを隠す。待ちの間も出すUIが中にあれば、それ以外の子だけを隠す
+    private void HideHudTree(Transform target)
+    {
+        if (CS_UIKeepVisible.KeepsDuringOpeningWait(target)) return;
+
+        // 待ちの間も出すUIが中にある時・Canvasを付けられない物(RectTransformでない物)は、子を1つずつ見る
+        if (!(target is RectTransform) || CS_UIKeepVisible.ContainsOpeningWaitKeep(target))
+        {
+            foreach (Transform child in target) HideHudTree(child);
+            return;
+        }
+
+        Canvas canvas = target.GetComponent<Canvas>();
+        if (canvas != null)
+        {
+            if (!canvas.enabled) return;
+
+            canvas.enabled = false;
+            _disabledHudCanvases.Add(canvas);
+            return;
+        }
+
+        canvas = target.gameObject.AddComponent<Canvas>();
+        canvas.enabled = false;
+        _addedHudCanvases.Add(canvas);
+    }
+
+    // 本物のプレイヤーの見た目を出す・隠す(隠す時に出ていた物だけを、出す時に戻す)
+    private void SetPlayerVisible(bool visible)
+    {
+        if (!visible)
+        {
+            if (_hiddenRenderers.Count > 0) return;   // もう隠している
+
+            foreach (Renderer target in GetComponentsInChildren<Renderer>())
+            {
+                if (!target.enabled) continue;
+
+                target.enabled = false;
+                _hiddenRenderers.Add(target);
+            }
+            return;
+        }
+
+        foreach (Renderer target in _hiddenRenderers)
+        {
+            if (target != null) target.enabled = true;
+        }
+        _hiddenRenderers.Clear();
+    }
+}

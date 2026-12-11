@@ -6,6 +6,8 @@
  * 2026-11-16 | 初回作成
  * 2026-12-04 | 防犯カメラを置けるようにした
  * 2026-12-06 | 防犯カメラの視線の動き(範囲を塗りつぶす・ルート)を選べるようにした
+ * 2026-12-09 | 置いてある警察・ドローンの巡回ポイントを直せるようにした(調整)
+ * 2026-12-11 | 動くSAポイントの次の点の表示を、広告ドローンの高さのそろえ方に合わせた(秋野翔太)
  * ================================================ */
 
 using UnityEditor;
@@ -16,6 +18,7 @@ using UnityEngine;
 /// 道具が選ばれている間だけ、何も無い所のクリックを、このツールが受け取る(Unityの選択操作にならない)
 /// 操作: 左クリック = 置く(消す) / Esc = 道具を外す(作業中は、取り消し・確定) / Enter = 巡回ポイントの確定
 /// 置き方の種類: 1クリック(SAObject・ハイドポイント・信号機・グラップル・悪人) / 続けてクリック(動くSAポイント・警察・ドローン。Enterで確定) / 2クリック(レーザー) / 壁をクリックしてから床を続けてクリック(防犯カメラ。Enterで確定)
+/// 調整: 置いてある巡回ポイントを、ドラッグで動かす・「+」で足す・Ctrl+クリックで消す(CSED_PlacementRouteEdit)
 /// </summary>
 [InitializeOnLoad]
 public static class CSED_PlacementSceneGUI
@@ -55,6 +58,10 @@ public static class CSED_PlacementSceneGUI
         if (tool == CSED_PlacementState.Tool.Delete)
         {
             HandleDelete(e, clicked);
+        }
+        else if (tool == CSED_PlacementState.Tool.EditRoute)
+        {
+            CSED_PlacementRouteEdit.Handle(e, controlId, clicked);
         }
         else if (tool == CSED_PlacementState.Tool.Laser && CSED_PlacementState.activeLaser != null)
         {
@@ -439,11 +446,12 @@ public static class CSED_PlacementSceneGUI
             case CSED_PlacementState.Tool.Laser: name = CSED_PlacementState.activeLaser != null ? "レーザー(棒の向きを決める。クリックで確定 / Y・Zで回す軸を切り替え / Escで標準の向きに戻す)" : (CSED_PlacementState.hasPendingStart ? "レーザー(終点をクリック。Escで取り消し)" : "レーザー(始点をクリック)"); break;
             case CSED_PlacementState.Tool.Light: name = CSED_PlacementState.activeLight != null ? "ライト(経路の点を足している。Enter / Escで確定)" : "ライト(最初の経路の点をクリック)"; break;
             case CSED_PlacementState.Tool.Camera: name = CSED_PlacementState.activeCamera != null ? "カメラ(床をクリックして視線の点を足す。Enter / Escで確定)" : "カメラ(取り付ける壁をクリック)"; break;
+            case CSED_PlacementState.Tool.EditRoute: name = "調整(点をドラッグ=動かす / 選んだルートの「+」をクリック=点を足す / Ctrl+クリック=点を消す。青=警察 / 紫=ドローン)"; break;
             default: name = "消す(置いた物をクリック。青=警察 / 橙=悪人 / 紫=ドローン)"; break;
         }
 
         Handles.BeginGUI();
-        GUI.Label(new Rect(12.0f, 8.0f, 900.0f, 22.0f), $"配置: {name}  /  左クリック: {(tool == CSED_PlacementState.Tool.Delete ? "消す" : "置く")}  /  Esc: 取り消し・道具を外す", EditorStyles.boldLabel);
+        GUI.Label(new Rect(12.0f, 8.0f, 900.0f, 22.0f), $"配置: {name}  /  左クリック: {(tool == CSED_PlacementState.Tool.Delete ? "消す" : (tool == CSED_PlacementState.Tool.EditRoute ? "直す" : "置く"))}  /  Esc: 取り消し・道具を外す", EditorStyles.boldLabel);
         Handles.EndGUI();
     }
 
@@ -472,7 +480,7 @@ public static class CSED_PlacementSceneGUI
                 Handles.DrawWireDisc(hit.point, Vector3.forward, 0.4f);
                 break;
             case CSED_PlacementState.Tool.Moving:
-                if (CSED_PlacementState.activeFollower != null) DrawNextSegment(CSED_PlacementState.activeFollower.transform.Find("PathPoints"), hit.point + Vector3.up * CSED_PlacementState.movingHeight, false);
+                if (CSED_PlacementState.activeFollower != null) DrawNextSegment(CSED_PlacementState.activeFollower.transform.Find("PathPoints"), CSED_PlacementBuilder.GetMovingPointPosition(CSED_PlacementState.activeFollower, hit.point), false);
                 break;
             case CSED_PlacementState.Tool.Villain:
                 DrawVillainPreview(hit.point);

@@ -47,6 +47,7 @@ using UnityEngine.Rendering.HighDefinition;
           2026/11/22 Closed at open edges (no floating / broken lines), width limit in pixels
           2026/11/29 HullOf: the export makes the outline of a skinned Maya mesh from its bind pose
                      and skins it to the same joints (it stayed in the pose of the export)
+          2026/12/09 A part cut by a mask (mask layers) is coloured / cut with its whole picture
 =====================================+
 */
 [DisallowMultipleComponent]
@@ -427,7 +428,10 @@ public class CS_MayaPreviewOutline : MonoBehaviour
     private static Texture SourceTexture(Material material)
     {
         string prop = SourceTextureProp(material);
-        return prop != null ? material.GetTexture(prop) : null;
+        if (prop == null) return null;
+        // A material cut by its mask (CS_MayaPreviewMaskLayers): the line follows the whole picture.
+        var library = CS_MayaPreviewMaterialLibrary.Current;
+        return library != null ? library.UnmaskedTexture(material, prop) : material.GetTexture(prop);
     }
 
     // "Outline_<material of the part>" (the export makes MT_<type>_Outline_<material> of it).

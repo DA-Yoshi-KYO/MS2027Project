@@ -16,6 +16,7 @@ using UnityEngine.Rendering.HighDefinition;
  History: 2026/10/11 New (Material split out of the Inspector, ball preview)
           2026/10/11 Material list only in the Inspector (one row per material)
           2026/11/22 Properties in groups (.Groups), items that do nothing hidden or grey (.Relevance)
+          2026/12/09 Mask layers (.Mask): other shaders on the colours of a mask, edited in this panel
 =====================================+
 */
 public partial class CS_MayaPreviewInspector
@@ -315,9 +316,12 @@ public partial class CS_MayaPreviewInspector
             float space = Mathf.Max(20f, edit.x - 8f - x);
             float nameColumn = Mathf.Min(nameWidth + 14f, space * 0.62f);
             string shader = slot.material.shader != null ? slot.material.shader.name : "";
+            int layers = slot.maya && CS_MayaPreviewMaterialLibrary.Current != null ? CS_MayaPreviewMaterialLibrary.Current.LayerCount(slot.key) : 0;
+            int variations = slot.maya && CS_MayaPreviewMaterialLibrary.Current != null ? CS_MayaPreviewMaterialLibrary.Current.VariationCount(slot.key) : 0;
+            string shown = ShortShader(shader) + (layers > 0 ? "  +マスク" + layers : "") + (variations > 0 ? "  +カラバリ" + variations : "");
             GUI.Label(new Rect(x, row.y, nameColumn, row.height), Fit(slot.name, _row, nameColumn - 6f), _row);
             GUI.Label(new Rect(x + nameColumn, row.y, space - nameColumn, row.height),
-                Fit(ShortShader(shader), active ? _row : _dim, space - nameColumn - 4f), active ? _row : _dim);
+                Fit(shown, active ? _row : _dim, space - nameColumn - 4f), active ? _row : _dim);
 
             if (GUI.Button(edit, "Edit", active ? _buttonOn : _button)) EditMaterial(slot);
             else if (e.type == EventType.MouseDown && e.button == 0 && row.Contains(e.mousePosition))
@@ -332,7 +336,7 @@ public partial class CS_MayaPreviewInspector
 
     private void EditMaterial(MaterialSlot slot)
     {
-        if (slot.key != _activeMaterialKey) { _shaderPickerOpen = false; _materialScroll = Vector2.zero; }
+        if (slot.key != _activeMaterialKey) { _shaderPickerOpen = false; _materialScroll = Vector2.zero; _activeLayer = 0; }
         _activeMaterialKey = slot.key;
         _materialOpen = true;
         GUI.FocusControl(null);
@@ -346,6 +350,7 @@ public partial class CS_MayaPreviewInspector
         if (_selection.Count > 0 && CollectMaterials().Exists(slot => slot.key == _activeMaterialKey)) return;
         _activeMaterialKey = null;
         _shaderPickerOpen = false;
+        _activeLayer = 0;
     }
 
 
@@ -432,27 +437,67 @@ public partial class CS_MayaPreviewInspector
         MaterialSlot active = null;
         if (_activeMaterialKey != null && _selection.Count > 0)
             active = CollectMaterials().Find(slot => slot.key == _activeMaterialKey);
-        if (active == null) { _activeMaterialKey = null; _shaderPickerOpen = false; }
-        Rect content = DrawWindow(_materialRect, "Material", active != null ? ShortShader(active.material.shader.name) : null);
+        if (active == null) { _activeMaterialKey = null; _shaderPickerOpen = false; _activeLayer = 0; }
+        var library = CS_MayaPreviewMaterialLibrary.Current;
+        MaterialSlot edit = EditedSlot(active, library);   // the picked mask layer (.Mask), or the material itself
+        Rect content = DrawWindow(_materialRect, "Material", edit != null ? ShortShader(edit.material.shader.name) : null);
         if (active == null)
         {
             GUI.Label(new Rect(content.x + 8, content.y + 4, content.width - 16, RowHeight), "Inspector > Materials > Edit", _dim);
             return;
         }
         _labelWidth = Mathf.Clamp(content.width * 0.40f, 110f, 175f);
-        var library = CS_MayaPreviewMaterialLibrary.Current;
 
         GUILayout.BeginArea(new Rect(content.x + 4, content.y + 4, content.width - 8, content.height - 6));
         // The whole panel scrolls (ball, shader list and properties): nothing is cut off at the bottom.
         _materialScroll = GUILayout.BeginScrollView(_materialScroll, false, false, GUIStyle.none, _skin.verticalScrollbar, GUIStyle.none);
         GUILayout.BeginVertical(GUILayout.Width(content.width - 20));
 
-        // Ball + name / shader
+        DrawMaterialHeader(active, edit, library);
+
+        // Other shaders on the colours of a mask (.Mask): + / - and the list change what is edited below.
+        if (active.maya && library != null)
+        {
+            DrawMaskSection(active, library);
+            DrawVariationSection(active, library);   // colour variations (.Variation)
+            edit = EditedSlot(active, library);
+        }
+
+        if (_shaderPickerOpen && active.maya && library != null)
+        {
+            GUILayout.Space(4);
+            DrawShaderPicker(library, edit);
+            GUILayout.Space(6);
+            GUILayout.EndVertical();
+            GUILayout.EndScrollView();
+            GUILayout.EndArea();
+            return;   // the material is replaced when a shader is picked; values next frame
+        }
+
+        GUILayout.Space(6);
+        Fill(GUILayoutUtility.GetRect(10, 1, GUILayout.ExpandWidth(true)), BorderColor);
+        _fieldScope = "Material." + edit.key + ".";
+        if (active.maya && library != null)
+            CS_MayaPreviewUndo.WatchMayaMaterial(library, edit.key, "Material " + edit.name, () => DrawProperties(edit, library));
+        else
+            CS_MayaPreviewUndo.WatchMaterialInstance(active.material, "Material " + active.name, () => DrawProperties(active, null));
+        GUILayout.Space(8);
+        if (library != null && library.Folder != null && active.maya) Note("Saved in: " + library.Folder);
+        GUILayout.Space(6);
+        GUILayout.EndVertical();
+        GUILayout.EndScrollView();
+        GUILayout.EndArea();
+    }
+
+    // Ball + name / shader, and the shader button / Reset of what is edited (edit = the material or its picked mask layer)
+    private void DrawMaterialHeader(MaterialSlot active, MaterialSlot edit, CS_MayaPreviewMaterialLibrary library)
+    {
         GUILayout.BeginHorizontal();
         const float ball = 120f;
         GUILayout.BeginVertical(GUILayout.Width(ball));
         Rect previewRect = GUILayoutUtility.GetRect(ball, ball, GUILayout.Width(ball), GUILayout.Height(ball));
-        DrawBall(previewRect, active.material);
+        // A masked material is shown whole on the ball (not cut to its part of the mask).
+        DrawBall(previewRect, active.maya && library != null ? library.Unmasked(edit.material) : edit.material);
         GUILayout.BeginHorizontal();
         bool cube = _preview != null && _preview.Cube;
         if (GUILayout.Button("Sphere", !cube ? _buttonOn : _button, GUILayout.Height(16)) && _preview != null) _preview.Cube = false;
@@ -469,22 +514,22 @@ public partial class CS_MayaPreviewInspector
         GUILayout.Space(8);
         GUILayout.BeginVertical();
         Rect nameRect = GUILayoutUtility.GetRect(10, 22, GUILayout.ExpandWidth(true));
-        GUI.Label(nameRect, Fit(active.name, _bold, nameRect.width), _bold);
+        GUI.Label(nameRect, Fit(edit.name, _bold, nameRect.width), _bold);
         // 2nd line: what the shader is, in Japanese (the English name is on the button / below)
-        GUILayout.Label(new GUIContent(ShaderTitle(active.material), active.material.shader.name), _row);
+        GUILayout.Label(new GUIContent(ShaderTitle(edit.material), edit.material.shader.name), _row);
         GUILayout.Label(active.maya ? "Maya material  - saved per name" : "Scene material  - this run only", _dim);
         GUILayout.Label("Used by " + active.users + (active.users == 1 ? " slot" : " slots") + " in the selection", _dim);
         GUILayout.Space(4);
         if (active.maya && library != null)
         {
-            string shader = active.material.shader.name;
+            string shader = edit.material.shader.name;
             if (GUILayout.Button(new GUIContent((_shaderPickerOpen ? "▼  " : "►  ") + ShortShader(shader), shader), _button, GUILayout.Height(RowHeight + 2)))
                 _shaderPickerOpen = !_shaderPickerOpen;
-            if (GUILayout.Button("Reset (HDRP/Lit + Maya)", _button, GUILayout.Height(RowHeight + 2)))
+            if (GUILayout.Button(edit == active ? "Reset (HDRP/Lit + Maya)" : "Reset this layer (HDRP/Lit)", _button, GUILayout.Height(RowHeight + 2)))
             {
                 CS_MayaPreviewUndo.RecordMayaMaterial(library, active.key, "Reset material", false);
                 ClearFields();
-                library.ResetMaterial(active.key);
+                library.ResetMaterial(edit.key);
                 CS_MayaPreviewUndo.Close();
                 _shaderPickerOpen = false;
             }
@@ -503,31 +548,6 @@ public partial class CS_MayaPreviewInspector
         GUILayout.EndHorizontal();
         string tip = GUI.tooltip;
         if (!string.IsNullOrEmpty(tip)) _tooltip = tip;
-
-        if (_shaderPickerOpen && active.maya && library != null)
-        {
-            GUILayout.Space(4);
-            DrawShaderPicker(library, active);
-            GUILayout.Space(6);
-            GUILayout.EndVertical();
-            GUILayout.EndScrollView();
-            GUILayout.EndArea();
-            return;   // the material is replaced when a shader is picked; values next frame
-        }
-
-        GUILayout.Space(6);
-        Fill(GUILayoutUtility.GetRect(10, 1, GUILayout.ExpandWidth(true)), BorderColor);
-        _fieldScope = "Material." + active.key + ".";
-        if (active.maya && library != null)
-            CS_MayaPreviewUndo.WatchMayaMaterial(library, active.key, "Material " + active.name, () => DrawProperties(active, library));
-        else
-            CS_MayaPreviewUndo.WatchMaterialInstance(active.material, "Material " + active.name, () => DrawProperties(active, null));
-        GUILayout.Space(8);
-        if (library != null && library.Folder != null && active.maya) Note("Saved in: " + library.Folder);
-        GUILayout.Space(6);
-        GUILayout.EndVertical();
-        GUILayout.EndScrollView();
-        GUILayout.EndArea();
     }
 
     private void DrawBall(Rect rect, Material material)
@@ -667,7 +687,8 @@ public partial class CS_MayaPreviewInspector
             }
             case ShaderPropertyType.Color:
             {
-                Color value = material.GetColor(prop);
+                // A shown colour variation (.Variation) bakes the base colour into the picture: the value before it is shown.
+                Color value = maya ? library.ShownColor(slot.key, prop, material.GetColor(prop)) : material.GetColor(prop);
                 Color edited = ColorField(label, value, (flags & ShaderPropertyFlags.HDR) != 0, prop, tip, HasAlpha(shader, prop));
                 if (edited != value)
                 {

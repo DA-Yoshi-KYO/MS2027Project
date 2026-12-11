@@ -6,6 +6,8 @@
  * 2026-12-04 | 初回作成
  * 2026-12-04 | 床のすき間を通った時に、視線がカメラの高さへ飛んで、がくがくするのを直した
  * 2026-12-06 | 視線を、動かせる範囲を塗りつぶすように動かす動きを追加した(標準にした。今までの動きはルートとして残す)
+ * 2026-12-11 | 光の表示に、光が斜めを向くことを知らせるようにした
+ * 2026-12-11 | ソロで、置いた場所が今のエリアでない時は、消すようにした(警察のグループと同じ)
  * ================================================ */
 
 using System.Collections.Generic;
@@ -22,6 +24,7 @@ using UnityEngine;
 /// ・見つけたプレイヤーが、視線を動かせる範囲にいる限り、円の中心に捉え続ける。範囲の外へ出る・物の陰に隠れる・
 ///   倒れる・警察に見つからない効果が出ると、追うのをやめて、元の動きへ戻る
 /// 普段の視線の位置は同期された時刻から計算し、追跡の開始・終了はサーバーが決めて全員へ知らせる(NetworkObjectは不要)
+/// ソロでは、置いた場所が今のエリアの時だけ出す(CS_SoloAreaActivation)
 /// </summary>
 public class CS_SecurityCamera : MonoBehaviour, ISecurityChaser, ISecurityBeamSource
 {
@@ -76,6 +79,7 @@ public class CS_SecurityCamera : MonoBehaviour, ISecurityChaser, ISecurityBeamSo
     public Vector3 beamFloorCenter => _gazePoint + Vector3.up * _floorOffset;
     public Vector3 beamLensPosition => _lens != null ? _lens.position : transform.position;
     public float beamLensRadius => _lensRadius;
+    public bool isBeamVertical => false;
 
     [Header("＝＝＝ データ ＝＝＝")]
     [SerializeField]
@@ -136,11 +140,25 @@ public class CS_SecurityCamera : MonoBehaviour, ISecurityChaser, ISecurityBeamSo
     [SerializeField]
     private CS_SecurityBlink _blink = null;
 
+    // ソロで、今のエリアでない時に消す処理
+    private CS_SoloAreaActivation _areaActivation = null;
+
     private void Awake()
     {
         BuildRoute();
         _syncId = CS_SecurityChaseSync.GetId(transform.position);
         _gazePoint = GetPatrolPoint(GetTime(), GetHomeFloorY());
+    }
+
+    private void Start()
+    {
+        // ソロ: 置いた場所が今のエリアの時だけ出す(エリアが変わるたびに切り替える)
+        _areaActivation = new CS_SoloAreaActivation(gameObject, transform.position);
+    }
+
+    private void OnDestroy()
+    {
+        _areaActivation?.Release();
     }
 
     private void OnEnable()
@@ -165,6 +183,7 @@ public class CS_SecurityCamera : MonoBehaviour, ISecurityChaser, ISecurityBeamSo
     private void FixedUpdate()
     {
         if (_data == null) return;
+        if (CS_GameStartGate.isHeld) return;   // ゲームが始まるまで(オープニングの間)は、プレイヤーを見つけない
 
         float radius = _diameter * 0.5f;
         Vector3 center = _gazePoint + Vector3.up * ((_bodyHeight - _floorTolerance) * 0.5f);

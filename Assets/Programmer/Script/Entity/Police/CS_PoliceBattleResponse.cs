@@ -4,6 +4,8 @@
  * 制作者：宇留野陸斗
  * ------------------------------------------------
  * 2026-11-28 | 初回作成(Issue #569)
+ * 2026-12-07 | プレイヤーから見えるかを調べる処理を、CS_PoliceSpawnUtilityへ移した
+ * 2026-12-11 | 駆け付けの抽選(CS_PoliceDispatchLottery)で、来させるかを決めるようにした
  * ================================================ */
 
 using System;
@@ -15,6 +17,7 @@ using UnityEngine;
 /// CS_PoliceAlertManagerが持ち、サーバー(またはオフライン)だけで毎フレーム呼ぶ。設定はCSO_PoliceAlertData
 /// ・戦闘の始まり: プレイヤーが悪人を攻撃した(CS_VillainHealth.onDamagedBy) / 悪人がプレイヤーを狙って攻撃を始めた(CS_VillainCombat.isAttacking)の、早い方
 /// ・きっかけは悪人グループごと。同じ悪人グループには、1回だけ出す(グループに入っていない悪人は、1人で1グループとして扱う)
+/// ・戦闘が始まった時に、駆け付けの抽選(CS_PoliceDispatchLottery)を引き、外れたら出さない(倒した後の出口の巡回も来ない)
 /// ・戦闘が始まってから、決めた時間(初期値5秒)が経ってから出す。戦闘の場所は、始まった時の場所
 /// ・出す場所: 戦闘の場所から決めた距離の、歩いて現場へ行ける場所のうち、どのプレイヤーからも壁などで見えない所
 ///   見つからなければ、少しの間は探し直し、それでも無ければ出さない
@@ -36,10 +39,6 @@ public class CS_PoliceBattleResponse
     // 同時に出す警察同士を、これより近くに出さない(m)
     private const float _minSpacing = 2.0f;
 
-    // 見えるかを調べる高さ(足元から。m): プレイヤーの目と、出現する警察の頭・胴
-    private const float _eyeHeight = 1.6f;
-    private static readonly float[] _bodyHeights = { 1.6f, 0.8f };
-
     /// <summary>
     /// 出現場所を探している途中の、警察の出現の予約
     /// </summary>
@@ -55,6 +54,7 @@ public class CS_PoliceBattleResponse
     }
 
     private readonly CSO_PoliceAlertData _data = null;
+    private readonly CS_PoliceDispatchLottery _lottery = null;
 
     // 見張っている悪人(攻撃されたことを知るために、イベントを登録している)
     private readonly Dictionary<CS_VillainHealth, Action<GameObject, float>> _watched = new Dictionary<CS_VillainHealth, Action<GameObject, float>>();
@@ -67,9 +67,11 @@ public class CS_PoliceBattleResponse
     private readonly Collider[] _overlapBuffer = new Collider[128];
     private float _scanTimer = 0.0f;
 
-    public CS_PoliceBattleResponse(CSO_PoliceAlertData data)
+    /// <param name="lottery">駆け付けの抽選(出口の巡回と共通)</param>
+    public CS_PoliceBattleResponse(CSO_PoliceAlertData data, CS_PoliceDispatchLottery lottery)
     {
         _data = data;
+        _lottery = lottery;
     }
 
     /// <summary>
@@ -161,13 +163,16 @@ public class CS_PoliceBattleResponse
         }
     }
 
-    // 戦闘が始まった。このグループにまだ警察を出していなければ、出現を予約する
+    // 戦闘が始まった。このグループにまだ警察を出していなければ、抽選に当たった時だけ、出現を予約する
     private void StartBattle(CS_VillainHealth villain)
     {
         CS_VillainCombat combat = villain.GetComponent<CS_VillainCombat>();
         CS_VillainGroup group = combat != null ? combat.group : null;
         object key = group != null ? (object)group : villain;
         if (!_responded.Add(key)) return;
+
+        // 抽選に外れたら、出さない(同じグループを倒した後の、出口の巡回も来ない)
+        if (_lottery != null && !_lottery.GetOrDraw(key, villain.transform.position)) return;
 
         Func<bool> isBattleActive;
         if (group != null) isBattleActive = () => IsAnyMemberEngaged(group);
@@ -228,7 +233,7 @@ public class CS_PoliceBattleResponse
 
             // ソロ: 今のエリアの扇形の外には出さない
             if (!CS_SoloAreaProgression.IsActiveAt(position)) continue;
-            if (IsNearUsedPosition(pending, position) || IsSeenByAnyPlayer(position)) continue;
+            if (IsNearUsedPosition(pending, position) || CS_PoliceSpawnUtility.IsSeenByAnyPlayer(position)) continue;
 
             return true;
         }
@@ -242,22 +247,6 @@ public class CS_PoliceBattleResponse
         foreach (Vector3 used in pending.usedPositions)
         {
             if ((used - position).sqrMagnitude < _minSpacing * _minSpacing) return true;
-        }
-        return false;
-    }
-
-    // どれかのプレイヤーの目から、その場所に立つ警察の体が、壁などに遮られずに見えるか
-    private static bool IsSeenByAnyPlayer(Vector3 position)
-    {
-        foreach (CS_Player player in CS_Player.activePlayers)
-        {
-            if (player == null) continue;
-
-            Vector3 eye = player.transform.position + Vector3.up * _eyeHeight;
-            foreach (float height in _bodyHeights)
-            {
-                if (CS_PoliceLineOfSight.IsClear(eye, position + Vector3.up * height, player.transform)) return true;
-            }
         }
         return false;
     }

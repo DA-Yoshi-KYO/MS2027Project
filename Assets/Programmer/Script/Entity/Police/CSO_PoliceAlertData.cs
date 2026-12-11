@@ -13,6 +13,7 @@
  * 2026-12-07 | 行く先の巡回を「道路に出る所を、出る頃に警察が通りかかる」に変え、確かめる用のログの設定を追加
  * 2026-12-07 | 行く先の巡回の警察が、道路に出る所の前で立ち止まる時間の設定を追加
  * 2026-12-07 | 道路の出口の巡回を出すきっかけ(悪人を倒した後 / 行く先)と、悪人を倒した後に今いる場所の出口すべてへ出す設定を追加
+ * 2026-12-11 | 戦闘の駆け付けと出口の巡回を、まとめて来させるかを決める抽選(区画ごとに、何回に1回来るか)の設定を追加
  * ================================================ */
 
 using UnityEngine;
@@ -116,6 +117,60 @@ public class CSO_PoliceAlertData : ScriptableObject
 
     // 戦闘の駆け付けの警察を出せるだけの設定が揃っているか
     public bool hasBattlePolice => _useBattlePolice && _battlePoliceCount > 0 && _reinforcePolice != null && _reinforceStatus != null && _playerBaseStats != null;
+
+    /// <summary>
+    /// 駆け付けの抽選の、区画ごとの設定(何回に1回来るか)
+    /// </summary>
+    [System.Serializable]
+    public struct DispatchChance
+    {
+        [Tooltip("区画(Downtown: 生活区域 / Energy: エネルギー区域 / Infrastructure: インフラ区域)")]
+        public CSE_CrimeAreaType area;
+
+        [Min(0)]
+        [Tooltip("何回に1回来るか(3なら、1回目1/3・2回目1/2・3回目は必ず来る。来たら、また1回目から。1なら、毎回来る。0なら、来ない)")]
+        public int oneIn;
+    }
+
+    [Header("＝＝＝ 駆け付けの抽選(戦闘の駆け付けと、倒した後の出口の巡回を、まとめて来させるか決める) ＝＝＝")]
+    [SerializeField]
+    [Tooltip("抽選をするか(オフなら、毎回来る)。抽選は悪人グループごとに1回(戦闘が始まった時。始まりを見つけずに倒した時は、倒した時)で、戦闘の駆け付けと出口の巡回は、両方来るか、どちらも来ないかになる")]
+    private bool _useDispatchLottery = true;
+
+    [SerializeField]
+    [Tooltip("区画ごとの、何回に1回来るか。外れるたびに確率が上がり、決めた回数目には必ず来る(外れた回数は、区画ごとに数える)")]
+    private DispatchChance[] _dispatchChances =
+    {
+        new DispatchChance { area = CSE_CrimeAreaType.Downtown, oneIn = 3 },
+        new DispatchChance { area = CSE_CrimeAreaType.Energy, oneIn = 3 },
+        new DispatchChance { area = CSE_CrimeAreaType.Infrastructure, oneIn = 3 },
+    };
+
+    [SerializeField, Min(0)]
+    [Tooltip("区画が分からない場所(区画分けが無い・上の一覧に無い区画)での、何回に1回来るか(0なら、来ない)")]
+    private int _dispatchOneInDefault = 3;
+
+    [SerializeField]
+    [Tooltip("確かめる用: 抽選の結果(区画・何回目・確率・来るか)をログに出す")]
+    private bool _dispatchLotteryLog = false;
+
+    public bool useDispatchLottery => _useDispatchLottery;
+    public bool dispatchLotteryLog => _dispatchLotteryLog;
+
+    /// <summary>
+    /// 区画の、何回に1回来るかを返すメソッド(区画が無い・一覧に無ければ、区画が分からない時の値。0なら、来ない)
+    /// </summary>
+    public int GetDispatchOneIn(CS_CrimeArea area)
+    {
+        if (area != null && _dispatchChances != null)
+        {
+            foreach (DispatchChance chance in _dispatchChances)
+            {
+                if (chance.area == area.areaType) return Mathf.Max(0, chance.oneIn);
+            }
+        }
+        return Mathf.Max(0, _dispatchOneInDefault);
+    }
 
     [Header("＝＝＝ 道路の出口の巡回(裏路地などから道路に出る所に警察が来て、少し立ち止まって見回し、道路に沿って去る) ＝＝＝")]
     [SerializeField]

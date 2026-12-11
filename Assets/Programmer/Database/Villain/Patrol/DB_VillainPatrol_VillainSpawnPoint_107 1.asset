@@ -37,12 +37,12 @@ MonoBehaviour:
     _speed: 1.5
     _startAngle: -90
     _points:
-    - _localPosition: {x: -1.5, y: -6.021, z: -2.5}
+    - _localPosition: {x: -3.5, y: -6.021, z: -1.2}
       _actions:
       - _type: 0
         _seconds: 0.5
         _angle: 0
-    - _localPosition: {x: -3.97, y: -6.021, z: 0}
+    - _localPosition: {x: 0.6, y: -6.021, z: -3.9}
       _actions:
       - _type: 0
         _seconds: 2.5
@@ -52,15 +52,15 @@ MonoBehaviour:
       _shape: 1
       _spacing: 1.5
   _executors:
-  - _localPosition: {x: 1.5, y: -6.021, z: -0.5}
-    _angle: -90
+  - _localPosition: {x: 0.9, y: -6.021, z: -0.7}
+    _angle: 90
     _motion: 0
-    _carryLocalPosition: {x: 1.5, y: -6.021, z: 4.5}
-  - _localPosition: {x: -2.5, y: -6.021, z: -6.5}
-    _angle: 177.7
+    _carryLocalPosition: {x: 0.9, y: -6.021, z: -0.7}
+  - _localPosition: {x: -2.8, y: -6.021, z: -5.2}
+    _angle: -95
     _motion: 0
-    _carryLocalPosition: {x: -2.5, y: -6.021, z: -1.5}
-  - _localPosition: {x: 0.5, y: -6.021, z: 5.5}
-    _angle: -16
+    _carryLocalPosition: {x: -2.8, y: -6.021, z: -5.2}
+  - _localPosition: {x: 0.4, y: -6.021, z: 5.5}
+    _angle: 65
     _motion: 0
-    _carryLocalPosition: {x: 2, y: -6.021, z: 10.5}
+    _carryLocalPosition: {x: 0.4, y: -6.021, z: 5.5}

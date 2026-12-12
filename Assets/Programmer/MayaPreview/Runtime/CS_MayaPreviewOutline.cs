@@ -48,6 +48,7 @@ using UnityEngine.Rendering.HighDefinition;
           2026/11/29 HullOf: the export makes the outline of a skinned Maya mesh from its bind pose
                      and skins it to the same joints (it stayed in the pose of the export)
           2026/12/09 A part cut by a mask (mask layers) is coloured / cut with its whole picture
+          2026/12/12 BuildOutlineMesh / SkipsPart public: CS_MayaPreviewSceneOutline makes the same hull in a scene
 =====================================+
 */
 [DisallowMultipleComponent]
@@ -417,6 +418,10 @@ public class CS_MayaPreviewOutline : MonoBehaviour
         material != null && (material.renderQueue > (int)RenderQueue.GeometryLast ||
                              (material.HasProperty("_SurfaceType") && material.GetFloat("_SurfaceType") > 0.5f));
 
+    // A part with no line: transparent (the hull would show through it) or set to "nose".
+    public static bool SkipsPart(Material material) =>
+        IsTransparent(material) || CS_MayaPreviewMeshData.PartOf(material) == CS_MayaPreviewMeshData.PartNose;
+
     private static string SourceTextureProp(Material material)
     {
         if (material == null) return null;
@@ -471,7 +476,8 @@ public class CS_MayaPreviewOutline : MonoBehaviour
     // The hull of the source mesh, with the source's attributes on every vertex of it (the band's too).
     // null when the mesh cannot be read (then the source is used as is).
     // from = the source vertex each vertex of the hull was copied from.
-    private static Mesh BuildOutlineMesh(Mesh source, bool[] skip, out int[] from)
+    // Public for CS_MayaPreviewSceneOutline (the same line on a model in a scene).
+    public static Mesh BuildOutlineMesh(Mesh source, bool[] skip, out int[] from)
     {
         from = null;
         if (source == null || !source.isReadable) return null;
@@ -536,8 +542,7 @@ public class CS_MayaPreviewOutline : MonoBehaviour
         if (skipChanged) _skipped = new bool[count];
         for (int i = 0; i < count; i++)
         {
-            Material source = i < s_sourceMaterials.Count ? s_sourceMaterials[i] : null;
-            bool skip = IsTransparent(source) || CS_MayaPreviewMeshData.PartOf(source) == CS_MayaPreviewMeshData.PartNose;
+            bool skip = SkipsPart(i < s_sourceMaterials.Count ? s_sourceMaterials[i] : null);
             if (_skipped[i] != skip) { _skipped[i] = skip; skipChanged = true; }
         }
 

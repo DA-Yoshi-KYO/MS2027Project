@@ -15,6 +15,8 @@ using UnityEngine;
  * メモ
  * ・起動時は Base Stats(CSO_VillainStats)の値で初期化する
  * ・値はNetworkVariableで持つ(書き込みはサーバーのみ、読み取りは全員可)
+ *   スポーン前・オフラインではNetworkVariableに書かず、ふつうの変数(_localXxx)で持つ
+ *   (スポーン前のNetworkVariableに書くと、そのたびにNetcodeが警告ログをスタックトレース付きで出し、悪人が出るたびにカクつくため)
  * ・変更方法
  *   固定値にする   : SetMaxHp / SetMoveSpeedMultiplier / SetAttackPower
  *                   / SetEngageRange / SetCrimeCompleteTime
@@ -41,18 +43,25 @@ public class CS_VillainStats : NetworkBehaviour
     private readonly NetworkVariable<float> _engageRange = new NetworkVariable<float>();
     private readonly NetworkVariable<float> _crimeCompleteTime = new NetworkVariable<float>();
 
+    // スポーン前・オフラインの値(NetworkVariableへは書かない)
+    private float _localMaxHp;
+    private float _localMoveSpeedMultiplier;
+    private float _localAttackPower;
+    private float _localEngageRange;
+    private float _localCrimeCompleteTime;
+
     // 生成時にBase Statsから差し替える値(0以下なら差し替えない)。サーバー(またはオフライン)だけが持つ
     private float _overrideMaxHp;
     private float _overrideAttackPower;
     private float _overrideCrimeCompleteTime;
 
-    public float maxHp => _maxHp.Value;
-    public float moveSpeedMultiplier => _moveSpeedMultiplier.Value;
+    public float maxHp => IsSpawned ? _maxHp.Value : _localMaxHp;
+    public float moveSpeedMultiplier => IsSpawned ? _moveSpeedMultiplier.Value : _localMoveSpeedMultiplier;
     // 巡回の速さ(倍率)。巡回はサーバーだけで行うので同期しない
     public float patrolSpeedMultiplier => _baseStats != null ? _baseStats.patrolSpeedMultiplier : 0f;
-    public float attackPower => _attackPower.Value;
-    public float engageRange => _engageRange.Value;
-    public float crimeCompleteTime => _crimeCompleteTime.Value;
+    public float attackPower => IsSpawned ? _attackPower.Value : _localAttackPower;
+    public float engageRange => IsSpawned ? _engageRange.Value : _localEngageRange;
+    public float crimeCompleteTime => IsSpawned ? _crimeCompleteTime.Value : _localCrimeCompleteTime;
 
     public event Action<float> onMaxHpChanged;
     public event Action<float> onMoveSpeedMultiplierChanged;
@@ -105,7 +114,7 @@ public class CS_VillainStats : NetworkBehaviour
     {
         if (IsSpawned && !IsServer) return;
 
-        _maxHp.Value = Mathf.Max(1f, value);
+        Write(_maxHp, ref _localMaxHp, Mathf.Max(1f, value));
     }
 
     // 移動速度(倍率)を変更する(サーバーのみ)
@@ -113,7 +122,7 @@ public class CS_VillainStats : NetworkBehaviour
     {
         if (IsSpawned && !IsServer) return;
 
-        _moveSpeedMultiplier.Value = Mathf.Max(0f, value);
+        Write(_moveSpeedMultiplier, ref _localMoveSpeedMultiplier, Mathf.Max(0f, value));
     }
 
     // 攻撃力を変更する(サーバーのみ)
@@ -121,7 +130,7 @@ public class CS_VillainStats : NetworkBehaviour
     {
         if (IsSpawned && !IsServer) return;
 
-        _attackPower.Value = Mathf.Max(0f, value);
+        Write(_attackPower, ref _localAttackPower, Mathf.Max(0f, value));
     }
 
     // 臨戦態勢範囲を変更する(サーバーのみ)
@@ -129,7 +138,7 @@ public class CS_VillainStats : NetworkBehaviour
     {
         if (IsSpawned && !IsServer) return;
 
-        _engageRange.Value = Mathf.Max(0f, value);
+        Write(_engageRange, ref _localEngageRange, Mathf.Max(0f, value));
     }
 
     // 犯罪完遂までの時間を変更する(サーバーのみ)
@@ -137,7 +146,7 @@ public class CS_VillainStats : NetworkBehaviour
     {
         if (IsSpawned && !IsServer) return;
 
-        _crimeCompleteTime.Value = Mathf.Max(0f, value);
+        Write(_crimeCompleteTime, ref _localCrimeCompleteTime, Mathf.Max(0f, value));
     }
 
     // 全ステータスをBase Statsの値に戻す(サーバーのみ)
@@ -184,11 +193,18 @@ public class CS_VillainStats : NetworkBehaviour
     {
         if (_baseStats == null) return;
 
-        _maxHp.Value = OverrideOrBase(_overrideMaxHp, _baseStats.maxHp);
-        _moveSpeedMultiplier.Value = _baseStats.moveSpeedMultiplier;
-        _attackPower.Value = OverrideOrBase(_overrideAttackPower, _baseStats.attackPower);
-        _engageRange.Value = _baseStats.engageRange;
-        _crimeCompleteTime.Value = OverrideOrBase(_overrideCrimeCompleteTime, _baseStats.crimeCompleteTime);
+        Write(_maxHp, ref _localMaxHp, OverrideOrBase(_overrideMaxHp, _baseStats.maxHp));
+        Write(_moveSpeedMultiplier, ref _localMoveSpeedMultiplier, _baseStats.moveSpeedMultiplier);
+        Write(_attackPower, ref _localAttackPower, OverrideOrBase(_overrideAttackPower, _baseStats.attackPower));
+        Write(_engageRange, ref _localEngageRange, _baseStats.engageRange);
+        Write(_crimeCompleteTime, ref _localCrimeCompleteTime, OverrideOrBase(_overrideCrimeCompleteTime, _baseStats.crimeCompleteTime));
+    }
+
+    // 値を書く。スポーン中だけNetworkVariableへも書く(スポーン前に書くとNetcodeが警告を出すため)
+    private void Write(NetworkVariable<float> variable, ref float local, float value)
+    {
+        local = value;
+        if (IsSpawned) variable.Value = value;
     }
 
     private static float OverrideOrBase(float overrideValue, float baseValue)

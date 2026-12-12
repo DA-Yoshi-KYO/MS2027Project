@@ -58,7 +58,8 @@ public class CS_UIMovieTitlePresenter : CS_BasePresenter
             model.isShown.Subscribe(_view.SetShown),
             model.headText.Subscribe(_view.SetHeadText),
             model.logoText.Subscribe(_view.SetLogoText),
-            model.logoSprite.Subscribe(_view.SetLogoSprite));
+            model.logoSprite.Subscribe(_view.SetLogoSprite),
+            model.renderCamera.Subscribe(_view.SetRenderCamera));
     }
 
     //Modelの購読をやめて消す
@@ -66,5 +67,6 @@ public class CS_UIMovieTitlePresenter : CS_BasePresenter
     {
         _modelSubscription.Disposable = null;
         _view.SetShown(false);
+        _view.SetRenderCamera(null);
     }
 }

@@ -4,6 +4,7 @@
  * 制作者：吉田京志郎
  * ------------------------------------------------
  * 2026-12-10 | 初回作成(オープニングの映像に挟む、黒背景の上の文字とロゴ)
+ * 2026-12-12 | 描くカメラを指定できるようにした(画面全体のグリッジを一緒にかけるため)
  * ================================================ */
 
 using System;
@@ -62,6 +63,7 @@ public sealed class CS_UIMovieTitleModel : CS_BaseModel
     private readonly ReactiveProperty<string> _headText = new(string.Empty);
     private readonly ReactiveProperty<string> _logoText = new(string.Empty);
     private readonly ReactiveProperty<Sprite> _logoSprite = new(null);
+    private readonly ReactiveProperty<Camera> _renderCamera = new(null);
 
     /// <summary>
     /// 出しているか
@@ -82,6 +84,11 @@ public sealed class CS_UIMovieTitleModel : CS_BaseModel
     /// ロゴの画像(空なら logoText を出す)
     /// </summary>
     public ReadOnlyReactiveProperty<Sprite> logoSprite => _logoSprite;
+
+    /// <summary>
+    /// 描くカメラ(空なら画面に直接重ねる。カメラで描くと、そのカメラのポストプロセスがかかる)
+    /// </summary>
+    public ReadOnlyReactiveProperty<Camera> renderCamera => _renderCamera;
 
     // ---------------- 公開 ----------------
 
@@ -126,6 +133,14 @@ public sealed class CS_UIMovieTitleModel : CS_BaseModel
         _logoSprite.Value = logoSprite;
     }
 
+    /// <summary>
+    /// 描くカメラを変える(nullで画面に直接重ねる)
+    /// </summary>
+    public void SetRenderCamera(Camera camera)
+    {
+        _renderCamera.Value = camera;
+    }
+
     public override void Dispose()
     {
         Unbind();
@@ -133,5 +148,6 @@ public sealed class CS_UIMovieTitleModel : CS_BaseModel
         _headText.Dispose();
         _logoText.Dispose();
         _logoSprite.Dispose();
+        _renderCamera.Dispose();
     }
 }

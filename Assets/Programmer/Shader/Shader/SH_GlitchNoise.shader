@@ -1,4 +1,4 @@
-// 画面の一部(追う相手のシルエットの所)だけに、デジタルの乱れを出すポストプロセス(CSV_GlitchNoiseから使う)
+// 画面の一部(追う相手のシルエットの所)だけ、または画面全体に、デジタルの乱れを出すポストプロセス(CSV_GlitchNoiseから使う)
 // 横にずれる帯・赤と青のずれ・四角い欠け・砂嵐を重ねる
 //
 // 制作者：　吉田京志郎
@@ -8,6 +8,7 @@
 //   広げ方: 中心と、周り8方向 × 2段(_Expandと、その半分)の型を読み、どれかに型があれば範囲に入れる
 // ・乱れ方は_GlitchPhaseの整数部分が変わるたびに変わる(パラパラ切り替わる)
 //   _GlitchPhaseはCSV_GlitchNoiseが毎フレーム「経過時間 × 切り替わる速さ」を足し込んだ値
+// ・_FullScreenが1なら、型を使わずに画面全体を乱す
 // ・横にずれる帯は、範囲の中だけずらす(範囲の外の映像はそのまま)
 Shader "Hidden/Shader/SH_GlitchNoise"
 {
@@ -62,6 +63,7 @@ Shader "Hidden/Shader/SH_GlitchNoise"
     float4 _NoiseColor;
     float _GlitchPhase;
     float _AspectRatio;
+    float _FullScreen;
 
     // 0〜1の乱数(同じ入力なら同じ値)
     float Hash11(float p)
@@ -108,8 +110,8 @@ Shader "Hidden/Shader/SH_GlitchNoise"
         float2 uv = input.texcoord;
         float frame = floor(_GlitchPhase);
 
-        // 乱れる範囲(シルエットを広げた所)
-        float mask = ExpandedMask(uv) * saturate(_Intensity);
+        // 乱れる範囲(シルエットを広げた所。画面全体の時は全部)
+        float mask = (_FullScreen > 0.5 ? 1.0 : ExpandedMask(uv)) * saturate(_Intensity);
         if (mask <= 0.0) return float4(SampleSource(uv), 1);
 
         // 横にずれる帯(帯ごとに、ずらすか・どれだけずらすかを乱数で決める)

@@ -4,6 +4,7 @@
  * 制作者：吉田京志郎
  * ------------------------------------------------
  * 2026-12-10 | 初回作成(仮の見た目。黒い全画面に、文字1行とロゴを真ん中に出すだけ)
+ * 2026-12-12 | 画面全体のグリッジの間だけ、カメラで描けるようにした
  * ================================================ */
 
 using TMPro;
@@ -36,7 +37,10 @@ public class CS_UIMovieTitleView :
     [Tooltip("ロゴの画像が無い時に代わりに出す文字")]
     [SerializeField] private TextMeshProUGUI _logoText;
 
+    private const float _cameraPlaneMargin = 0.05f;     // カメラで描く時の、カメラの手前の限界からの距離(m)。ほかの物より手前に出す
+
     private Sprite _logoSprite;
+    private Canvas _canvas;
 
     // =========================================================
     // 表示
@@ -78,6 +82,27 @@ public class CS_UIMovieTitleView :
         _logoSprite = sprite;
         if (_logoImage != null) _logoImage.sprite = sprite;
         RefreshLogo();
+    }
+
+    /// <summary>
+    /// 描くカメラを変える(nullなら画面に直接重ねる)
+    /// 画面に直接重ねるUIにはポストプロセスがかからないので、一緒に乱したい間だけカメラで描く
+    /// </summary>
+    public void SetRenderCamera(Camera targetCamera)
+    {
+        if (_canvas == null) _canvas = GetComponent<Canvas>();
+        if (_canvas == null) return;
+
+        if (targetCamera == null)
+        {
+            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            _canvas.worldCamera = null;
+            return;
+        }
+
+        _canvas.worldCamera = targetCamera;
+        _canvas.planeDistance = targetCamera.nearClipPlane + _cameraPlaneMargin;
+        _canvas.renderMode = RenderMode.ScreenSpaceCamera;
     }
 
     // 画像があれば画像、無ければ文字を出す

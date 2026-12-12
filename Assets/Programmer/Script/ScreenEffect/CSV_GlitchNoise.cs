@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
 
 /*
- * 追う相手(プレイヤーなど)のシルエットの所だけに、デジタルの乱れ(横にずれる帯・赤と青のずれ・四角い欠け・砂嵐)を出すポストプロセス(HDRPのカスタムポストプロセス)
+ * 追う相手(プレイヤーなど)のシルエットの所だけ、または画面全体に、デジタルの乱れ(横にずれる帯・赤と青のずれ・四角い欠け・砂嵐)を出すポストプロセス(HDRPのカスタムポストプロセス)
  * 描画はSH_GlitchNoise.shader、シルエットの型はSH_GlitchMask.shaderで描く
  *
  * 制作者：　吉田京志郎
@@ -19,10 +19,11 @@ using UnityEngine.Rendering.HighDefinition;
  *   CS_CinematicCameraEffectが、追う相手のモデル(Renderer)をtargetRenderersに入れ、強さ・広げる幅を入れたProfileをその場で作る
  * ・描く時に、まず追う相手のモデルだけを白一色で型(_maskTexture)に描き、それを周りへexpandだけ広げた所を乱す(シルエットのひと回り大きい形)
  *   型は画面の奥行き(深度)と比べて描くので、壁などに隠れている所は乱れない(見えている所のまわりだけ広がる)
+ * ・fullScreenがオンの時は、追う相手・型を使わずに画面全体を乱す(場面の切り替わりのグリッジ)
  * ・追う相手は画面に1つだけなので、staticで持つ(ムービーは同時に1本しか流れない)
  * ・HDRPのカスタムポストプロセスは、Project Settings → Graphics → HDRP の
  *   Custom Post Process Orders(After Post Process)に登録しないと描画されない(登録済み)。ホログラムの効果より前に描く
- * ・Intensityが0の時・追う相手がいない時は描画しない(既定値0)
+ * ・Intensityが0の時・追う相手がいない時(画面全体の時を除く)は描画しない(既定値0)
  * ・長さは「画面の高さを1」とした値
  * ・乱れ方はglitchRate回/秒で切り替わる。実時間を毎フレーム足し込んで求める(ヒットストップ中も止まらないように)
  * ・シェーダーはShader.Findで探すため、Graphics設定のAlways Included Shadersに入れている(ビルドで消えないように)
@@ -38,6 +39,9 @@ public sealed class CSV_GlitchNoise : CustomPostProcessVolumeComponent, IPostPro
 
     [Tooltip("シルエットを周りへ広げる幅(画面の高さを1とした長さ)")]
     public ClampedFloatParameter expand = new ClampedFloatParameter(0.01f, 0f, 0.1f);
+
+    [Tooltip("オンにすると、シルエットの所だけでなく画面全体を乱す")]
+    public BoolParameter fullScreen = new BoolParameter(false);
 
     [Header("乱れ方")]
     [Tooltip("四角い欠け・横にずれる帯の大きさ")]
@@ -80,6 +84,7 @@ public sealed class CSV_GlitchNoise : CustomPostProcessVolumeComponent, IPostPro
     private static readonly int _noiseColorId = Shader.PropertyToID("_NoiseColor");
     private static readonly int _glitchPhaseId = Shader.PropertyToID("_GlitchPhase");
     private static readonly int _aspectRatioId = Shader.PropertyToID("_AspectRatio");
+    private static readonly int _fullScreenId = Shader.PropertyToID("_FullScreen");
     private static readonly int _maskSizeId = Shader.PropertyToID("_MaskSize");
     private static readonly int _depthToleranceId = Shader.PropertyToID("_DepthTolerance");
 
@@ -91,7 +96,7 @@ public sealed class CSV_GlitchNoise : CustomPostProcessVolumeComponent, IPostPro
     private float _glitchPhase;     // 乱れ方を切り替えた回数(足し込んだ値)
     private float _lastRenderTime = -1f;
 
-    public bool IsActive() => _material != null && _maskMaterial != null && intensity.value > 0f && _targetRenderers.Count > 0;
+    public bool IsActive() => _material != null && _maskMaterial != null && intensity.value > 0f && (fullScreen.value || _targetRenderers.Count > 0);
 
     public override CustomPostProcessInjectionPoint injectionPoint => CustomPostProcessInjectionPoint.AfterPostProcess;
 
@@ -143,6 +148,7 @@ public sealed class CSV_GlitchNoise : CustomPostProcessVolumeComponent, IPostPro
         _material.SetColor(_noiseColorId, noiseColor.value);
         _material.SetFloat(_glitchPhaseId, _glitchPhase);
         _material.SetFloat(_aspectRatioId, (float)camera.actualWidth / camera.actualHeight);
+        _material.SetFloat(_fullScreenId, fullScreen.value ? 1f : 0f);
 
         HDUtils.DrawFullScreen(cmd, _material, destination, shaderPassId: 0);
     }

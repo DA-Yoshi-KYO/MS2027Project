@@ -39,6 +39,9 @@ public class CS_CinematicEffectState
     public Transform glitchTarget;   // 追う相手
     public float glitchExpand;       // シルエットを周りへ広げる幅(画面の高さを1とした長さ)
 
+    // 画面全体のグリッジの強さ(0なら出さない。追う相手のノイズより優先する)
+    public float screenGlitchStrength;
+
     // 監視カメラの文字(hasHudがfalseなら出さない)
     public bool hasHud;
     public string hudCameraName;
@@ -64,6 +67,7 @@ public class CS_CinematicEffectState
         volumeWeights.Clear();
         glitchStrength = 0f;
         glitchTarget = null;
+        screenGlitchStrength = 0f;
         hasHud = false;
         hudCameraName = null;
         hudDateText = null;
@@ -98,6 +102,12 @@ public class CS_CinematicEffectState
         glitchStrength = Mathf.Min(1f, strength);
         glitchTarget = target;
         glitchExpand = expand;
+    }
+
+    // 画面全体のグリッジを足す(重なった時は強い方を使う)
+    public void AddScreenGlitch(float strength)
+    {
+        screenGlitchStrength = Mathf.Max(screenGlitchStrength, Mathf.Min(1f, strength));
     }
 
     // 監視カメラの文字を出す

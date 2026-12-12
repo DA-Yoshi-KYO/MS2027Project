@@ -766,6 +766,26 @@ PrefabInstance:
       value: Giro_Camera_A1
       objectReference: {fileID: 0}
     - target: {fileID: 3063136669804860074, guid: 1c6bebb393554674a67b8fc1eed80be1, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: c2844f2165a79f946930b222a6bba006, type: 2}
+    - target: {fileID: 3063136669804860074, guid: 1c6bebb393554674a67b8fc1eed80be1, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: cb7a8e7284d39254ca43de9ccb2b84a9, type: 2}
+    - target: {fileID: 3063136669804860074, guid: 1c6bebb393554674a67b8fc1eed80be1, type: 3}
+      propertyPath: 'm_Materials.Array.data[2]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 33c086b25c5a00b418982b48c88b10ec, type: 2}
+    - target: {fileID: 3063136669804860074, guid: 1c6bebb393554674a67b8fc1eed80be1, type: 3}
+      propertyPath: 'm_Materials.Array.data[3]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 0f65f1722ebb552439e56641026a4697, type: 2}
+    - target: {fileID: 3063136669804860074, guid: 1c6bebb393554674a67b8fc1eed80be1, type: 3}
+      propertyPath: 'm_Materials.Array.data[4]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 529ceed61d8d4ce4298ea63054a1db62, type: 2}
+    - target: {fileID: 3063136669804860074, guid: 1c6bebb393554674a67b8fc1eed80be1, type: 3}
       propertyPath: 'm_BlendShapeWeights.Array.data[0]'
       value: 0
       objectReference: {fileID: 0}
@@ -1485,7 +1505,7 @@ SkinnedMeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 715ef319500b132428a8618e69784eca, type: 2}
+  - {fileID: 2100000, guid: a8df72ac4ec77ed4184fdc2471c8f354, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

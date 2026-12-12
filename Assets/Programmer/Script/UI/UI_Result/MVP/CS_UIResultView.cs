@@ -156,6 +156,13 @@ public class CS_UIResultView : CS_BaseView<CS_UIResultPresenter>
                 : null
         );
 
+        CS_ResultImageUtility.SetMaterial(
+            _soloOverallRankImage,
+            _spriteTable != null
+                ? _spriteTable.GetOverallRankMaterial(s.overallRank)
+                : null
+        );
+
         // 総合タイム。カウントアップの準備(部品が付いていなければ、すぐ表示する)
         CS_ResultNumberUtility.SetTime(_soloTotalTimeText, s.totalSeconds);
 

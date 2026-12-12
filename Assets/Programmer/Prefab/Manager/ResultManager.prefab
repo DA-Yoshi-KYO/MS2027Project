@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 2918866849741879735}
   - component: {fileID: 6331862017011192884}
   - component: {fileID: 2198473249390550919}
+  - component: {fileID: 8864284814581728697}
   m_Layer: 0
   m_Name: ResultManager
   m_TagString: Untagged
@@ -50,7 +51,7 @@ MonoBehaviour:
   _cutscene: {fileID: 0}
   _countUpFallbackSeconds: 10
   _exitController: {fileID: 2198473249390550919}
-  _isMultiDebug: 0
+  _isMultiDebug: 1
   _debugPlayerCount: 4
 --- !u!114 &2198473249390550919
 MonoBehaviour:
@@ -68,3 +69,15 @@ MonoBehaviour:
   _titleSceneName: TitleScene
   _inputDelayAfterIntro: 0.3
   _promptObject: {fileID: 0}
+--- !u!114 &8864284814581728697
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3261981453224661800}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e980af3b59659c4ca04d115b9c329fd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_UIShineController

@@ -86,9 +86,9 @@ public class CS_UIPlayerResultItemView : MonoBehaviour
             _playerNumberText.text = $"Player{data.playerNumber}";
 
         // 各回数。カウントアップの準備(部品が付いていなければ、すぐ表示する)
-        CS_ResultNumberUtility.SetCount(_foundByPoliceText, s.foundByPoliceCount, "回");
-        CS_ResultNumberUtility.SetCount(_surpriseAttackText, s.surpriseAttackCount, "回");
-        CS_ResultNumberUtility.SetCount(_saUseText, s.saUseCount, "回");
+        CS_ResultNumberUtility.SetCount(_foundByPoliceText, s.foundByPoliceCount, "");
+        CS_ResultNumberUtility.SetCount(_surpriseAttackText, s.surpriseAttackCount, "");
+        CS_ResultNumberUtility.SetCount(_saUseText, s.saUseCount, "");
     }
 
     // =========================================================

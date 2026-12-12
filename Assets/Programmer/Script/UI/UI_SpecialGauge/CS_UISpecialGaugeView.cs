@@ -7,16 +7,19 @@
  * ================================================ */
 
 using System.Collections;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
 /// 必殺技ゲージのUI表示。
 ///
-/// ・キャラクターごとに中央アイコンとゲージ色を切り替える
-/// ・ゲージが満タンになるとキーガイドを表示する
-/// ・キーガイドは拡大、縮小を繰り返す
-/// ・満タンではなくなるとキーガイドを非表示にする
+/// ・画面中央下の、斜めの横長ゲージ。赤い中身が下から上へ溜まる
+/// ・キャラクターごとに、ゲージの画像、縦線の赤い画像、演出の色を切り替える
+/// ・「抑圧 解放」の右に、溜まった割合(60% など)を表示する
+/// ・左右の縦線は、25% / 50% / 100% など設定した割合で、暗い画像から赤い画像へ入れ替わる(動きなし)
+/// ・ブロックがゲージへ集まる演出と、ゲージ上辺の波の演出を、子の部品が担当する
+/// ・通常時はキーガイドを出さない。満タンになると「LT 押せ! RT」を表示し、「押せ!」だけが拡縮する
 /// </summary>
 public class CS_UISpecialGaugeView :
     CS_BaseView<CS_UISpecialGaugePresenter>
@@ -31,47 +34,184 @@ public class CS_UISpecialGaugeView :
         [SerializeField]
         private CSE_CharacterType _characterType;
 
+        [Tooltip("ゲージの赤い中身の画像。空なら、シーン上の画像のままにする")]
         [SerializeField]
-        private Sprite _iconSprite;
+        private Sprite _gaugeSprite;
+
+        [Tooltip("ゲージの赤い中身にかける色。画像で色を変える場合は白のままにする")]
+        [SerializeField]
+        private Color _gaugeTint = Color.white;
+
+        [Tooltip("縦線の赤い画像。Linesの順番(25% / 50% / 100%)に合わせて設定する。空なら、シーン上の画像のままにする")]
+        [SerializeField]
+        private Sprite[] _redLineSprites;
+
+        [Tooltip("ブロックと波の演出の色。何種類でも設定でき、ブロックや棒ごとにランダムに選ばれる。" +
+                 "空なら、演出側の初期の色のままにする")]
+        [SerializeField]
+        private Color[] _effectColors;
 
         public CSE_CharacterType characterType =>
             _characterType;
 
-        public Sprite iconSprite =>
-            _iconSprite;
+        public Sprite gaugeSprite =>
+            _gaugeSprite;
+
+        public Color gaugeTint =>
+            _gaugeTint;
+
+        public Sprite[] redLineSprites =>
+            _redLineSprites;
+
+        public Color[] effectColors =>
+            _effectColors;
+    }
+
+    // =========================================================
+    // 縦線の設定
+    // =========================================================
+
+    /// <summary>
+    /// 左右の縦線1組分。
+    /// 溜まった割合が threshold 以上になると、暗い画像から赤い画像へ入れ替わる。
+    /// </summary>
+    [System.Serializable]
+    private sealed class LineSet
+    {
+        [Tooltip("赤い画像へ入れ替わる割合(0〜1)。25%なら0.25、満タンなら1")]
+        [Range(0f, 1f)]
+        [SerializeField]
+        private float _threshold = 0.25f;
+
+        [Tooltip("暗い縦線の画像(SpecialGauge_Empty_1など)")]
+        [SerializeField]
+        private Image _darkImage;
+
+        [Tooltip("赤い縦線の画像(SpecialGauge_Full_25など)")]
+        [SerializeField]
+        private Image _redImage;
+
+        // 実行中の状態(保存しない)
+        [System.NonSerialized]
+        private bool _isReached;
+
+        [System.NonSerialized]
+        private bool _hasApplied;
+
+        /// <summary>
+        /// 溜まった割合に合わせて、暗い画像と赤い画像を入れ替える。
+        /// 状態が変わった時だけ切り替える。
+        /// </summary>
+        public void Apply(float ratio)
+        {
+            bool reached =
+                ratio >= _threshold - 0.0001f;
+
+            if (_hasApplied &&
+                reached == _isReached)
+            {
+                return;
+            }
+
+            _hasApplied = true;
+            _isReached = reached;
+
+            if (_darkImage != null)
+            {
+                _darkImage.gameObject.SetActive(
+                    !reached
+                );
+            }
+
+            if (_redImage != null)
+            {
+                _redImage.gameObject.SetActive(
+                    reached
+                );
+            }
+        }
+
+        /// <summary>
+        /// 赤い縦線の画像を差し替える。spriteが空なら何もしない。
+        /// </summary>
+        public void SetRedSprite(Sprite sprite)
+        {
+            if (sprite == null ||
+                _redImage == null)
+            {
+                return;
+            }
+
+            _redImage.sprite = sprite;
+        }
     }
 
     // =========================================================
     // Inspector
     // =========================================================
 
-    [Header("ゲージ画像（円形）")]
+    [Header("ゲージ画像(赤い中身)")]
+    [Tooltip("縦に溜まっていくImage。実行時に、下から上へ塗りつぶす形式へ切り替える")]
     [SerializeField]
     private Image _gauge;
 
-    [Header("中央アイコン")]
+    [Header("ゲージの形(台形)")]
+
+    [Tooltip("ゲージの下端で、左右の斜めの辺が、Fillの枠から内側へ入っている量(ピクセル)。" +
+             "枠いっぱいに広がっているなら0。ブロックと波が、この範囲の内側だけに出る")]
+    [Min(0f)]
     [SerializeField]
-    private Image _iconImage;
+    private float _bottomInset = 0f;
+
+    [Tooltip("ゲージの上端での、同じ量(ピクセル)。上が狭い台形なら、下より大きくする")]
+    [Min(0f)]
+    [SerializeField]
+    private float _topInset = 0f;
+
+    [Header("割合の数字")]
+
+    [Tooltip("溜まった割合を表示するテキスト。フォントを設定したTextMeshProUGUI")]
+    [SerializeField]
+    private TextMeshProUGUI _percentText;
+
+    [Tooltip("表示の書式。{0}に割合(0〜100)が入る")]
+    [SerializeField]
+    private string _percentFormat = "{0}%";
+
+    [Header("縦線(25% / 50% / 100% の順に設定)")]
+    [SerializeField]
+    private LineSet[] _lines;
+
+    [Header("演出")]
+
+    [Tooltip("ブロックがゲージへ集まる演出。未設定なら表示しない")]
+    [SerializeField]
+    private CS_UISpecialGaugeBlockEffect _blockEffect;
+
+    [Tooltip("ゲージ上辺の波の演出。未設定なら表示しない")]
+    [SerializeField]
+    private CS_UISpecialGaugeWaveEffect _waveEffect;
 
     [Header("キャラクターごとの表示設定")]
     [SerializeField]
     private CharacterGaugeSet[] _characterGaugeSets;
 
-    [Header("キーガイド")]
+    [Header("キーガイド(LT 押せ! RT)")]
 
-    [Tooltip(
-        "ゲージ満タン時に表示するキーガイド。" +
-        "拡縮させるオブジェクトのRectTransformを設定する"
-    )]
+    [Tooltip("満タン時に表示するキーガイド全体。通常時は非表示にする")]
     [SerializeField]
     private RectTransform _keyGuideRoot;
 
-    [Tooltip("キーガイドの最小倍率")]
+    [Tooltip("拡縮させる「押せ!」のRectTransform。未設定ならキーガイド全体を拡縮する")]
+    [SerializeField]
+    private RectTransform _keyGuidePushRoot;
+
+    [Tooltip("「押せ!」の最小倍率")]
     [Min(0.01f)]
     [SerializeField]
     private float _keyGuideMinScale = 0.9f;
 
-    [Tooltip("キーガイドの最大倍率")]
+    [Tooltip("「押せ!」の最大倍率")]
     [Min(0.01f)]
     [SerializeField]
     private float _keyGuideMaxScale = 1.1f;
@@ -90,8 +230,12 @@ public class CS_UISpecialGaugeView :
 
     private bool _isGaugeFull;
 
+    // 拡縮させるRectTransformの、元の大きさ
     private Vector3 _keyGuideInitialScale =
         Vector3.one;
+
+    // 直前に表示した割合(同じ値なら文字を更新しない)
+    private int _lastPercent = -1;
 
     // =========================================================
     // CS_BaseView
@@ -109,11 +253,58 @@ public class CS_UISpecialGaugeView :
 
     private void Awake()
     {
-        if (_keyGuideRoot != null)
+        if (_gauge != null)
+        {
+            // 赤い中身を、下から上へ溜まる形にする。
+            _gauge.type =
+                Image.Type.Filled;
+
+            _gauge.fillMethod =
+                Image.FillMethod.Vertical;
+
+            _gauge.fillOrigin =
+                (int)Image.OriginVertical.Bottom;
+
+            _gauge.fillAmount = 0f;
+        }
+
+        // 波は、赤い中身(Fill)の上面に合わせて動かす。
+        if (_waveEffect != null &&
+            _gauge != null)
+        {
+            _waveEffect.SetGaugeRect(
+                _gauge.rectTransform
+            );
+        }
+
+        // ブロックと波が、台形の斜めの辺からはみ出ないようにする。
+        if (_blockEffect != null)
+        {
+            _blockEffect.SetShapeInsets(
+                _bottomInset,
+                _topInset
+            );
+        }
+
+        if (_waveEffect != null)
+        {
+            _waveEffect.SetShapeInsets(
+                _bottomInset,
+                _topInset
+            );
+        }
+
+        RectTransform pulseTarget =
+            GetPulseTarget();
+
+        if (pulseTarget != null)
         {
             _keyGuideInitialScale =
-                _keyGuideRoot.localScale;
+                pulseTarget.localScale;
+        }
 
+        if (_keyGuideRoot != null)
+        {
             _keyGuideRoot.gameObject.SetActive(
                 false
             );
@@ -121,10 +312,10 @@ public class CS_UISpecialGaugeView :
 
         _isGaugeFull = false;
 
-        if (_gauge != null)
-        {
-            _gauge.fillAmount = 0f;
-        }
+        ApplyRatio(
+            0f,
+            false
+        );
     }
 
     // =========================================================
@@ -132,7 +323,7 @@ public class CS_UISpecialGaugeView :
     // =========================================================
 
     /// <summary>
-    /// キャラクターに対応するアイコンとゲージ色を設定する。
+    /// キャラクターに対応するゲージの画像と、演出の色を設定する。
     /// </summary>
     public void SetCharacter(
         CSE_CharacterType characterType)
@@ -151,23 +342,102 @@ public class CS_UISpecialGaugeView :
                 this
             );
 
-            ClearCharacterVisual();
-
             return;
         }
 
-        if (_iconImage != null)
+        if (_gauge != null)
         {
-            _iconImage.sprite =
-                gaugeSet.iconSprite;
+            if (gaugeSet.gaugeSprite != null)
+            {
+                _gauge.sprite =
+                    gaugeSet.gaugeSprite;
+            }
 
-            _iconImage.enabled =
-                gaugeSet.iconSprite != null;
-
-            // 満タン時にも色を変えない。
-            _iconImage.color =
-                Color.white;
+            _gauge.color =
+                gaugeSet.gaugeTint;
         }
+
+        // 縦線の赤い画像を、キャラクター用へ差し替える。
+        Sprite[] redLineSprites =
+            gaugeSet.redLineSprites;
+
+        if (_lines != null &&
+            redLineSprites != null)
+        {
+            for (int i = 0;
+                 i < _lines.Length &&
+                 i < redLineSprites.Length;
+                 i++)
+            {
+                if (_lines[i] == null)
+                {
+                    continue;
+                }
+
+                _lines[i].SetRedSprite(
+                    redLineSprites[i]
+                );
+            }
+        }
+
+        Color[] effectColors =
+            CreateVisibleColors(
+                gaugeSet.effectColors
+            );
+
+        if (effectColors != null &&
+            effectColors.Length > 0)
+        {
+            if (_blockEffect != null)
+            {
+                _blockEffect.SetColors(
+                    effectColors
+                );
+            }
+
+            // 波も、ブロックと同じ色の中から、棒ごとにランダムに選ぶ。
+            if (_waveEffect != null)
+            {
+                _waveEffect.SetColors(
+                    effectColors
+                );
+            }
+        }
+    }
+
+    /// <summary>
+    /// 演出の色のうち、透明度が0の色を、不透明に直した配列を作る。
+    /// Inspectorで色を足すと、完全に透明な色になるため、
+    /// 設定し忘れても、演出が見えなくならないようにする。
+    /// </summary>
+    private static Color[] CreateVisibleColors(
+        Color[] colors)
+    {
+        if (colors == null ||
+            colors.Length == 0)
+        {
+            return null;
+        }
+
+        var visibleColors =
+            new Color[colors.Length];
+
+        for (int i = 0;
+             i < colors.Length;
+             i++)
+        {
+            Color color =
+                colors[i];
+
+            if (color.a <= 0f)
+            {
+                color.a = 1f;
+            }
+
+            visibleColors[i] = color;
+        }
+
+        return visibleColors;
     }
 
     /// <summary>
@@ -203,25 +473,6 @@ public class CS_UISpecialGaugeView :
         return null;
     }
 
-    /// <summary>
-    /// キャラクター設定が見つからなかった場合に
-    /// 前のキャラクターの表示が残らないようにする。
-    /// </summary>
-    private void ClearCharacterVisual()
-    {
-        if (_iconImage != null)
-        {
-            _iconImage.sprite = null;
-            _iconImage.enabled = false;
-            _iconImage.color = Color.white;
-        }
-
-        if (_gauge != null)
-        {
-            _gauge.color = Color.white;
-        }
-    }
-
     // =========================================================
     // ゲージ描画
     // =========================================================
@@ -230,22 +481,21 @@ public class CS_UISpecialGaugeView :
         float current,
         float max)
     {
-        float fillAmount =
+        float ratio =
             max > 0f
                 ? Mathf.Clamp01(
                     current / max
                 )
                 : 0f;
 
-        if (_gauge != null)
-        {
-            _gauge.fillAmount =
-                fillAmount;
-        }
-
         bool isFull =
             max > 0f &&
             current >= max;
+
+        ApplyRatio(
+            ratio,
+            isFull
+        );
 
         SetGaugeFull(isFull);
     }
@@ -255,12 +505,96 @@ public class CS_UISpecialGaugeView :
     /// </summary>
     public void ResetGauge()
     {
-        if (_gauge != null)
-        {
-            _gauge.fillAmount = 0f;
-        }
+        ApplyRatio(
+            0f,
+            false
+        );
 
         SetGaugeFull(false);
+    }
+
+    /// <summary>
+    /// 溜まった割合を、ゲージ、数字、縦線、演出へ反映する。
+    /// </summary>
+    private void ApplyRatio(
+        float ratio,
+        bool isFull)
+    {
+        if (_gauge != null)
+        {
+            _gauge.fillAmount =
+                ratio;
+        }
+
+        UpdatePercent(
+            ratio,
+            isFull
+        );
+
+        if (_lines != null)
+        {
+            for (int i = 0;
+                 i < _lines.Length;
+                 i++)
+            {
+                if (_lines[i] == null)
+                {
+                    continue;
+                }
+
+                _lines[i].Apply(ratio);
+            }
+        }
+
+        if (_blockEffect != null)
+        {
+            _blockEffect.SetFillRatio(
+                ratio
+            );
+        }
+
+        if (_waveEffect != null)
+        {
+            _waveEffect.SetFillRatio(
+                ratio
+            );
+        }
+    }
+
+    /// <summary>
+    /// 割合の数字を更新する。
+    /// 満タンのときだけ100にし、それ以外は小数を切り捨てる。
+    /// </summary>
+    private void UpdatePercent(
+        float ratio,
+        bool isFull)
+    {
+        if (_percentText == null)
+        {
+            return;
+        }
+
+        int percent =
+            isFull
+                ? 100
+                : Mathf.Min(
+                    99,
+                    Mathf.FloorToInt(
+                        ratio * 100f
+                    )
+                );
+
+        if (percent == _lastPercent)
+        {
+            return;
+        }
+
+        _lastPercent = percent;
+
+        _percentText.SetText(
+            _percentFormat,
+            percent
+        );
     }
 
     // =========================================================
@@ -290,6 +624,18 @@ public class CS_UISpecialGaugeView :
     // キーガイド表示
     // =========================================================
 
+    /// <summary>
+    /// 拡縮させるRectTransformを取得する。
+    /// 「押せ!」が未設定なら、キーガイド全体を使う。
+    /// </summary>
+    private RectTransform GetPulseTarget()
+    {
+        return
+            _keyGuidePushRoot != null
+                ? _keyGuidePushRoot
+                : _keyGuideRoot;
+    }
+
     private void ShowKeyGuide()
     {
         if (_keyGuideRoot == null)
@@ -303,10 +649,16 @@ public class CS_UISpecialGaugeView :
             true
         );
 
-        _keyGuideRoot.localScale =
-            GetKeyGuideScale(
-                _keyGuideMinScale
-            );
+        RectTransform pulseTarget =
+            GetPulseTarget();
+
+        if (pulseTarget != null)
+        {
+            pulseTarget.localScale =
+                GetKeyGuideScale(
+                    _keyGuideMinScale
+                );
+        }
 
         _keyGuideAnimationCoroutine =
             StartCoroutine(
@@ -318,17 +670,21 @@ public class CS_UISpecialGaugeView :
     {
         StopKeyGuideAnimation();
 
-        if (_keyGuideRoot == null)
+        RectTransform pulseTarget =
+            GetPulseTarget();
+
+        if (pulseTarget != null)
         {
-            return;
+            pulseTarget.localScale =
+                _keyGuideInitialScale;
         }
 
-        _keyGuideRoot.localScale =
-            _keyGuideInitialScale;
-
-        _keyGuideRoot.gameObject.SetActive(
-            false
-        );
+        if (_keyGuideRoot != null)
+        {
+            _keyGuideRoot.gameObject.SetActive(
+                false
+            );
+        }
     }
 
     // =========================================================
@@ -366,7 +722,10 @@ public class CS_UISpecialGaugeView :
         float fromScale,
         float toScale)
     {
-        if (_keyGuideRoot == null)
+        RectTransform pulseTarget =
+            GetPulseTarget();
+
+        if (pulseTarget == null)
         {
             yield break;
         }
@@ -386,7 +745,7 @@ public class CS_UISpecialGaugeView :
         while (elapsed <
                _keyGuideScaleDuration)
         {
-            if (_keyGuideRoot == null ||
+            if (pulseTarget == null ||
                 !_isGaugeFull)
             {
                 yield break;
@@ -406,7 +765,7 @@ public class CS_UISpecialGaugeView :
                 rate *
                 (3f - 2f * rate);
 
-            _keyGuideRoot.localScale =
+            pulseTarget.localScale =
                 Vector3.LerpUnclamped(
                     from,
                     to,
@@ -416,10 +775,10 @@ public class CS_UISpecialGaugeView :
             yield return null;
         }
 
-        if (_keyGuideRoot != null &&
+        if (pulseTarget != null &&
             _isGaugeFull)
         {
-            _keyGuideRoot.localScale = to;
+            pulseTarget.localScale = to;
         }
     }
 
@@ -460,11 +819,17 @@ public class CS_UISpecialGaugeView :
     {
         StopKeyGuideAnimation();
 
+        RectTransform pulseTarget =
+            GetPulseTarget();
+
+        if (pulseTarget != null)
+        {
+            pulseTarget.localScale =
+                _keyGuideInitialScale;
+        }
+
         if (_keyGuideRoot != null)
         {
-            _keyGuideRoot.localScale =
-                _keyGuideInitialScale;
-
             _keyGuideRoot.gameObject.SetActive(
                 false
             );

@@ -14,15 +14,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CSO_VillainPatrolPattern
   _routes: []
   _executors:
-  - _localPosition: {x: -0.1, y: -6.348, z: 2.81}
+  - _localPosition: {x: 2.6, y: -6.35, z: -0.7}
+    _angle: -180
+    _motion: 0
+    _carryLocalPosition: {x: 2.6, y: -6.35, z: -0.7}
+  - _localPosition: {x: 4, y: -6.35, z: 0.8}
     _angle: 90
     _motion: 0
-    _carryLocalPosition: {x: -0.1, y: -6.348, z: 7.81}
-  - _localPosition: {x: 0, y: -6.348, z: -0.09}
+    _carryLocalPosition: {x: 4, y: -6.35, z: 0.8}
+  - _localPosition: {x: 4.1, y: -6.35, z: 4.4}
     _angle: 90
-    _motion: 0
-    _carryLocalPosition: {x: 0, y: -6.348, z: 4.91}
-  - _localPosition: {x: 0.1, y: -6.348, z: -2.73}
-    _angle: 90
-    _motion: 0
-    _carryLocalPosition: {x: 0.1, y: -6.348, z: 2.27}
+    _motion: 4
+    _carryLocalPosition: {x: 4.1, y: -6.35, z: 4.4}
+  - _localPosition: {x: -0.8, y: -6.35, z: -1}
+    _angle: -180
+    _motion: 4
+    _carryLocalPosition: {x: -0.8, y: -6.35, z: -1}

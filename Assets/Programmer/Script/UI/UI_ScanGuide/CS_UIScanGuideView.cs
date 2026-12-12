@@ -13,7 +13,7 @@ using UnityEngine.Rendering;
 /// <summary>
 /// 道案内の点線の View。描画だけを持つ。
 /// ・点1つにつき、四角いメッシュ1枚を置く。丸く描くのと、カメラへ向けるのはシェーダー(今は仮の SH_ScanGuideDot)が行う
-/// ・壁や建物に隠れていても見える(シェーダーが深度を見ない)
+/// ・壁・建物・プレイヤーの後ろにある点は隠れる(シェーダーが普通に深度を見る)
 /// ・点は、シーン直下の「ScanGuideDots」の子に実行時に作って使い回す(Canvasの子にしないので、Canvasの大きさに影響されない)
 /// </summary>
 public class CS_UIScanGuideView :

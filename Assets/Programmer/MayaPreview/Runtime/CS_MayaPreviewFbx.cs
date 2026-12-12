@@ -16,8 +16,13 @@ using UnityEngine;
             same size and position as in the preview, and Maya opens it at real size.
           - Control points are welded by position (one shell like in Maya); normals, UVs and
             colours are stored per polygon vertex.
+          - Blend shapes of the mesh (Unity blend shapes, e.g. the face rig from Maya): one BlendShape
+            deformer per mesh, one BlendShapeChannel per shape (DeformPercent = its weight now,
+            FullWeights = its frames) and one Shape geometry per frame (offsets of the control points
+            that move). Unity imports them into the SkinnedMeshRenderer's BlendShapes.
  History: 2026/10/11 New
           2026/11/26 Skeleton (LimbNode), skin (Skin / Cluster deformers) and bind pose
+          2026/12/10 Blend shapes (BlendShape / BlendShapeChannel / Shape)
 =====================================+
 */
 
@@ -32,6 +37,7 @@ public class CS_MayaPreviewFbxMesh
     public readonly List<int[]> submeshes = new List<int[]>();   // polygon corners per submesh
     public readonly List<int> sizes = new List<int>();           // corners per polygon (3 or 4)
     public int[] materials;          // per submesh: index into the material list (-1 = none)
+    public List<CS_MayaPreviewFbxBlendShape> blendShapes;        // null = none
 
     public static CS_MayaPreviewFbxMesh From(Mesh mesh, Matrix4x4 transform, string name)
     {
@@ -39,6 +45,7 @@ public class CS_MayaPreviewFbxMesh
         Vector3[] vertices = mesh.vertices;
         int count = vertices.Length;
         Vector3[] normals = mesh.normals;
+        data.blendShapes = BlendShapes(mesh, transform, normals);
         if (transform != Matrix4x4.identity)
         {
             Matrix4x4 normalMatrix = transform.inverse.transpose;
@@ -67,6 +74,64 @@ public class CS_MayaPreviewFbxMesh
         }
         return data;
     }
+
+    // The weights now (100 = the target), in the order of the mesh's blend shapes. null = leave 0.
+    public void SetBlendWeights(IList<float> weights)
+    {
+        if (blendShapes == null || weights == null) return;
+        for (int i = 0; i < blendShapes.Count && i < weights.Count; i++) blendShapes[i].weight = weights[i];
+    }
+
+    // The mesh's blend shapes in node space. normals: the mesh normals before transform (normal offsets are
+    // turned with them: offset = N(n + dn) - N(n), so a scale in transform does not scale them).
+    private static List<CS_MayaPreviewFbxBlendShape> BlendShapes(Mesh mesh, Matrix4x4 transform, Vector3[] normals)
+    {
+        int shapeCount = mesh.blendShapeCount;
+        if (shapeCount == 0) return null;
+        int count = mesh.vertexCount;
+        bool identity = transform == Matrix4x4.identity;
+        Matrix4x4 normalMatrix = transform.inverse.transpose;
+        bool withNormals = normals != null && normals.Length == count;
+        var result = new List<CS_MayaPreviewFbxBlendShape>(shapeCount);
+        var tangents = new Vector3[count];
+        for (int s = 0; s < shapeCount; s++)
+        {
+            var shape = new CS_MayaPreviewFbxBlendShape { name = mesh.GetBlendShapeName(s) };
+            int frames = mesh.GetBlendShapeFrameCount(s);
+            for (int f = 0; f < frames; f++)
+            {
+                var deltaVertices = new Vector3[count];
+                var deltaNormals = new Vector3[count];
+                mesh.GetBlendShapeFrameVertices(s, f, deltaVertices, deltaNormals, tangents);
+                if (!identity)
+                {
+                    for (int i = 0; i < count; i++)
+                    {
+                        deltaVertices[i] = transform.MultiplyVector(deltaVertices[i]);
+                        Vector3 dn = deltaNormals[i];
+                        if (dn == Vector3.zero || !withNormals) continue;
+                        Vector3 n = normals[i];
+                        deltaNormals[i] = normalMatrix.MultiplyVector(n + dn).normalized - normalMatrix.MultiplyVector(n).normalized;
+                    }
+                }
+                shape.frameWeights.Add(mesh.GetBlendShapeFrameWeight(s, f));
+                shape.vertices.Add(deltaVertices);
+                shape.normals.Add(deltaNormals);
+            }
+            result.Add(shape);
+        }
+        return result;
+    }
+}
+
+// One blend shape of a mesh: its frames (the target and its in-betweens) as offsets per mesh vertex.
+public class CS_MayaPreviewFbxBlendShape
+{
+    public string name;
+    public float weight;                                                // now, 0..100 (DeformPercent)
+    public readonly List<float> frameWeights = new List<float>();       // 0..100, ascending (FullWeights)
+    public readonly List<Vector3[]> vertices = new List<Vector3[]>();   // per frame: position offset per mesh vertex
+    public readonly List<Vector3[]> normals = new List<Vector3[]>();    // per frame: normal offset per mesh vertex
 }
 
 public class CS_MayaPreviewFbxNode
@@ -204,6 +269,9 @@ public static class CS_MayaPreviewFbx
             Connect(connections, geometryId, modelIds[i]);
             foreach (int m in local) Connect(connections, materialIds[m], modelIds[i]);
             if (node.skin != null) skinned.Add((i, geometryId, control, controlCount));
+            if (node.mesh.blendShapes != null)
+                BlendShapes(objects, connections, NewId, node.mesh, Clean(node.name), geometryId, control, controlCount,
+                            ref geometryCount, ref deformerCount);
         }
 
         // Skins: one Skin deformer per skinned mesh, one Cluster per joint, and the bind pose.
@@ -398,18 +466,21 @@ public static class CS_MayaPreviewFbx
     // Returns the materials connected to the model, in slot order.
     private static List<int> Geometry(Node objects, long id, CS_MayaPreviewFbxMesh mesh, string name, out int[] controlOfVertex, out int controlCount)
     {
-        // Welded control points (mirrored X, centimetres).
+        // Welded control points (mirrored X, centimetres). With blend shapes, vertices at the same place that
+        // the shapes move differently (lips closed) stay apart: the key has a sum of their offsets too.
         Vector3[] vertices = mesh.vertices;
-        var weld = new Dictionary<Vector3, int>(vertices.Length);
+        Vector3[] signature = BlendSignature(mesh);
+        var weld = new Dictionary<(Vector3, Vector3), int>(vertices.Length);
         var control = new int[vertices.Length];
         var points = new List<double>(vertices.Length * 3);
         for (int i = 0; i < vertices.Length; i++)
         {
             Vector3 v = vertices[i];
-            if (!weld.TryGetValue(v, out int index))
+            var key = (v, signature != null ? signature[i] : Vector3.zero);
+            if (!weld.TryGetValue(key, out int index))
             {
                 index = points.Count / 3;
-                weld[v] = index;
+                weld[key] = index;
                 points.Add(-v.x * UnitScale);
                 points.Add(v.y * UnitScale);
                 points.Add(v.z * UnitScale);
@@ -511,6 +582,94 @@ public static class CS_MayaPreviewFbx
         Layer(geometry, 0, layer0, 0);
         if (layer1.Count > 0) Layer(geometry, 1, layer1, 1);
         return local;
+    }
+
+    // Per vertex, a mix of all its blend shape offsets (null = no blend shapes). Equal for the vertices of one
+    // Maya vertex (same offsets), different for vertices the shapes move differently.
+    private static Vector3[] BlendSignature(CS_MayaPreviewFbxMesh mesh)
+    {
+        if (mesh.blendShapes == null || mesh.blendShapes.Count == 0) return null;
+        var signature = new Vector3[mesh.vertices.Length];
+        float factor = 1f;
+        foreach (CS_MayaPreviewFbxBlendShape shape in mesh.blendShapes)
+        {
+            foreach (Vector3[] frame in shape.vertices)
+            {
+                factor = factor * 1.618034f % 7f + 0.5f;
+                int count = Mathf.Min(frame.Length, signature.Length);
+                for (int i = 0; i < count; i++) signature[i] += frame[i] * factor;
+            }
+        }
+        return signature;
+    }
+
+    // BlendShape deformer of one mesh geometry: one channel per shape, one Shape geometry per frame with the
+    // offsets of the control points it moves (mirrored X, centimetres, like the control points).
+    private static void BlendShapes(Node objects, Node connections, Func<long> newId, CS_MayaPreviewFbxMesh mesh, string name,
+                                    long geometryId, int[] control, int controlCount, ref int geometryCount, ref int deformerCount)
+    {
+        long blendId = 0;
+        var seen = new bool[controlCount];
+        var indexes = new List<int>();
+        var offsets = new List<double>();
+        var normals = new List<double>();
+        foreach (CS_MayaPreviewFbxBlendShape shape in mesh.blendShapes)
+        {
+            if (shape.vertices.Count == 0) continue;
+            if (blendId == 0)
+            {
+                blendId = newId();
+                deformerCount++;
+                Node deformer = objects.Add("Deformer").Long(blendId).Str(name + Separator + "Deformer").Str("BlendShape");
+                deformer.Add("Version").Int(100);
+                Connect(connections, blendId, geometryId);
+            }
+            string shapeName = Clean(shape.name);
+            long channelId = newId();
+            deformerCount++;
+            Node channel = objects.Add("Deformer").Long(channelId).Str(shapeName + Separator + "SubDeformer").Str("BlendShapeChannel");
+            channel.Add("Version").Int(100);
+            channel.Add("DeformPercent").Dbl(shape.weight);
+            var fullWeights = new double[shape.frameWeights.Count];
+            for (int f = 0; f < fullWeights.Length; f++) fullWeights[f] = shape.frameWeights[f];
+            channel.Add("FullWeights").Doubles(fullWeights);
+            Connect(connections, channelId, blendId);
+
+            for (int f = 0; f < shape.vertices.Count; f++)
+            {
+                Vector3[] delta = shape.vertices[f];
+                Vector3[] deltaNormals = f < shape.normals.Count ? shape.normals[f] : null;
+                Array.Clear(seen, 0, seen.Length);
+                indexes.Clear();
+                offsets.Clear();
+                normals.Clear();
+                int count = Mathf.Min(control.Length, delta.Length);
+                for (int v = 0; v < count; v++)
+                {
+                    int point = control[v];
+                    if (seen[point]) continue;
+                    seen[point] = true;
+                    Vector3 d = delta[v];
+                    Vector3 n = deltaNormals != null && v < deltaNormals.Length ? deltaNormals[v] : Vector3.zero;
+                    if (d.sqrMagnitude < 1e-14f && n.sqrMagnitude < 1e-14f) continue;
+                    indexes.Add(point);
+                    offsets.Add(-d.x * UnitScale);
+                    offsets.Add(d.y * UnitScale);
+                    offsets.Add(d.z * UnitScale);
+                    normals.Add(-n.x);
+                    normals.Add(n.y);
+                    normals.Add(n.z);
+                }
+                long shapeId = newId();
+                geometryCount++;
+                Node geometry = objects.Add("Geometry").Long(shapeId).Str(shapeName + Separator + "Geometry").Str("Shape");
+                geometry.Add("Version").Int(100);
+                geometry.Add("Indexes").Ints(indexes.ToArray());
+                geometry.Add("Vertices").Doubles(offsets.ToArray());
+                geometry.Add("Normals").Doubles(normals.ToArray());
+                Connect(connections, shapeId, channelId);
+            }
+        }
     }
 
     private static void UvElement(Node geometry, int index, string name, Vector2[] uv, List<int> corners)

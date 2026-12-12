@@ -14,7 +14,9 @@ using UnityEngine;
  * メモ
  * ・置き方: Field_Solo1 > Villain などに1つだけ置く。マルチ(Field_Solo1が無効)では存在しないので、instanceはnullのまま
  * ・攻略順(areas)をInspectorで決める(仕様: 生活 → エネルギー → インフラ)
- * ・エリアごとに制限時間(秒)がある(timeLimits。初期値は2分)。エリアが始まった時から数える
+ * ・エリアごとに制限時間(秒)がある(timeLimits。初期値は2分)。タワーから降下して着地した時から数える(Issue #647)
+ *   降下して着地するのを待っている間(CS_TowerDescentController.isDescentPending)は数えない
+ *   ゲーム開始時も、エリアを攻略してタワーへ運ばれている間も、着地するまでは止まっている。降下のコントローラーが無いシーンでは、エリアが始まった時から数える
  * ・エリアが決着する条件(判定はCS_VillainSpawnerが行い、AdvanceAreaを呼ぶ)
  *   ・今のエリアの悪人を全員倒した → 守れた
  *   ・制限時間が切れた時、倒した率(倒した悪人 ÷ 出した悪人)が clearRate 以上 → 守れた(一旦クリア)
@@ -95,7 +97,17 @@ public class CS_SoloAreaProgression : MonoBehaviour
 
     private void Update()
     {
-        if (!isAllResolved) _areaElapsed += Time.deltaTime;
+        if (isAllResolved || IsDescentPending()) return;
+        if (CS_GameStartGate.isHeld) return;   // ゲームが始まるまで(オープニングの間)はエリアの時間を進めない
+
+        _areaElapsed += Time.deltaTime;
+    }
+
+    // タワーから降下して着地するのを待っている間か(この間は制限時間を数えない)
+    private static bool IsDescentPending()
+    {
+        CS_TowerDescentController descent = CS_TowerDescentController.instance;
+        return descent != null && descent.isDescentPending;
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

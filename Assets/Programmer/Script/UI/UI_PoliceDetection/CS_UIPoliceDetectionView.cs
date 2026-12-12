@@ -13,6 +13,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// プレイヤー検知UIを非表示の楕円軌道上へ表示するView。
+/// 警察アイコンに加えて、フクロウ先導中のアイコンも同じ楕円軌道上へ表示する。
 /// </summary>
 public class CS_UIPoliceDetectionView :
     CS_BaseView<CS_UIPoliceDetectionPresenter>
@@ -33,6 +34,13 @@ public class CS_UIPoliceDetectionView :
     [Tooltip("直接視認状態で使用する赤色の△アイコンPrefab")]
     [SerializeField]
     private GameObject _spottedEyeIconPrefab;
+
+    [Header("フクロウUI")]
+
+    [Tooltip("フクロウ先導中かつカメラに写っていないときに表示するアイコンPrefab。" +
+             "警察アイコンと同じく、Prefab内のImageが外側へ向くように回転する")]
+    [SerializeField]
+    private GameObject _owlIconPrefab;
 
     [Header("非表示の楕円軌道")]
 
@@ -56,6 +64,24 @@ public class CS_UIPoliceDetectionView :
 
     private readonly List<string>
         _removeGroupIds = new();
+
+    /// <summary>
+    /// フクロウのアイコン。常に最大1つだけ存在する。
+    /// 初回表示時に生成し、以後は表示/非表示を切り替えて使い回す。
+    /// </summary>
+    private RectTransform _owlIcon;
+
+    /// <summary>
+    /// フクロウのアイコンのうち、向きに合わせて回転させるRectTransform。
+    /// 警察アイコンと同じく、Prefab内のImageを回転させる(人数表示などは回転させない)。
+    /// Imageがなければ、アイコンのルートを回転させる。
+    /// </summary>
+    private RectTransform _owlRotateTarget;
+
+    /// <summary>
+    /// 回転させるRectTransformの、Prefab上の初期回転。
+    /// </summary>
+    private Quaternion _owlBaseRotation = Quaternion.identity;
 
     // =========================================================
     // Presenter
@@ -139,14 +165,154 @@ public class CS_UIPoliceDetectionView :
     }
 
     // =========================================================
-    // 向き
+    // フクロウ描画
     // =========================================================
 
     /// <summary>
-    /// プレイヤー前方にいる警察は△、
-    /// 後方にいる警察は▽になるようにアイコン画像を回転する。
-    /// 人数表示は回転させない。
+    /// フクロウのアイコンを楕円軌道上へ表示する。
+    /// 警察アイコンと同じ位置計算を使う。
+    /// 向きは警察アイコンと同じく、楕円の中心から外側へ向くように回転する。
     /// </summary>
+    /// <param name="angle">
+    /// プレイヤー前方を0とした角度(ラジアン)。
+    /// </param>
+    public void RenderOwl(float angle)
+    {
+        RectTransform owlIcon = GetOrCreateOwlIcon();
+
+        if (owlIcon == null)
+            return;
+
+        if (!owlIcon.gameObject.activeSelf)
+        {
+            owlIcon.gameObject.SetActive(
+                true
+            );
+        }
+
+        // 警察アイコンと同じ楕円軌道上へ配置する。
+        owlIcon.anchoredPosition =
+            new Vector2(
+                Mathf.Sin(angle) *
+                    _ellipseRadiusX,
+
+                Mathf.Cos(angle) *
+                    _ellipseRadiusY
+            );
+
+        // 警察アイコンと同じ向きの計算で、外側へ向くように回転する。
+        ApplyOwlDirection(angle);
+    }
+
+    /// <summary>
+    /// フクロウのアイコンを、楕円の中心から外側へ向くように回転する。
+    /// 計算は警察アイコンのApplyDirectionと同じ。
+    /// </summary>
+    private void ApplyOwlDirection(float angle)
+    {
+        if (_owlRotateTarget == null)
+            return;
+
+        // 位置計算が
+        // X = Sin(angle)
+        // Y = Cos(angle)
+        // なので、angleをZ軸の時計回り方向へ変換する。
+        float directionRotation =
+            -angle * Mathf.Rad2Deg;
+
+        _owlRotateTarget.localRotation =
+            _owlBaseRotation *
+            Quaternion.Euler(
+                0f,
+                0f,
+                directionRotation
+            );
+    }
+
+    /// <summary>
+    /// フクロウのアイコンを非表示にする。
+    /// 先導中でない場合や、カメラに写っている場合に呼ばれる。
+    /// </summary>
+    public void HideOwl()
+    {
+        if (_owlIcon == null)
+            return;
+
+        if (_owlIcon.gameObject.activeSelf)
+        {
+            _owlIcon.gameObject.SetActive(
+                false
+            );
+        }
+    }
+
+    /// <summary>
+    /// フクロウのアイコンを取得する。
+    /// まだ生成していない場合は、Prefabから生成する。
+    /// </summary>
+    private RectTransform GetOrCreateOwlIcon()
+    {
+        if (_owlIcon != null)
+            return _owlIcon;
+
+        if (_iconRoot == null ||
+            _owlIconPrefab == null)
+        {
+            return null;
+        }
+
+        GameObject iconObject =
+            Instantiate(
+                _owlIconPrefab,
+                _iconRoot
+            );
+
+        RectTransform iconRect =
+            iconObject.GetComponent<
+                RectTransform
+            >();
+
+        if (iconRect == null)
+        {
+            Destroy(iconObject);
+            return null;
+        }
+
+        // フクロウのアイコンは操作対象ではないため、
+        // 画面上のクリック判定を邪魔しないようにする。
+        foreach (
+            Graphic graphic
+            in iconObject.GetComponentsInChildren<
+                Graphic
+            >(true))
+        {
+            graphic.raycastTarget =
+                false;
+        }
+
+        _owlIcon = iconRect;
+
+        // 回転させる対象を決める。警察アイコンと同じく、Prefab内のImageを優先する。
+        Image owlImage =
+            iconObject.GetComponentInChildren<
+                Image
+            >(true);
+
+        _owlRotateTarget =
+            owlImage != null
+                ? owlImage.rectTransform
+                : iconRect;
+
+        _owlBaseRotation =
+            _owlRotateTarget.localRotation;
+
+        return _owlIcon;
+    }
+
+    // =========================================================
+    // 向き
+    // =========================================================
+
     /// <summary>
     /// 三角アイコンの先端が、
     /// 楕円の中心から外側へ向くように回転する。
@@ -405,6 +571,17 @@ public class CS_UIPoliceDetectionView :
 
         _removeGroupIds.Clear();
         _activeGroupIds.Clear();
+
+        // フクロウのアイコンも破棄する。
+        if (_owlIcon != null)
+        {
+            Destroy(
+                _owlIcon.gameObject
+            );
+
+            _owlIcon = null;
+            _owlRotateTarget = null;
+        }
     }
 
     // =========================================================

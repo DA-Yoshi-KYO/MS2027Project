@@ -1,0 +1,1325 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>路地プランナー</title>
+<meta name="claude:search" content="ゲームのマップを真上から見た図に、路地を通れるようにする・閉じる・悪人のスペースといった指示を描き込む作業ツール。描いた指示には番号とメモが付き、一覧と一緒に画像で書き出せる。悪人の班の陣形(巡回ルート・隊列・犯罪実行役・見張り)を置いて歩く様子を再生しながら編集したり、チェックやバツなどのスタンプを置いたりできる。上に道具のバー、左に地図、右に今の道具の設定と指示の一覧。地図エディタ、レベルデザインの修正指示書。">
+<style>
+/* 作業台: 上に道具とファイル、左に地図(表示・拡大は地図の上)、右に今の道具の設定と指示の一覧 */
+:root {
+  --bg: #e9e6dd;          /* 作業台 */
+  --panel: #f6f4ee;
+  --ink: #23262d;
+  --muted: #6b6f78;
+  --line: #cfcabd;
+  --accent: #2f5d8a;      /* 選択・操作 */
+  --open: #2f9e5b;        /* 通れるようにする */
+  --close: #c8423b;       /* 閉じる */
+  --space: #d9921c;       /* 悪人のスペース */
+  --font: "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  --mono: "BIZ UDGothic", "Consolas", monospace;
+}
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 13px/1.5 var(--font); display: grid; grid-template-rows: auto 1fr; overflow: hidden; }
+header { display: flex; align-items: center; gap: 14px; padding: 6px 12px; background: var(--ink); color: #f3efe4; flex-wrap: wrap; }
+header h1 { margin: 0; font-size: 15px; font-weight: 700; white-space: nowrap; }
+.tools { display: flex; gap: 2px; padding: 3px; background: #31353e; border-radius: 6px; flex-wrap: wrap; }
+.tool { display: flex; align-items: center; gap: 6px; padding: 6px 9px; border: 0; background: transparent; border-radius: 4px; cursor: pointer; font: inherit; color: #d9d4c6; white-space: nowrap; }
+.tool svg { width: 18px; height: 18px; flex: none; }
+.tool kbd { font: 10px var(--mono); color: #8f8a7d; border: 1px solid #555a64; border-radius: 3px; padding: 0 4px; }
+.tool:hover { background: #3c414b; color: #fff; }
+.tool[aria-pressed="true"] { background: #f6f4ee; color: var(--ink); }
+.tool[aria-pressed="true"] kbd { color: var(--muted); border-color: var(--line); }
+.files { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+.hbtn { padding: 6px 11px; border: 1px solid #555a64; background: transparent; color: #f3efe4; border-radius: 4px; font: inherit; cursor: pointer; white-space: nowrap; }
+.hbtn:hover:not(:disabled) { background: #3c414b; }
+.hbtn.primary { background: #f6f4ee; color: var(--ink); border-color: #f6f4ee; font-weight: 700; }
+.hbtn.primary:hover { background: #fff; }
+.hbtn:disabled { opacity: .4; cursor: default; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; min-height: 0; }
+#stage { position: relative; overflow: hidden; background: #14171c; cursor: crosshair; touch-action: none; }
+#stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#stage.pan { cursor: grab; }
+#stage.panning { cursor: grabbing; }
+/* 地図の上の操作 */
+.layers { position: absolute; left: 10px; top: 10px; background: rgba(246,244,238,.97); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.25); cursor: default; }
+.layers summary { padding: 6px 12px; cursor: pointer; font-weight: 700; list-style: none; user-select: none; }
+.layers summary::before { content: "▸ "; color: var(--muted); }
+.layers[open] summary::before { content: "▾ "; }
+.layers .lbody { display: grid; gap: 4px; padding: 0 12px 10px; }
+.layers .lh { margin: 6px 0 0; font-size: 11px; color: var(--muted); font-weight: 700; }
+.zoom { position: absolute; right: 10px; top: 10px; display: flex; background: rgba(246,244,238,.97); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.25); overflow: hidden; cursor: default; }
+.zoom button { border: 0; border-right: 1px solid var(--line); background: transparent; padding: 6px 10px; font: inherit; color: var(--ink); cursor: pointer; min-width: 34px; }
+.zoom button:last-child { border-right: 0; }
+.zoom button:hover { background: #fff; }
+.status { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 12px; align-items: center; background: rgba(20,23,28,.84); color: #e8e3d5; padding: 5px 10px; border-radius: 4px; font-size: 12px; pointer-events: none; max-width: calc(100% - 20px); }
+.status .coord { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; color: #fff; }
+.toast { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 8px 14px; border-radius: 5px; box-shadow: 0 2px 10px rgba(0,0,0,.35); pointer-events: none; max-width: 80%; }
+.toast.err { background: var(--close); }
+/* 右の欄 */
+aside { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; display: flex; flex-direction: column; }
+section { padding: 12px 14px; border-bottom: 1px solid var(--line); display: grid; gap: 8px; align-content: start; }
+section h2 { margin: 0; font-size: 14px; font-weight: 700; }
+.toolPanel { background: #fffdf8; }
+.toolPanel > .note { margin: 0; }
+.listPanel { border-bottom: 0; flex: 1; }
+.lhead { display: flex; align-items: center; gap: 8px; }
+.lhead h2 { flex: 1; }
+.lhead #count { font-weight: 400; color: var(--muted); font-size: 12px; }
+.foot { margin: 4px 0 0; }
+.tool:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+label.chk { display: flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; }
+input[type=number] { width: 70px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 3px; font: inherit; background: #fff; }
+select { padding: 4px 6px; border: 1px solid var(--line); border-radius: 3px; font: inherit; background: #fff; }
+button.act { padding: 7px 14px; border: 1px solid var(--ink); background: var(--ink); color: #f6f2e7; border-radius: 4px; font: inherit; cursor: pointer; }
+button.sub { padding: 6px 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 4px; font: inherit; cursor: pointer; }
+button.sub:hover:not(:disabled), button.danger:hover:not(:disabled) { border-color: var(--ink); }
+button:disabled { opacity: .45; cursor: default; }
+#list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+#list li { border: 1px solid var(--line); border-left-width: 4px; background: #fff; border-radius: 4px; padding: 8px; display: grid; gap: 6px; }
+#list li.sel { box-shadow: 0 0 0 2px var(--accent); }
+#list .head { display: flex; align-items: center; gap: 8px; }
+#list .num { font-family: var(--mono); font-weight: 700; min-width: 1.6em; }
+#list .kind { font-weight: 700; }
+#list .size { margin-left: auto; color: var(--muted); font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+#list textarea { width: 100%; min-height: 44px; resize: vertical; padding: 5px 6px; border: 1px solid var(--line); border-radius: 3px; font: inherit; }
+#list .btns { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+#list .btns button { padding: 3px 8px; font-size: 12px; }
+button.danger { padding: 6px 10px; border: 1px solid var(--close); background: #fff; color: var(--close); border-radius: 4px; font: inherit; cursor: pointer; }
+button.danger.small { padding: 3px 8px; font-size: 12px; }
+button.danger.solid { background: var(--close); color: #fff; }
+.chk .sw { width: 12px; height: 12px; border-radius: 2px; flex: none; }
+dialog { border: 1px solid var(--line); border-top: 4px solid var(--close); border-radius: 6px; padding: 18px 20px; width: min(420px, 90vw); background: var(--panel); color: var(--ink); font: inherit; }
+dialog.plain { border-top-color: var(--ink); }
+dialog::backdrop { background: rgba(20,23,28,.55); }
+dialog h2 { margin: 0 0 12px; font-size: 16px; }
+dialog p { margin: 0 0 8px; }
+dialog .row { justify-content: flex-end; margin-top: 14px; }
+dialog .field { display: grid; grid-template-columns: 4em 1fr; align-items: center; gap: 8px; margin-bottom: 10px; }
+dialog .field input, dialog .field select { width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 3px; font: inherit; background: #fff; }
+.empty { color: var(--muted); margin: 0; }
+.note { color: var(--muted); font-size: 12px; }
+/* スタンプ */
+#stampPanel { display: grid; gap: 8px; justify-items: start; }
+.stamps { display: flex; flex-wrap: wrap; gap: 6px; }
+.stampBtn { padding: 3px; border: 1px solid var(--line); border-radius: 4px; background: #fff; cursor: pointer; line-height: 0; }
+.stampBtn[aria-pressed="true"] { border-color: #2f5d8a; box-shadow: 0 0 0 2px #2f5d8a inset; }
+/* 悪人の陣形 */
+#formPanel { display: grid; gap: 8px; }
+#formPanel h3 { margin: 4px 0 0; font-size: 13px; }
+#formPanel .fnum { display: inline-flex; align-items: center; gap: 4px; }
+#formPanel .fnum input { width: 64px; }
+#formPanel button.on { background: var(--ink); color: #f6f2e7; border-color: var(--ink); }
+#formPanel .fhead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#formPanel .fhead input { flex: 1; min-width: 0; padding: 4px 6px; border: 1px solid var(--line); border-radius: 3px; font: inherit; }
+#formPanel .fwarn { margin: 0; padding: 6px 8px; border-left: 4px solid #e0241b; background: #fdeceb; color: #8c1a14; font-size: 12px; }
+#formPanel .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+#formPanel .chip { padding: 4px 8px; border: 1px solid var(--line); border-left: 4px solid var(--c, var(--ink)); background: #fff; border-radius: 3px; font: inherit; font-size: 12px; cursor: pointer; color: var(--ink); }
+#formPanel .chip.on { box-shadow: 0 0 0 2px var(--accent); }
+#formPanel .fbox { border: 1px solid var(--line); background: #fff; border-radius: 4px; padding: 8px; display: grid; gap: 6px; }
+#formPanel .fbox textarea { width: 100%; min-height: 54px; resize: vertical; padding: 5px 6px; border: 1px solid var(--line); border-radius: 3px; font: inherit; }
+#formPanel .plist { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+#formPanel .plist li { border: 1px solid var(--line); border-radius: 3px; padding: 4px 6px; display: grid; gap: 4px; }
+#formPanel .plist li.on { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+#formPanel .flist { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+#formPanel .flist li { display: grid; }
+#formPanel button.link { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: var(--accent); cursor: pointer; text-align: left; }
+#formPanel .row.act select { width: 110px; }
+/* 道具の名前は狭い時は隠す(アイコンと番号だけ) */
+@media (max-width: 1180px) { .tool span { display: none; } }
+@media (max-width: 760px) { body { overflow: auto; } main { grid-template-columns: 1fr; grid-template-rows: 60vh auto; } aside { border-left: 0; border-top: 1px solid var(--line); } .status #hint { display: none; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>路地プランナー</h1>
+  <div class="tools" role="group" aria-label="道具">
+    <button class="tool" id="t-select" data-tool="select" aria-pressed="true" title="選ぶ・動かす (1)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.5l10 8-4.6.6 2.6 5.4-2 1-2.6-5.5L5 15z" fill="currentColor"/></svg><span>選ぶ</span><kbd>1</kbd></button>
+    <button class="tool" id="t-open" data-tool="open" aria-pressed="false" title="通れるようにする (2)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 15c4 0 5-10 14-10" stroke="var(--open)" stroke-width="4.5" fill="none" stroke-linecap="round"/></svg><span>通れるように</span><kbd>2</kbd></button>
+    <button class="tool" id="t-close" data-tool="close" aria-pressed="false" title="路地を閉じる (3)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12" stroke="var(--close)" stroke-width="5" stroke-linecap="round"/></svg><span>閉じる</span><kbd>3</kbd></button>
+    <button class="tool" id="t-space" data-tool="space" aria-pressed="false" title="悪人のスペース (4)"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="5" width="13" height="10" rx="1" fill="#f3cf8d" stroke="var(--space)" stroke-width="2"/></svg><span>スペース</span><kbd>4</kbd></button>
+    <button class="tool" id="t-formation" data-tool="formation" aria-pressed="false" title="悪人の陣形 (5)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 15L10 6l6 9" stroke="#d6453b" stroke-width="1.6" fill="none" stroke-dasharray="2 2"/><circle cx="10" cy="6" r="3" fill="#d6453b"/><circle cx="4.5" cy="15" r="2.4" fill="none" stroke="#d6453b" stroke-width="1.6"/><circle cx="15.5" cy="15" r="2.4" fill="none" stroke="#d6453b" stroke-width="1.6"/></svg><span>陣形</span><kbd>5</kbd></button>
+    <button class="tool" id="t-stamp" data-tool="stamp" aria-pressed="false" title="スタンプ (6)"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="#fff" stroke="var(--open)" stroke-width="2"/><path d="M6.5 10l2.5 2.6 4.6-5" stroke="var(--open)" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>スタンプ</span><kbd>6</kbd></button>
+  </div>
+  <div class="files">
+    <button class="hbtn" id="undoBtn" title="元に戻す (Ctrl+Z)" disabled>↶ 元に戻す</button>
+    <button class="hbtn" id="openBtn">開く</button>
+    <button class="hbtn" id="save">保存</button>
+    <button class="hbtn primary" id="exportOpen">画像で書き出す</button>
+    <input type="file" id="openFile" accept=".json,application/json" hidden>
+  </div>
+</header>
+<main>
+  <div id="stage" aria-label="マップ">
+    <canvas id="cv"></canvas>
+    <details class="layers" id="layers">
+      <summary>表示</summary>
+      <div class="lbody">
+        <p class="lh">置いた物</p>
+        <label class="chk"><input type="checkbox" data-show="open" checked><span class="sw" style="background:var(--open)"></span>通れるようにする</label>
+        <label class="chk"><input type="checkbox" data-show="close" checked><span class="sw" style="background:var(--close)"></span>路地を閉じる</label>
+        <label class="chk"><input type="checkbox" data-show="space" checked><span class="sw" style="background:var(--space)"></span>悪人のスペース</label>
+        <label class="chk"><input type="checkbox" id="f-show" checked><span class="sw" style="background:#d6453b;border-radius:50%"></span>作った陣形</label>
+        <label class="chk"><input type="checkbox" id="s-show" checked><span class="sw" style="background:#fff;border:2px solid var(--open);border-radius:50%"></span>スタンプ</label>
+        <p class="lh">地図</p>
+        <label class="chk"><input type="checkbox" id="l-villain" checked>今の悪人</label>
+        <label class="chk"><input type="checkbox" id="l-police" checked>警察の巡回</label>
+        <label class="chk"><input type="checkbox" id="l-sector" checked>エリアの境目</label>
+        <label class="chk"><input type="checkbox" id="l-grid" checked>目盛り</label>
+      </div>
+    </details>
+    <div class="zoom" role="group" aria-label="地図の表示範囲">
+      <button id="zoomIn" title="拡大" aria-label="拡大">＋</button>
+      <button id="zoomOut" title="縮小" aria-label="縮小">－</button>
+      <button id="fit-life" title="生活区域を表示">生活区域</button>
+      <button id="fit-all" title="マップ全体を表示">全体</button>
+    </div>
+    <div class="status"><span class="coord" id="coord">x — / z —</span><span id="hint">ホイールで拡大・縮小 ・ 右ドラッグかスペース＋ドラッグで移動</span></div>
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  </div>
+  <aside>
+    <section class="toolPanel">
+      <h2 id="toolTitle">選ぶ・動かす</h2>
+      <p class="note" id="toolNote"></p>
+      <div class="row" id="widthRow" hidden>
+        <label for="width">通路の幅</label><input type="number" id="width" min="1" max="20" step="0.5" value="3"><span>m</span>
+      </div>
+      <div class="row" id="selRow">
+        <button class="danger" id="delSel" disabled>選んだ形を消す</button>
+      </div>
+      <div id="stampSection" hidden><div id="stampPanel"></div></div>
+      <div id="formSection" hidden><div id="formPanel"></div></div>
+    </section>
+    <section class="listPanel">
+      <div class="lhead">
+        <h2>指示の一覧 <span id="count"></span></h2>
+        <button class="danger small" id="delAll" disabled>全部消す…</button>
+      </div>
+      <ul id="list"></ul>
+      <p class="empty" id="empty">まだ指示はありません。上の「通れるように」「閉じる」「スペース」を選んで、地図の上をドラッグしてください。重なる・触れる同じ種類の形は、1つの指示にまとまります。</p>
+      <p class="note foot">作業はこのブラウザにも自動で残ります。別のPCへ渡す時や Unity に読み込む時は「保存」のファイルを使ってください。</p>
+    </section>
+  </aside>
+</main>
+<dialog id="exportDlg" aria-labelledby="exportTitle" class="plain">
+  <h2 id="exportTitle">画像で書き出す</h2>
+  <div class="field"><label for="exTitle">見出し</label><input id="exTitle" value="路地の修正指示"></div>
+  <div class="field"><label for="exRange">範囲</label>
+    <select id="exRange">
+      <option value="marks">指示がある所</option>
+      <option value="view">今の画面</option>
+      <option value="life">生活区域</option>
+      <option value="all">マップ全体</option>
+    </select>
+  </div>
+  <p class="note">表示している物だけが画像に入ります（左上の「表示」で切り替え）。右側に凡例と、指示・陣形の一覧とメモが付きます。</p>
+  <div class="row"><button class="sub" id="exportNo">やめる</button><button class="act" id="export">書き出す</button></div>
+</dialog>
+<dialog id="clearDlg" aria-labelledby="clearTitle">
+  <h2 id="clearTitle">置いた道具を全部消しますか？</h2>
+  <p id="clearText"></p>
+  <p class="note">残しておきたい時は、先に「保存」をしてください。消した直後なら Ctrl+Z で戻せます（ページを閉じると戻せません）。</p>
+  <div class="row"><button class="sub" id="clearNo" autofocus>やめる</button><button class="danger solid" id="clearYes">全部消す</button></div>
+</dialog>
+<script>
+// ===== データ(build.jsが埋め込む) =====
+const MAP_SRC = "__MAP__";
+const OVERLAY = __OVERLAY__;
+const B = OVERLAY.bounds;           // x0, z0, size(m), px
+const KIND = {
+  open:  { name: "通れるようにする", color: "#2f9e5b", fill: "#9fd9b5", desc: "プレイヤーが通れるようにする" },
+  close: { name: "路地を閉じる",     color: "#c8423b", fill: "#eba7a2", desc: "通れないようにふさぐ" },
+  space: { name: "悪人のスペース",   color: "#d9921c", fill: "#f3cf8d", desc: "悪人を置く場所を作る" },
+};
+const STORE_KEY = "alley-planner-work-v1";
+
+// ===== 状態 =====
+// marks: 描いた形1つ1つ(線または四角)。重なる・触れる同じ種類の形は、まとめて1つの指示として扱う
+// memos: 指示のメモ。指示の一番古い形のidをキーにする(まとまる・分かれると付け替える)
+let marks = [];        // {id, type, a:[x,z], b:[x,z], width}
+let memos = {};
+let picked = [];       // 選んでいる形(範囲選択では複数)
+let selected = null;   // 1つだけ選んでいる時の形(端のつまみを出す)
+const shown = { open: true, close: true, space: true };   // 種類ごとの表示
+function pick(parts) {
+  picked = parts; selected = parts.length === 1 ? parts[0] : null;
+  const b = document.getElementById("delSel"); b.disabled = !parts.length; b.textContent = parts.length > 1 ? `選んだ形を消す（${parts.length}）` : "選んだ形を消す";
+}
+let tool = "select";
+const undo = [];
+const view = { s: 1, ox: 0, oy: 0 };   // ワールド座標から画面への変換は toScreen
+const img = new Image();
+const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+const stage = document.getElementById("stage");
+const FONT = () => getComputedStyle(document.body).fontFamily;
+
+// ===== 座標 =====
+const DIR = -1;   // 地図の向き: -1 = 180度回した向き(zは下が+) / 1 = 元の向き(zは上が+)。保存する座標は変わらない
+const toScreen = (v, x, z) => [x * v.s * DIR + v.ox, -z * v.s * DIR + v.oy];
+const toWorld = (sx, sy) => [(sx - view.ox) / view.s * DIR, -(sy - view.oy) / view.s * DIR];
+// 四角の画面での位置(左上のx, y, 幅, 高さ)
+function screenRect(S, p) { const a = S(...p.a), b = S(...p.b); return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])]; }
+function fit(x0, z0, x1, z1) {
+  const w = stage.clientWidth, h = stage.clientHeight, pad = 30;
+  view.s = Math.min((w - pad * 2) / (x1 - x0), (h - pad * 2) / (z1 - z0));
+  view.ox = w / 2 - (x0 + x1) / 2 * view.s * DIR;
+  view.oy = h / 2 + (z0 + z1) / 2 * view.s * DIR;
+  draw();
+}
+const LIFE = [40, -320, 320, 170];
+const r1 = v => Math.round(v * 10) / 10;
+
+// ===== 形の計算 =====
+const len = m => Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]);
+const center = m => [(m.a[0] + m.b[0]) / 2, (m.a[1] + m.b[1]) / 2];
+const box = m => [Math.min(m.a[0], m.b[0]), Math.min(m.a[1], m.b[1]), Math.max(m.a[0], m.b[0]), Math.max(m.a[1], m.b[1])];
+function pointSeg(p, a, b) {
+  const abx = b[0] - a[0], abz = b[1] - a[1], l2 = abx * abx + abz * abz;
+  const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * abx + (p[1] - a[1]) * abz) / l2)) : 0;
+  return Math.hypot(p[0] - a[0] - abx * t, p[1] - a[1] - abz * t);
+}
+function segSeg(a, b, c, d) {
+  const cr = (o, p, q) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
+  if (cr(a, b, c) * cr(a, b, d) < 0 && cr(c, d, a) * cr(c, d, b) < 0) return 0;
+  return Math.min(pointSeg(a, c, d), pointSeg(b, c, d), pointSeg(c, a, b), pointSeg(d, a, b));
+}
+// 同じ指示にまとめるか(同じ種類で、帯どうし・四角どうしが重なる・触れる)
+function touches(p, q) {
+  if (p.type !== q.type) return false;
+  if (p.type === "space") {
+    const [a0, b0, a1, b1] = box(p), [c0, d0, c1, d1] = box(q), t = 0.3;
+    return a0 <= c1 + t && c0 <= a1 + t && b0 <= d1 + t && d0 <= b1 + t;
+  }
+  return segSeg(p.a, p.b, q.a, q.b) <= ((+p.width || 3) + (+q.width || 3)) / 2 + 0.1;
+}
+// 指示(まとまり)を求める。番号は一番古い形の順
+function computeGroups() {
+  const parent = marks.map((_, i) => i);
+  const find = i => parent[i] === i ? i : (parent[i] = find(parent[i]));
+  for (let i = 0; i < marks.length; i++) for (let j = i + 1; j < marks.length; j++) if (touches(marks[i], marks[j])) parent[find(j)] = find(i);
+  const map = new Map();
+  marks.forEach((m, i) => { const r = find(i); if (!map.has(r)) map.set(r, []); map.get(r).push(m); });
+  const groups = [...map.values()].sort((g, h) => marks.indexOf(g[0]) - marks.indexOf(h[0])).map(parts => ({ id: parts[0].id, type: parts[0].type, parts }));
+  // メモの付け替え(まとまった時は合わせる)
+  const next = {};
+  for (const g of groups) {
+    const texts = []; for (const p of g.parts) { const t = (memos[p.id] || "").trim(); if (t && !texts.includes(t)) texts.push(t); }
+    if (texts.length) next[g.id] = texts.join("\n");
+  }
+  memos = next;
+  groups.forEach((g, i) => { g.num = i + 1; g.memo = memos[g.id] || ""; });
+  return groups;
+}
+// 範囲(ワールド座標の四角)に少しでも入っているか
+function inRange(m, [x0, z0, x1, z1]) {
+  const [a, b, c, d] = box(m);
+  if (m.type === "space") return a <= x1 && c >= x0 && b <= z1 && d >= z0;
+  if (m.a[0] >= x0 && m.a[0] <= x1 && m.a[1] >= z0 && m.a[1] <= z1) return true;
+  const q = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+  return q.some((p, i) => segSeg(m.a, m.b, p, q[(i + 1) % 4]) <= (+m.width || 3) / 2);
+}
+function groupBox(g) {
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (const p of g.parts) { const pad = p.type === "space" ? 0 : (+p.width || 3) / 2; const [a, b, c, d] = box(p); x0 = Math.min(x0, a - pad); z0 = Math.min(z0, b - pad); x1 = Math.max(x1, c + pad); z1 = Math.max(z1, d + pad); }
+  return [x0, z0, x1, z1];
+}
+function groupArea(g) {
+  // 四角が重なる分を数えないよう、0.5mの格子で数える
+  const [x0, z0, x1, z1] = groupBox(g); let n = 0;
+  for (let x = x0 + 0.25; x < x1; x += 0.5) for (let z = z0 + 0.25; z < z1; z += 0.5) if (g.parts.some(p => { const [a, b, c, d] = box(p); return x >= a && x <= c && z >= b && z <= d; })) n++;
+  return n * 0.25;
+}
+function sizeText(g) {
+  if (g.type === "space") { const [x0, z0, x1, z1] = groupBox(g); const area = groupArea(g); return `${(x1 - x0).toFixed(1)}×${(z1 - z0).toFixed(1)}m・広さ${area.toFixed(0)}m²`; }
+  const total = g.parts.reduce((s, p) => s + len(p), 0);
+  const ws = [...new Set(g.parts.map(p => (+p.width || 3).toFixed(1)))];
+  return `長さ${total.toFixed(1)}m・幅${ws.join("/")}m` + (g.parts.length > 1 ? `（${g.parts.length}本）` : "");
+}
+// 番号を出す所: 一番大きい形の中心
+function labelPoint(g) {
+  let best = g.parts[0], bv = -1;
+  for (const p of g.parts) { const v = p.type === "space" ? Math.abs((p.b[0] - p.a[0]) * (p.b[1] - p.a[1])) : len(p); if (v > bv) { bv = v; best = p; } }
+  return center(best);
+}
+
+// ===== 保存 =====
+function persist() { try { localStorage.setItem(STORE_KEY, JSON.stringify({ marks, memos, forms, stamps, title: exTitle.value })); } catch (e) {} }
+function restore() {
+  try {
+    const d = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+    if (!d || !Array.isArray(d.marks)) return;
+    marks = d.marks.filter(validMark).map(m => ({ id: m.id || newId(), type: m.type, a: m.a, b: m.b, width: m.width ?? 3 }));
+    memos = d.memos || {};
+    for (const m of d.marks) if (m.memo && m.id && !memos[m.id]) memos[m.id] = m.memo;   // 古い形式(形ごとのメモ)
+    if (d.title) exTitle.value = d.title;
+    if (Array.isArray(d.forms)) forms = d.forms.filter(f => f && f.id && validForm(f));
+    if (Array.isArray(d.stamps)) stamps = d.stamps.filter(validStamp).map(importStamp);
+  } catch (e) {}
+}
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+function validMark(m) { return m && KIND[m.type] && Array.isArray(m.a) && Array.isArray(m.b) && m.a.length === 2 && m.b.length === 2 && m.a.concat(m.b).every(Number.isFinite); }
+function pushUndo() { undo.push(JSON.stringify({ marks, memos, forms, stamps })); if (undo.length > 100) undo.shift(); undoBtn.disabled = false; }
+const undoBtn = document.getElementById("undoBtn");
+function doUndo() { const prev = undo.pop(); if (prev) { undoTo(prev); changed(); fRender(); } undoBtn.disabled = !undo.length; }
+function undoTo(prev) { const d = JSON.parse(prev); marks = d.marks; memos = d.memos; if (d.forms) forms = d.forms; if (d.stamps) stamps = d.stamps; if (fsel && !selForm()) fsel = null; if (stampSel && !stamps.some(o => o.id === stampSel)) stampSel = null; renderStampPanel(); pick([]); }
+let groups = [];
+function changed() { undoBtn.disabled = !undo.length; groups = computeGroups(); document.getElementById("delAll").disabled = !marks.length; persist(); renderList(); draw(); }
+
+// ===== 描画(画面と書き出しで共通) =====
+const layer = document.createElement("canvas"), lc = layer.getContext("2d");
+function drawScene(c, v, opts) {
+  const S = (x, z) => toScreen(v, x, z);
+  const dpr = opts.dpr || 1, W = c.canvas.width / dpr, H = c.canvas.height / dpr;
+  c.fillStyle = "#14171c"; c.fillRect(0, 0, W, H);
+  // 地図
+  const [mx, my] = S(B.x0 + B.size / 2, B.z0 + B.size / 2), ms = B.size * v.s;
+  c.imageSmoothingEnabled = v.s < 4;
+  if (img.complete && img.naturalWidth) { c.save(); c.translate(mx, my); c.scale(DIR, DIR); c.drawImage(img, -ms / 2, -ms / 2, ms, ms); c.restore(); }
+  c.imageSmoothingEnabled = true;
+  const font = FONT();
+  // 目盛り(10m・50m)
+  if (opts.grid) {
+    const xs = [-v.ox / v.s * DIR, (W - v.ox) / v.s * DIR], zs = [v.oy / v.s * DIR, -(H - v.oy) / v.s * DIR];
+    const wx0 = Math.min(...xs), wx1 = Math.max(...xs), wz0 = Math.min(...zs), wz1 = Math.max(...zs);
+    const step = v.s > 4 ? 10 : 50;
+    c.lineWidth = 1;
+    for (let x = Math.ceil(wx0 / step) * step; x <= wx1; x += step) { const [sx] = S(x, 0); c.strokeStyle = x % 50 === 0 ? "rgba(47,93,138,.38)" : "rgba(47,93,138,.16)"; c.beginPath(); c.moveTo(sx + .5, 0); c.lineTo(sx + .5, H); c.stroke(); }
+    for (let z = Math.ceil(wz0 / step) * step; z <= wz1; z += step) { const [, sy] = S(0, z); c.strokeStyle = z % 50 === 0 ? "rgba(47,93,138,.38)" : "rgba(47,93,138,.16)"; c.beginPath(); c.moveTo(0, sy + .5); c.lineTo(W, sy + .5); c.stroke(); }
+    c.fillStyle = "rgba(35,38,45,.75)"; c.font = "11px " + font;
+    for (let x = Math.ceil(wx0 / 50) * 50; x <= wx1; x += 50) { const [sx] = S(x, 0); c.fillText("x " + x, sx + 3, 12); }
+    for (let z = Math.ceil(wz0 / 50) * 50; z <= wz1; z += 50) { const [, sy] = S(0, z); c.fillText("z " + z, 3, sy - 3); }
+  }
+  // エリアの境目
+  if (opts.sector) {
+    c.strokeStyle = "rgba(35,38,45,.55)"; c.setLineDash([8, 6]); c.lineWidth = 1.5;
+    const [ox, oy] = S(0, 0);
+    for (const s of OVERLAY.sectors) { const a = s.start * Math.PI / 180, [ex, ey] = S(Math.sin(a) * 500, Math.cos(a) * 500); c.beginPath(); c.moveTo(ox, oy); c.lineTo(ex, ey); c.stroke(); }
+    c.setLineDash([]);
+    c.fillStyle = "rgba(35,38,45,.7)"; c.font = "bold 13px " + font;
+    OVERLAY.sectors.forEach((s, i) => { const nx = OVERLAY.sectors[(i + 1) % 3].start + (i === 2 ? 360 : 0), mid = (s.start + nx) / 2 * Math.PI / 180, [lx, ly] = S(Math.sin(mid) * 240, Math.cos(mid) * 240); c.fillText(s.name, lx - 30, ly); });
+  }
+  // 警察の巡回
+  if (opts.police) {
+    for (const r of OVERLAY.police) {
+      c.beginPath(); r.pts.forEach((p, i) => { const [x, y] = S(p[0], p[1]); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.closePath();
+      c.strokeStyle = "rgba(40,120,200,.22)"; c.lineWidth = Math.max(2, r.view * 2 * v.s); c.lineJoin = "round"; c.stroke();
+      c.strokeStyle = "rgba(30,100,190,.9)"; c.lineWidth = 1.5; c.stroke();
+    }
+  }
+  // 今の悪人(陣形のデータが無い時だけ点で描く)
+  if (opts.villain && !PAT.length) {
+    const rad = Math.max(1.6, 0.6 * v.s);
+    for (const g of OVERLAY.villains) for (const m of g.members) {
+      const [x, y] = S(m[0], m[1]);
+      c.fillStyle = m[2] === "見張り" ? "#8a55d6" : m[2] === "巡回" ? "#d6453b" : "#b8860b";
+      c.beginPath(); c.arc(x, y, rad, 0, Math.PI * 2); c.fill();
+    }
+  }
+  // 指示(まとまりごと)
+  const visible = groups.filter(g => shown[g.type]);
+  const list = opts.draft ? [...visible, { id: "draft", type: opts.draft.type, parts: [opts.draft], num: groups.length + 1, draft: true }] : visible;
+  for (const g of list) drawGroup(c, S, v, g, W, H, dpr);
+  // 選んでいる形の輪郭
+  for (const p of opts.picked || []) outlinePart(c, S, v, p);
+  for (const g of list) drawLabel(c, S, g, font);
+  // 悪人の陣形(今の陣形・作った陣形)
+  drawFormLayer(c, S, v, opts);
+  // スタンプ(大きさは拡大・縮小に関係なく一定)
+  drawStampLayer(c, S, opts);
+  // 選んでいる形の端のつまみ(ドラッグで大きさ・向きを変える)
+  if (opts.selected && opts.handles) for (const h of handlesOf(opts.selected)) {
+    const [x, y] = S(h.x, h.z);
+    c.fillStyle = "#fff"; c.strokeStyle = "#2f5d8a"; c.lineWidth = 2;
+    c.fillRect(x - 5, y - 5, 10, 10); c.strokeRect(x - 5, y - 5, 10, 10);
+  }
+}
+// 形の端のつまみ: 線は両端(a・b)、四角は4つの角
+function handlesOf(p) {
+  if (p.type !== "space") return [{ key: "a", x: p.a[0], z: p.a[1] }, { key: "b", x: p.b[0], z: p.b[1] }];
+  const [x0, z0, x1, z1] = box(p);
+  return [{ key: "x0z0", x: x0, z: z0 }, { key: "x1z0", x: x1, z: z0 }, { key: "x1z1", x: x1, z: z1 }, { key: "x0z1", x: x0, z: z1 }];
+}
+function hitHandle(sx, sy) {
+  if (!selected) return null;
+  for (const h of handlesOf(selected)) {
+    const [hx, hy] = toScreen(view, h.x, h.z);
+    if (Math.abs(sx - hx) <= 8 && Math.abs(sy - hy) <= 8) return h;
+  }
+  return null;
+}
+// つまみを動かす(四角は向かいの角を固定して大きさを変える)
+function moveHandle(p, key, wx, wz) {
+  if (p.type !== "space") { p[key] = [r1(wx), r1(wz)]; return; }
+  let [x0, z0, x1, z1] = box(p);
+  if (key.includes("x0")) x0 = r1(wx); else x1 = r1(wx);
+  if (key.includes("z0")) z0 = r1(wz); else z1 = r1(wz);
+  p.a = [x0, z0]; p.b = [x1, z1];
+}
+function drawGroup(c, S, v, g, W, H, dpr) {
+  const k = KIND[g.type];
+  // 1つの形として描く: 別の画用紙に縁(濃い色)→中(薄い色)を重ねてから、半透明で地図に重ねる(重なった所が濃くならない)
+  layer.width = Math.round(W * dpr); layer.height = Math.round(H * dpr);
+  lc.setTransform(dpr, 0, 0, dpr, 0, 0);
+  lc.clearRect(0, 0, W, H);
+  if (g.type === "space") {
+    const rects = g.parts.map(p => screenRect(S, p));
+    lc.fillStyle = k.color; for (const r of rects) lc.fillRect(r[0] - 2, r[1] - 2, r[2] + 4, r[3] + 4);
+    lc.fillStyle = k.fill; for (const r of rects) lc.fillRect(...r);
+    // 斜線
+    lc.save(); lc.beginPath(); for (const r of rects) lc.rect(...r); lc.clip();
+    lc.strokeStyle = "rgba(217,146,28,.55)"; lc.lineWidth = 1;
+    const xs = rects.flatMap(r => [r[0], r[0] + r[2]]), ys = rects.flatMap(r => [r[1], r[1] + r[3]]);
+    const bx0 = Math.min(...xs), bx1 = Math.max(...xs), by0 = Math.min(...ys), by1 = Math.max(...ys);
+    for (let t = bx0 - (by1 - by0); t < bx1; t += 8) { lc.beginPath(); lc.moveTo(t, by1); lc.lineTo(t + (by1 - by0), by0); lc.stroke(); }
+    lc.restore();
+  } else {
+    lc.lineCap = "round"; lc.lineJoin = "round";
+    const segs = g.parts.map(p => ({ p, a: S(p.a[0], p.a[1]), b: S(p.b[0], p.b[1]), w: Math.max(3, (+p.width || 3) * v.s) }));
+    lc.strokeStyle = k.color; for (const s of segs) { lc.lineWidth = s.w + 4; lc.beginPath(); lc.moveTo(...s.a); lc.lineTo(...s.b); lc.stroke(); }
+    lc.strokeStyle = k.fill; for (const s of segs) { lc.lineWidth = s.w; lc.beginPath(); lc.moveTo(...s.a); lc.lineTo(...s.b); lc.stroke(); }
+    if (g.type === "close") {
+      // ふさぐ印(×)
+      lc.strokeStyle = k.color; lc.lineWidth = 2;
+      for (const s of segs) {
+        const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]), n = Math.max(1, Math.floor(L / Math.max(14, s.w * 1.2)));
+        for (let i = 0; i < n; i++) { const t = (i + .5) / n, cx = s.a[0] + (s.b[0] - s.a[0]) * t, cy = s.a[1] + (s.b[1] - s.a[1]) * t, r = Math.min(s.w, 16) * .35; lc.beginPath(); lc.moveTo(cx - r, cy - r); lc.lineTo(cx + r, cy + r); lc.moveTo(cx + r, cy - r); lc.lineTo(cx - r, cy + r); lc.stroke(); }
+      }
+    } else {
+      // 通れる向きの矢印: どこにもつながっていない端だけ
+      lc.fillStyle = k.color;
+      for (const s of segs) for (const [end, other] of [[s.b, s.a], [s.a, s.b]]) {
+        const wEnd = end === s.b ? s.p.b : s.p.a;
+        const joined = g.parts.some(q => q !== s.p && pointSeg(wEnd, q.a, q.b) <= (+q.width || 3) / 2 + 0.3);
+        if (joined) continue;
+        const L = Math.hypot(end[0] - other[0], end[1] - other[1]) || 1, ux = (end[0] - other[0]) / L, uy = (end[1] - other[1]) / L, nx = -uy, ny = ux, h = Math.min(11, s.w * .7);
+        const tip = [end[0] + ux * (s.w / 2 + h * .2), end[1] + uy * (s.w / 2 + h * .2)];
+        lc.beginPath(); lc.moveTo(tip[0] + ux * h, tip[1] + uy * h); lc.lineTo(tip[0] - nx * h * .8, tip[1] - ny * h * .8); lc.lineTo(tip[0] + nx * h * .8, tip[1] + ny * h * .8); lc.closePath(); lc.fill();
+      }
+    }
+  }
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = g.draft ? .55 : .78; c.drawImage(layer, 0, 0); c.restore();
+}
+function outlinePart(c, S, v, p) {
+  c.save(); c.strokeStyle = "#2f5d8a"; c.lineWidth = 2; c.setLineDash([5, 3]);
+  if (p.type === "space") { const [x, y, w, h] = screenRect(S, p); c.strokeRect(x - 4, y - 4, w + 8, h + 8); }
+  else { const w = Math.max(3, (+p.width || 3) * v.s) + 10; c.lineWidth = 2; c.lineCap = "round"; const a = S(p.a[0], p.a[1]), b = S(p.b[0], p.b[1]); const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / L * w / 2, ny = (b[0] - a[0]) / L * w / 2; c.beginPath(); c.moveTo(a[0] + nx, a[1] + ny); c.lineTo(b[0] + nx, b[1] + ny); c.moveTo(a[0] - nx, a[1] - ny); c.lineTo(b[0] - nx, b[1] - ny); c.stroke(); }
+  c.restore();
+}
+function drawLabel(c, S, g, font) {
+  const [cx, cy] = S(...labelPoint(g));
+  const label = String(g.num), col = KIND[g.type].color;
+  c.font = "bold 12px " + font;
+  const tw = c.measureText(label).width + 10;
+  c.fillStyle = g.draft ? "rgba(35,38,45,.7)" : "#23262d";
+  c.beginPath(); if (c.roundRect) c.roundRect(cx - tw / 2, cy - 9, tw, 18, 9); else c.rect(cx - tw / 2, cy - 9, tw, 18); c.fill();
+  c.strokeStyle = col; c.lineWidth = 2; c.stroke();
+  c.fillStyle = "#fff"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(label, cx, cy + .5);
+  c.textAlign = "left"; c.textBaseline = "alphabetic";
+  if (g.draft) {
+    const t = sizeText(g); c.font = "12px " + font; c.fillStyle = "#fff"; c.strokeStyle = "rgba(0,0,0,.7)"; c.lineWidth = 3;
+    c.strokeText(t, cx + tw / 2 + 6, cy + 4); c.fillText(t, cx + tw / 2 + 6, cy + 4);
+  }
+}
+
+let draft = null, drag = null, spaceDown = false;
+function draw() {
+  const dpr = window.devicePixelRatio || 1, w = stage.clientWidth, h = stage.clientHeight;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawScene(ctx, view, { dpr, grid: lGrid.checked, sector: lSector.checked, police: lPolice.checked, villain: lVillain.checked, picked, selected, draft, handles: !draft && tool !== "formation", forms: showForms.checked, fsel, stamps: showStamps.checked, stampSel });
+  // 範囲選択の枠
+  if (drag && drag.kind === "range") {
+    const x = Math.min(drag.sx, drag.ex), y = Math.min(drag.sy, drag.ey), rw = Math.abs(drag.ex - drag.sx), rh = Math.abs(drag.ey - drag.sy);
+    ctx.fillStyle = "rgba(47,93,138,.16)"; ctx.fillRect(x, y, rw, rh);
+    ctx.strokeStyle = "#2f5d8a"; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.strokeRect(x, y, rw, rh); ctx.setLineDash([]);
+  }
+}
+
+// ===== 一覧 =====
+const listEl = document.getElementById("list");
+const groupOf = p => groups.find(g => g.parts.includes(p));
+// ドラッグ中は、一覧の大きさの表示だけを書き換える(メモの入力を邪魔しない)
+function renderSize(p) {
+  const g = groupOf(p); if (!g) return;
+  const li = document.getElementById("memo-" + g.id)?.closest("li");
+  const el = li && li.querySelector(".size");
+  if (el) el.textContent = sizeText(g);
+}
+function renderList() {
+  listEl.textContent = "";
+  const visible = groups.filter(g => shown[g.type]);   // 非表示の種類は、一覧(メモ)にも出さない
+  document.getElementById("empty").hidden = groups.length > 0;
+  document.getElementById("count").textContent = !groups.length ? "" : visible.length < groups.length ? `（${groups.length}件中 ${visible.length}件を表示）` : `（${groups.length}）`;
+  const selGroups = new Set(picked.map(groupOf));
+  for (const g of visible) {
+    const li = document.createElement("li");
+    li.style.borderLeftColor = KIND[g.type].color;
+    li.classList.toggle("sel", selGroups.has(g));
+    const head = document.createElement("div"); head.className = "head";
+    const num = document.createElement("span"); num.className = "num"; num.textContent = g.num;
+    const kind = document.createElement("span"); kind.className = "kind"; kind.textContent = KIND[g.type].name; kind.style.color = KIND[g.type].color;
+    const size = document.createElement("span"); size.className = "size"; size.textContent = sizeText(g);
+    head.append(num, kind, size);
+    const memo = document.createElement("textarea"); memo.id = "memo-" + g.id; memo.placeholder = "デザイナーへのメモ（例: 幅を4mに広げる / ここに5人並べる）"; memo.value = g.memo;
+    memo.addEventListener("input", () => { memos[g.id] = memo.value; g.memo = memo.value; persist(); });
+    memo.addEventListener("focus", () => { pick([g.parts[0]]); draw(); for (const el of listEl.children) el.classList.toggle("sel", el === li); });
+    const btns = document.createElement("div"); btns.className = "btns";
+    if (g.type !== "space") {
+      const wl = document.createElement("label"); wl.textContent = "幅"; wl.htmlFor = "w-" + g.id;
+      const wi = document.createElement("input"); wi.type = "number"; wi.id = "w-" + g.id; wi.min = 1; wi.max = 20; wi.step = .5; wi.value = +g.parts[0].width || 3;
+      wi.addEventListener("change", () => { pushUndo(); const w = Math.max(1, +wi.value || 3); for (const p of g.parts) p.width = w; changed(); });
+      btns.append(wl, wi, document.createTextNode("m"));
+    }
+    const go = document.createElement("button"); go.className = "sub"; go.textContent = "地図で見る";
+    go.addEventListener("click", () => { pick([g.parts[0]]); const [x0, z0, x1, z1] = groupBox(g), pad = 20; fit(x0 - pad, z0 - pad, x1 + pad, z1 + pad); renderList(); });
+    const del = document.createElement("button"); del.className = "sub"; del.textContent = "消す";
+    del.addEventListener("click", () => { pushUndo(); marks = marks.filter(o => !g.parts.includes(o)); pick(picked.filter(p => !g.parts.includes(p))); changed(); });
+    btns.append(go, del);
+    li.append(head, memo, btns);
+    listEl.append(li);
+  }
+}
+
+// ===== 操作 =====
+const showForms = document.getElementById("f-show");
+showForms.addEventListener("change", () => { if (!showForms.checked) fsel = null; fRender(); draw(); });
+const lVillain = document.getElementById("l-villain"), lPolice = document.getElementById("l-police"), lSector = document.getElementById("l-sector"), lGrid = document.getElementById("l-grid");
+const widthIn = document.getElementById("width"), exTitle = document.getElementById("exTitle");
+for (const el of [lVillain, lPolice, lSector, lGrid]) el.addEventListener("change", draw);
+function setShown(type, on) {
+  shown[type] = on; document.querySelector(`[data-show="${type}"]`).checked = on;
+  if (!on) pick(picked.filter(p => p.type !== type));
+}
+document.querySelectorAll("[data-show]").forEach(el => el.addEventListener("change", () => { setShown(el.dataset.show, el.checked); renderList(); draw(); }));
+function deletePicked() { if (!picked.length) return; pushUndo(); marks = marks.filter(o => !picked.includes(o)); pick([]); changed(); }
+document.getElementById("delSel").addEventListener("click", deletePicked);
+// 全部消す(警告を出してから)
+const clearDlg = document.getElementById("clearDlg");
+document.getElementById("delAll").addEventListener("click", () => {
+  const counts = Object.keys(KIND).map(k => [k, groups.filter(g => g.type === k).length]).filter(([, n]) => n);
+  const hiddenToo = counts.some(([k]) => !shown[k]);
+  document.getElementById("clearText").textContent = `指示 ${groups.length}件（${counts.map(([k, n]) => `${KIND[k].name} ${n}`).join("・")}）と、そのメモがすべて消えます。` + (hiddenToo ? "今は非表示にしている指示も消えます。" : "");
+  clearDlg.showModal();
+});
+document.getElementById("clearNo").addEventListener("click", () => clearDlg.close());
+document.getElementById("clearYes").addEventListener("click", () => { clearDlg.close(); pushUndo(); marks = []; memos = {}; pick([]); changed(); });
+const toolNames = { select: "選ぶ・動かす", open: "通れるようにする", close: "路地を閉じる", space: "悪人のスペース", formation: "悪人の陣形", stamp: "スタンプ" };
+const toolNotes = {
+  select: "形をクリックで選び、ドラッグで動かします（Shift＋ドラッグで指示ごと）。何もない所からドラッグすると、囲んだ形をまとめて選べます（Shiftで追加）。まとめて動かす・消すこともできます。選んだ形の端の白い四角をドラッグすると、長さ・向き・大きさを変えられます（どの道具でも動かせます）。Delete で選んだ形を消せます。",
+  open: "通れるようにしたい路地に沿ってドラッグします（幅は上の値）。触れた線は1つの指示にまとまります。描いた形の端の白い四角は、どの道具でもドラッグで動かせます。",
+  close: "閉じたい路地を横切るようにドラッグします（幅は上の値）。触れた線は1つの指示にまとまります。描いた形の端の白い四角は、どの道具でもドラッグで動かせます。",
+  formation: "地図の悪人の班をクリックすると、その陣形を写して編集できます（右の「悪人の陣形」）。点はドラッグで動かせます。何もない所のドラッグは地図の移動です。作った陣形は「保存」のファイルに入ります。Unity の Tools → Villain → 路地プランナーの陣形を配置する で読み込むと、ゲームに反映できます。",
+  stamp: "チェック・バツ・はてな などのスタンプを地図に置きます。大きさは拡大・縮小しても変わりません。置いたスタンプは、どの道具でもドラッグで動かせます。",
+  space: "悪人を置くスペースの四角をドラッグで描きます。重なった四角は1つの指示にまとまります。描いた形の端の白い四角は、どの道具でもドラッグで動かせます。",
+};
+function setTool(t) {
+  tool = t;
+  document.getElementById("formSection").hidden = t !== "formation";
+  document.getElementById("stampSection").hidden = t !== "stamp";
+  if (t === "stamp") { pick([]); renderList(); renderStampPanel(); draw(); }
+  else if (stampSel) { stampSel = null; draw(); }
+  if (t === "formation") { pick([]); renderList(); fRender(); draw(); }
+  else if (fmode || fsel) { fmode = null; fsel = null; if (play) togglePlay(); draw(); }
+  document.querySelectorAll(".tool").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.tool === t)));
+  document.getElementById("toolNote").textContent = toolNotes[t];
+  document.getElementById("toolTitle").textContent = toolNames[t];
+  document.getElementById("widthRow").hidden = t !== "open" && t !== "close";
+  document.getElementById("selRow").hidden = t === "formation" || t === "stamp";
+}
+document.querySelectorAll(".tool").forEach(b => b.addEventListener("click", () => setTool(b.dataset.tool)));
+
+function hit(wx, wz) {
+  const tol = 6 / view.s;
+  for (let i = marks.length - 1; i >= 0; i--) {
+    const m = marks[i];
+    if (!shown[m.type]) continue;
+    if (m.type === "space") { const [a, b, c, d] = box(m); if (wx >= a - tol && wx <= c + tol && wz >= b - tol && wz <= d + tol) return m; }
+    else if (pointSeg([wx, wz], m.a, m.b) <= (+m.width || 3) / 2 + tol) return m;
+  }
+  return null;
+}
+stage.addEventListener("contextmenu", e => e.preventDefault());
+stage.addEventListener("pointerdown", e => {
+  stage.setPointerCapture(e.pointerId);
+  const r = stage.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top, [wx, wz] = toWorld(sx, sy);
+  if (e.button === 1 || e.button === 2 || spaceDown) { drag = { kind: "pan", sx, sy, ox: view.ox, oy: view.oy }; stage.classList.add("panning"); return; }
+  // 置いたスタンプは、どの道具でもドラッグで動かせる
+  if (stampDown(sx, sy)) return;
+  if (tool === "stamp") { stampPlace(wx, wz); return; }
+  if (stampSel) { stampSel = null; draw(); }
+  if (tool === "formation") { fDown(e, sx, sy, wx, wz); return; }
+  // 選んでいる形の端のつまみ: どの道具でも、大きさ・向きを変えられる(描いた直後の形も選ばれている)
+  const h = hitHandle(sx, sy);
+  if (h) { pushUndo(); drag = { kind: "handle", p: selected, key: h.key, moved: false }; return; }
+  if (tool === "select") {
+    const m = hit(wx, wz);
+    if (m) {
+      const many = picked.length > 1 && picked.includes(m);   // まとめて選んだ形の1つをつかんだら、全部動かす
+      if (!many) pick([m]);
+      renderList(); pushUndo();
+      const moving = many ? picked : e.shiftKey ? groupOf(m).parts : [m];
+      drag = { kind: "move", parts: moving.map(p => ({ p, a: [...p.a], b: [...p.b] })), wx, wz, m, moved: false };
+    } else {
+      const base = e.shiftKey ? picked : [];
+      pick(base); renderList();
+      drag = { kind: "range", sx, sy, ex: sx, ey: sy, wx, wz, base };
+    }
+    draw(); return;
+  }
+  if (!shown[tool]) { setShown(tool, true); renderList(); }   // 非表示の種類を描き始めたら、表示に戻す
+  drag = { kind: "draw", a: [r1(wx), r1(wz)] };
+  draft = { id: "draft", type: tool, a: drag.a, b: drag.a, width: +widthIn.value || 3 };
+});
+stage.addEventListener("pointermove", e => {
+  const r = stage.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top, [wx, wz] = toWorld(sx, sy);
+  document.getElementById("coord").textContent = `x ${wx.toFixed(1)} / z ${wz.toFixed(1)}`;
+  if (fdrag) { fMove(wx, wz, e.shiftKey); return; }
+  if (sdrag) { stampMove(wx, wz); return; }
+  if (!drag && stampHit(sx, sy)) { stage.style.cursor = "move"; return; }
+  if (!drag && tool === "stamp") { stage.style.cursor = "crosshair"; return; }
+  if (!drag && tool === "formation") { const hov = fHit(sx, sy); stage.style.cursor = fmode ? (hov && !hov.pat ? "move" : "crosshair") : hov ? "pointer" : ""; return; }
+  if (!drag) {
+    // つまみ・形の上ではカーソルを変える
+    const h = hitHandle(sx, sy);
+    stage.style.cursor = h ? (selected.type === "space" ? (h.key === "x0z0" || h.key === "x1z1" ? "nesw-resize" : "nwse-resize") : "move") : (tool === "select" && hit(wx, wz) ? "move" : "");
+    return;
+  }
+  if (drag.kind === "handle") {
+    moveHandle(drag.p, drag.key, wx, wz);
+    drag.moved = true; groups = computeGroups(); renderSize(drag.p); draw(); return;
+  }
+  if (drag.kind === "pan") { view.ox = drag.ox + sx - drag.sx; view.oy = drag.oy + sy - drag.sy; draw(); }
+  else if (drag.kind === "range") {
+    drag.ex = sx; drag.ey = sy;
+    const area = [Math.min(drag.wx, wx), Math.min(drag.wz, wz), Math.max(drag.wx, wx), Math.max(drag.wz, wz)];
+    pick(marks.filter(p => drag.base.includes(p) || (shown[p.type] && inRange(p, area)))); draw();
+  }
+  else if (drag.kind === "move") {
+    const dx = wx - drag.wx, dz = wz - drag.wz;
+    for (const q of drag.parts) { q.p.a = [r1(q.a[0] + dx), r1(q.a[1] + dz)]; q.p.b = [r1(q.b[0] + dx), r1(q.b[1] + dz)]; }
+    drag.moved = true; groups = computeGroups(); draw();
+  } else if (drag.kind === "draw") { draft.b = [r1(wx), r1(wz)]; draw(); }
+});
+stage.addEventListener("pointerup", () => {
+  if (fdrag) { fUp(); return; }
+  if (sdrag) { stampUp(); return; }
+  if (!drag) return;
+  if (drag.kind === "draw" && draft) {
+    const ok = draft.type === "space" ? Math.abs(draft.b[0] - draft.a[0]) >= 1 && Math.abs(draft.b[1] - draft.a[1]) >= 1 : len(draft) >= 1;
+    if (ok) { pushUndo(); const m = { ...draft, id: newId() }; marks.push(m); pick([m]); }
+    draft = null; changed();
+  } else if (drag.kind === "move" || drag.kind === "handle") {
+    if (drag.kind === "handle" && drag.p.type !== "space" && len(drag.p) < 1) { undoTo(undo.pop()); }   // 短すぎる線は元に戻す
+    if (drag.moved) changed();
+    else { undo.pop(); if (drag.kind === "move" && picked.length > 1) { pick([drag.m]); renderList(); draw(); } }   // 動かさずに離したら、その形だけを選ぶ
+  }
+  const ranged = drag.kind === "range";
+  drag = null; if (ranged) { renderList(); draw(); } stage.classList.remove("panning");
+});
+stage.addEventListener("wheel", e => {
+  e.preventDefault();
+  const r = stage.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top, [wx, wz] = toWorld(sx, sy);
+  view.s = Math.min(40, Math.max(0.5, view.s * Math.exp(-e.deltaY * 0.0015)));
+  view.ox = sx - wx * view.s * DIR; view.oy = sy + wz * view.s * DIR; draw();
+}, { passive: false });
+window.addEventListener("keydown", e => {
+  if (clearDlg.open || exportDlg.open || e.target.matches?.("input:not([type=checkbox]), textarea, select")) return;
+  if (e.code === "Space") { spaceDown = true; stage.classList.add("pan"); e.preventDefault(); }
+  if (e.key === "Escape" && fmode) { fmode = null; fRender(); draw(); }
+  if ((e.key === "Delete" || e.key === "Backspace") && !drag && !fdrag && !sdrag) { if (stampDelete()) return; if (tool === "formation") fDelete(); else deletePicked(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !drag) { doUndo(); e.preventDefault(); }
+  const keys = { "1": "select", "2": "open", "3": "close", "4": "space", "5": "formation", "6": "stamp" }; if (keys[e.key]) setTool(keys[e.key]);
+});
+window.addEventListener("keyup", e => { if (e.code === "Space") { spaceDown = false; stage.classList.remove("pan"); } });
+window.addEventListener("resize", draw);
+function zoomBy(k) {
+  const cx = stage.clientWidth / 2, cy = stage.clientHeight / 2, [wx, wz] = toWorld(cx, cy);
+  view.s = Math.min(40, Math.max(0.5, view.s * k));
+  view.ox = cx - wx * view.s * DIR; view.oy = cy + wz * view.s * DIR; draw();
+}
+document.getElementById("zoomIn").addEventListener("click", () => zoomBy(1.5));
+document.getElementById("zoomOut").addEventListener("click", () => zoomBy(1 / 1.5));
+undoBtn.addEventListener("click", doUndo);
+// 地図の上に重ねた欄の操作は、地図(描く・動かす・拡大)に伝えない
+for (const id of ["layers", "toast"]) document.getElementById(id).addEventListener("pointerdown", e => e.stopPropagation());
+document.querySelector(".zoom").addEventListener("pointerdown", e => e.stopPropagation());
+document.getElementById("layers").addEventListener("wheel", e => e.stopPropagation());
+document.getElementById("fit-all").addEventListener("click", () => fit(B.x0, B.z0, B.x0 + B.size, B.z0 + B.size));
+document.getElementById("fit-life").addEventListener("click", () => fit(...LIFE));
+
+// ===== 作業の保存・読み込み =====
+// claude.aiのページとして開いた時は、ページの保存機能を使う(ページの中ではブラウザのダウンロードが使えない)。ファイルを直接開いた時はブラウザでダウンロードする
+const toastEl = document.getElementById("toast"); let toastTimer = 0;
+function notice(text, err) { toastEl.textContent = text; toastEl.classList.toggle("err", !!err); toastEl.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastEl.hidden = true; }, err ? 6000 : 2500); }
+let pageDownloads = null;
+if (window.claude && typeof window.claude.use === "function") window.claude.use("downloads").then(d => { pageDownloads = d; }).catch(() => {});
+async function download(name, blob) {
+  if (pageDownloads) {
+    try { await pageDownloads.save({ filename: name, data: blob }); }
+    catch (err) { if (err && err.code !== "declined") notice("保存できませんでした: " + (err.message || err.code), true); }
+    return;
+  }
+  const url = URL.createObjectURL(blob), a = document.createElement("a"); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`; };
+document.getElementById("save").addEventListener("click", () => {
+  const data = {
+    format: "alley-planner", version: 3, title: exTitle.value, coordinate: "Unityのワールド座標(x, z)。m",
+    formationNote: "formations: 悪人の陣形。spawnPoint があれば今のスポーン位置のパターン(patternAsset)を変更、null なら新しいスポーン位置を追加。localPosition はスポーン位置からの相対(m。x: 右 / z: 前。スポーン位置の向き spawn.yaw で回す)で、CSO_VillainPatrolPattern の _localPosition の x・z にそのまま書ける(y は書かない。height がある物は屋根の上など、そのワールドの高さ)。world は参考のワールド座標。角度は度で、スポーン位置の向きからの角度(＋で右回り)。〜Value は enum の値",
+    formations: forms.map(exportForm),
+    stamps: stamps.map(o => ({ kind: o.k, name: stampKind(o.k).n, x: o.x, z: o.z })),
+    instructions: groups.map(g => ({ number: g.num, type: g.type, kind: KIND[g.type].name, memo: g.memo, size: sizeText(g), parts: g.parts.map(p => ({ a: p.a, b: p.b, ...(p.type === "space" ? {} : { width: +p.width || 3 }) })) })),
+  };
+  download(`路地の指示_${stamp()}.json`, new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }));
+});
+document.getElementById("openBtn").addEventListener("click", () => document.getElementById("openFile").click());
+document.getElementById("openFile").addEventListener("change", async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    const next = [], nextMemos = {};
+    if (Array.isArray(d.instructions)) {
+      for (const g of d.instructions) {
+        if (!KIND[g.type] || !Array.isArray(g.parts)) continue;
+        g.parts.forEach((p, i) => { const m = { id: newId(), type: g.type, a: p.a, b: p.b, width: p.width ?? 3 }; if (!validMark(m)) return; next.push(m); if (i === 0 && g.memo) nextMemos[m.id] = g.memo; });
+      }
+    } else if (Array.isArray(d.marks)) {
+      for (const p of d.marks) { const m = { id: newId(), type: p.type, a: p.a, b: p.b, width: p.width ?? 3 }; if (!validMark(m)) continue; next.push(m); if (p.memo) nextMemos[m.id] = p.memo; }
+    } else if (!Array.isArray(d.formations) && !Array.isArray(d.stamps)) throw new Error("路地プランナーの作業ファイルではありません");
+    pushUndo(); marks = next; memos = nextMemos;
+    forms = Array.isArray(d.formations) ? d.formations.filter(validForm).map(importForm) : []; fsel = null; fmode = null; fRender();
+    stamps = Array.isArray(d.stamps) ? d.stamps.filter(validStamp).map(importStamp) : []; stampSel = null; renderStampPanel();
+    if (d.title) exTitle.value = d.title;
+    pick([]); for (const k in shown) setShown(k, true); changed();
+    notice(`「${f.name}」を開きました`);
+  } catch (err) { notice("作業ファイルを開けませんでした: " + err.message, true); }
+  e.target.value = "";
+});
+
+// ===== 画像で書き出す =====
+const exportDlg = document.getElementById("exportDlg");
+document.getElementById("exportOpen").addEventListener("click", () => exportDlg.showModal());
+document.getElementById("exportNo").addEventListener("click", () => exportDlg.close());
+exTitle.addEventListener("change", persist);
+document.getElementById("export").addEventListener("click", () => {
+  exportDlg.close();
+  const range = document.getElementById("exRange").value;
+  const exGroups = groups.filter(g => shown[g.type]);   // 非表示の種類は画像にも出さない(番号は変えない)
+  let x0, z0, x1, z1;
+  const exForms = showForms.checked ? forms : [];
+  const exStamps = showStamps.checked ? stamps : [];
+  if (range === "all") [x0, z0, x1, z1] = [B.x0, B.z0, B.x0 + B.size, B.z0 + B.size];
+  else if (range === "life" || (range === "marks" && !exGroups.length && !exForms.length && !exStamps.length)) [x0, z0, x1, z1] = LIFE;
+  else if (range === "view") { const a = toWorld(0, stage.clientHeight), b = toWorld(stage.clientWidth, 0); [x0, z0, x1, z1] = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]; }
+  else { const bs = [...exGroups.map(groupBox), ...exForms.map(formBox), ...exStamps.map(o => [o.x, o.z, o.x, o.z])]; [x0, z0, x1, z1] = [Math.min(...bs.map(b => b[0])) - 30, Math.min(...bs.map(b => b[1])) - 30, Math.max(...bs.map(b => b[2])) + 30, Math.max(...bs.map(b => b[3])) + 30]; }
+  // 地図は1mを最大6ピクセル(長い辺が2400ピクセルまで)で描く。右に凡例と一覧を付ける
+  const s = Math.min(6, 2400 / Math.max(x1 - x0, z1 - z0));
+  const mapW = Math.round((x1 - x0) * s), mapH = Math.round((z1 - z0) * s);
+  const panelW = 560, top = 70, font = FONT();
+  const tmp = document.createElement("canvas").getContext("2d");
+  tmp.font = "15px " + font;
+  const wrap = (text, w) => { const out = []; for (const para of String(text || "").split("\n")) { let line = ""; for (const ch of para) { if (tmp.measureText(line + ch).width > w) { out.push(line); line = ch; } else line += ch; } out.push(line); } return out; };
+  const items = exGroups.map(g => ({ g, lines: wrap(g.memo || "（メモなし）", panelW - 70) }));
+  const fItems = exForms.map(f => ({ f, lines: wrap(f.memo || "（メモなし）", panelW - 70) }));
+  const listH = 190 + items.reduce((h, it) => h + 54 + it.lines.length * 21, 0) + (fItems.length ? 60 + fItems.reduce((h, it) => h + 54 + it.lines.length * 21, 0) : 0);
+  const W = mapW + panelW + 40, H = Math.max(mapH + top + 30, listH + top);
+  const out = document.createElement("canvas"); out.width = W; out.height = H;
+  const c = out.getContext("2d");
+  c.fillStyle = "#f6f4ee"; c.fillRect(0, 0, W, H);
+  c.fillStyle = "#23262d"; c.font = "bold 26px " + font; c.fillText(exTitle.value || "路地の修正指示", 20, 40);
+  c.font = "14px " + font; c.fillStyle = "#6b6f78";
+  const d = new Date(); c.fillText(`${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ・ 範囲 x ${x0.toFixed(0)}〜${x1.toFixed(0)} / z ${z0.toFixed(0)}〜${z1.toFixed(0)}（Unityのワールド座標、m）・ 指示 ${exGroups.length}件`, 20, 62);
+  const mapCanvas = document.createElement("canvas"); mapCanvas.width = mapW; mapCanvas.height = mapH;
+  drawScene(mapCanvas.getContext("2d"), { s, ox: -(DIR > 0 ? x0 : x1) * s * DIR, oy: (DIR > 0 ? z1 : z0) * s * DIR }, { grid: lGrid.checked, sector: lSector.checked, police: lPolice.checked, villain: lVillain.checked, selected: null, forms: showForms.checked, fsel: null, stamps: showStamps.checked, stampSel: null });
+  c.drawImage(mapCanvas, 20, top);
+  c.strokeStyle = "#23262d"; c.lineWidth = 1; c.strokeRect(20.5, top + .5, mapW, mapH);
+  const px = mapW + 40;
+  c.fillStyle = "#23262d"; c.font = "bold 16px " + font; c.fillText("凡例", px, top + 18);
+  let ly = top + 44;
+  for (const [kind, info] of Object.entries(KIND)) {
+    if (!shown[kind]) continue;
+    c.fillStyle = info.fill; c.fillRect(px, ly - 13, 26, 16); c.strokeStyle = info.color; c.lineWidth = 2; c.strokeRect(px, ly - 13, 26, 16);
+    c.fillStyle = "#23262d"; c.font = "15px " + font; c.fillText(`${info.name}（${info.desc}）`, px + 36, ly);
+    ly += 24;
+  }
+  c.font = "13px " + font; c.fillStyle = "#6b6f78";
+  c.fillText("重なる・触れる同じ種類の形は、1つの指示（同じ番号）です", px, ly); ly += 20;
+  for (const t of [lVillain.checked && "点: 今の悪人（色=犯罪モーション・紫=見張り。線と同じ色=巡回の先頭）", exForms.length && "ひし形: スポーン位置 / 白抜きの丸: 付いてくる人 / 四角: 運ぶ車", lPolice.checked && "青線: 警察の巡回路（帯は視界10m）", exStamps.length && "丸い印: スタンプ（" + [...new Set(exStamps.map(o => stampKind(o.k).n))].join("・") + "）"].filter(Boolean)) { c.fillText(t, px, ly); ly += 20; }
+  ly += 14;
+  c.fillStyle = "#23262d"; c.font = "bold 16px " + font; c.fillText("指示の一覧", px, ly); ly += 14;
+  for (const it of items) {
+    ly += 20;
+    const col = KIND[it.g.type].color;
+    c.fillStyle = col; c.fillRect(px, ly - 15, 5, 42 + it.lines.length * 21);
+    c.fillStyle = "#23262d"; c.font = "bold 16px " + font; c.fillText(`${it.g.num}. ${KIND[it.g.type].name}`, px + 14, ly);
+    c.font = "13px " + font; c.fillStyle = "#6b6f78";
+    const [cx, cz] = labelPoint(it.g);
+    c.fillText(`${sizeText(it.g)} ・ 位置 x ${cx.toFixed(1)}, z ${cz.toFixed(1)}`, px + 14, ly + 18);
+    c.font = "15px " + font; c.fillStyle = "#23262d";
+    it.lines.forEach((t, k) => c.fillText(t, px + 14, ly + 40 + k * 21));
+    ly += 34 + it.lines.length * 21;
+  }
+  if (!items.length) { c.font = "14px " + font; c.fillStyle = "#6b6f78"; c.fillText("指示はありません", px, ly + 24); ly += 30; }
+  if (fItems.length) {
+    ly += 40; c.fillStyle = "#23262d"; c.font = "bold 16px " + font; c.fillText("悪人の陣形", px, ly); ly += 14;
+    for (const it of fItems) {
+      ly += 20;
+      c.fillStyle = "#d6453b"; c.fillRect(px, ly - 15, 5, 42 + it.lines.length * 21);
+      c.fillStyle = "#23262d"; c.font = "bold 16px " + font; c.fillText(`${it.f.name}（${it.f.base ? "変更" : "新規"}）`, px + 14, ly);
+      c.font = "13px " + font; c.fillStyle = "#6b6f78"; c.fillText(`${summary(it.f)} ・ 位置 x ${it.f.spawn.x.toFixed(1)}, z ${it.f.spawn.z.toFixed(1)}`, px + 14, ly + 18);
+      c.font = "15px " + font; c.fillStyle = "#23262d"; it.lines.forEach((t, k) => c.fillText(t, px + 14, ly + 40 + k * 21));
+      ly += 34 + it.lines.length * 21;
+    }
+  }
+  out.toBlob(b => download(`路地の指示_${stamp()}.png`, b), "image/png");
+});
+
+// ===== 悪人の陣形 =====
+// 今の陣形(OVERLAY.patterns)をクリックで写して編集する / 新しいスポーン位置を置いて作る
+// 位置はスポーン位置からの相対(x: 右 / z: 前。スポーン位置の向きで回す)で持つ(CSO_VillainPatrolPattern と同じ)。スポーン位置を動かすと全体が付いてくる
+const PAT = OVERLAY.patterns || [];
+const SHAPES = [{ n: "横一列", k: "Line" }, { n: "縦一列", k: "Column" }, { n: "斜め右", k: "DiagonalRight" }, { n: "斜め左", k: "DiagonalLeft" }, { n: "V字", k: "Wedge" }];
+const MOTIONS = [{ n: "エリアに合わせる", k: "Auto", c: "#b8860b" }, { n: "蹴る", k: "Kick", c: "#c8423b" }, { n: "運ぶ", k: "Carry", c: "#2f6fd6" }, { n: "いじる", k: "Tamper", c: "#0f9a72" }, { n: "見張る", k: "Guard", c: "#8a55d6" }];
+const ACTS = [{ n: "停止", k: "Stop" }, { n: "見回し", k: "Look" }, { n: "向きを変える", k: "Turn" }];
+const LOOPS = [{ n: "周回", k: "Loop" }, { n: "往復", k: "PingPong" }];
+const PALETTE = ["#d6453b", "#2f6fd6", "#0f9a72", "#8a55d6", "#c47a0e", "#1a8fa8", "#c4407e", "#5f7d16"];
+const TURN_DURATION = 0.5, MIN_SPEED = 0.5;
+let forms = [];      // 作った・変えた陣形 {id, base, name, spawn:{x,z,yaw}, routes, executors, memo}
+let fsel = null;     // 選んでいる物 {f, kind: "spawn"|"route"|"point"|"exec", r, p, e}
+let fmode = null;    // 地図をクリックした時に置く物: "spawn" | "route"(新しい巡回) | "point"(選んだ巡回にポイント) | "exec" | "guard" | "carry"
+let fdrag = null, play = null;
+const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
+const normAngle = a => { a = ((a + 180) % 360 + 360) % 360 - 180; return Math.round(a * 10) / 10 || 0; };
+const clone = o => JSON.parse(JSON.stringify(o));
+const selForm = () => fsel && forms.find(f => f.id === fsel.f);
+function L2W(f, lx, lz) { const y = rad(f.spawn.yaw), c = Math.cos(y), s = Math.sin(y); return [f.spawn.x + c * lx + s * lz, f.spawn.z - s * lx + c * lz]; }
+function W2L(f, wx, wz) { const y = rad(f.spawn.yaw), c = Math.cos(y), s = Math.sin(y), dx = wx - f.spawn.x, dz = wz - f.spawn.z; return [r1(c * dx - s * dz), r1(s * dx + c * dz)]; }
+// 隊列のi番目(0始まり)の人の位置(先頭から見た相対。x: 右 / z: 前)。CSO_VillainPatrolPattern.GetFormationOffset と同じ
+function formationOffset(shape, i, sp) {
+  const n = i + 1, pair = Math.floor((n + 1) / 2), side = n % 2 === 1 ? 1 : -1;
+  switch (shape) { case 0: return [side * pair * sp, 0]; case 2: return [n * sp, -n * sp]; case 3: return [-n * sp, -n * sp]; case 4: return [side * pair * sp, -pair * sp]; default: return [0, -n * sp]; }
+}
+const headingVec = h => [Math.sin(rad(h)), Math.cos(rad(h))];   // 向き(度。0 = z+、90 = x+)のワールドの向き
+function followerWorld(x, z, h, off) { const [fx, fz] = headingVec(h); return [x + fz * off[0] + fx * off[1], z - fx * off[0] + fz * off[1]]; }
+const isEdited = name => forms.some(f => f.base === name);
+const countOf = f => { const fol = f.routes.reduce((n, r) => n + (+r.followers || 0), 0), g = f.executors.filter(e => e.motion === 4).length; return { total: f.executors.length + f.routes.length + fol, executors: f.executors.length - g, guards: g, leaders: f.routes.length, followers: fol }; };
+const summary = f => { const c = countOf(f); return `合計${c.total}人（実行役${c.executors}・見張り${c.guards}・巡回${c.leaders}・付いてくる${c.followers}）`; };
+
+// 建物の中か(地図の色で見る。屋根の上など高い所に置いた物は見ない)
+const mapPix = document.createElement("canvas"); let mapData = null;
+function readMap() { try { mapPix.width = img.naturalWidth; mapPix.height = img.naturalHeight; const c = mapPix.getContext("2d", { willReadFrequently: true }); c.drawImage(img, 0, 0); mapData = c.getImageData(0, 0, mapPix.width, mapPix.height).data; } catch (e) { mapData = null; } }
+function blocked(x, z) {
+  if (!mapData) return false;
+  const px = Math.floor((x - B.x0) / B.size * mapPix.width), py = Math.floor((B.z0 + B.size - z) / B.size * mapPix.height);
+  if (px < 0 || py < 0 || px >= mapPix.width || py >= mapPix.height) return true;
+  return mapData[(py * mapPix.width + px) * 4] < 120;
+}
+function problems(f) {
+  const out = [];
+  f.routes.forEach((r, i) => r.points.forEach((p, j) => { if (!p.high && blocked(...L2W(f, p.x, p.z))) out.push(`巡回${i + 1}のポイント${j + 1}`); }));
+  f.routes.forEach((r, i) => { if (!r.points.length) return; const [x, z] = L2W(f, r.points[0].x, r.points[0].z), h = f.spawn.yaw + r.startAngle; for (let k = 0; k < (+r.followers || 0); k++) if (blocked(...followerWorld(x, z, h, formationOffset(r.shape, k, r.spacing)))) out.push(`巡回${i + 1}の付いてくる人${k + 1}`); });
+  f.executors.forEach((e, i) => { const nm = (e.motion === 4 ? "見張り" : "実行役") + (i + 1); if (!e.high && blocked(...L2W(f, e.x, e.z))) out.push(nm); if (e.motion === 2 && e.carry && blocked(...L2W(f, e.carry.x, e.carry.z))) out.push(nm + "の車"); });
+  return out;
+}
+
+// ---- 歩く様子(再生) ----
+// ポイント1から順に向かい、着いたらやることを順に行う(停止・見回しは秒数、向きを変えるは0.5秒)。周回は最後からポイント1へ、往復は折り返す
+function schedule(f, r) {
+  const pts = r.points.map(p => L2W(f, p.x, p.z)), n = pts.length, legs = [];
+  if (n < 2) return { legs, period: 0, pts };
+  const order = []; for (let i = 0; i < n; i++) order.push(i);
+  if (r.loop === 1) for (let i = n - 2; i >= 0; i--) order.push(i); else order.push(0);
+  const speed = Math.max(MIN_SPEED, +r.speed || 1.5);
+  for (let k = 0; k + 1 < order.length; k++) {
+    const a = pts[order[k]], b = pts[order[k + 1]], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    legs.push({ type: "move", a, b, dur: d / speed, h: deg(Math.atan2(b[0] - a[0], b[1] - a[1])) });
+    for (const act of r.points[order[k + 1]].actions) legs.push({ type: "act", at: b, act, dur: act.type === 2 ? TURN_DURATION : Math.max(0, +act.seconds || 0) });
+  }
+  return { legs, period: legs.reduce((s, l) => s + l.dur, 0), pts };
+}
+function leaderAt(f, r, t) {
+  const sc = schedule(f, r), p0 = sc.pts[0];
+  if (!sc.period) return { x: p0[0], z: p0[1], h: f.spawn.yaw + r.startAngle };
+  let u = t % sc.period, h = f.spawn.yaw + r.startAngle, turn = 0;
+  for (const l of sc.legs) {
+    if (l.type === "move") { h = l.h; turn = 0; if (u < l.dur) { const k = u / l.dur; return { x: l.a[0] + (l.b[0] - l.a[0]) * k, z: l.a[1] + (l.b[1] - l.a[1]) * k, h }; } }
+    else {
+      if (u < l.dur) { const k = u / l.dur, look = l.act.type === 1 ? (+l.act.angle || 0) * Math.sin(k * Math.PI * 2) : l.act.type === 2 ? (+l.act.angle || 0) * k : 0; return { x: l.at[0], z: l.at[1], h: h + turn + look }; }
+      if (l.act.type === 2) turn += +l.act.angle || 0;
+    }
+    u -= l.dur;
+  }
+  return { x: p0[0], z: p0[1], h };
+}
+function togglePlay() { play = play ? null : { t0: performance.now() }; fRender(); if (play) requestAnimationFrame(tick); else draw(); }
+function tick() { if (!play) return; draw(); requestAnimationFrame(tick); }
+
+// ---- 描画 ----
+function arrow(c, x0, y0, x1, y1, col, w = 2, head = 6) {
+  c.strokeStyle = col; c.fillStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+  const L = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / L, uy = (y1 - y0) / L;
+  c.beginPath(); c.moveTo(x1 + ux * head * .4, y1 + uy * head * .4); c.lineTo(x1 - ux * head - uy * head * .6, y1 - uy * head + ux * head * .6); c.lineTo(x1 - ux * head + uy * head * .6, y1 - uy * head - ux * head * .6); c.closePath(); c.fill();
+}
+function person(c, x, y, r, fill, hollow) {
+  c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2);
+  if (hollow) { c.fillStyle = "rgba(255,255,255,.85)"; c.fill(); c.strokeStyle = fill; c.lineWidth = 2; c.stroke(); }
+  else { c.fillStyle = fill; c.fill(); c.strokeStyle = "#fff"; c.lineWidth = 1.5; c.stroke(); }
+}
+function knob(c, x, y) { c.fillStyle = "#fff"; c.strokeStyle = "#2f5d8a"; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 5, 0, Math.PI * 2); c.fill(); c.stroke(); }
+function tag(c, text, x, y, font) { c.font = "bold 11px " + font; c.lineWidth = 3; c.strokeStyle = "rgba(255,255,255,.92)"; c.strokeText(text, x, y); c.fillStyle = "#23262d"; c.fillText(text, x, y); }
+// 今の陣形(まだ変えていない物)を薄く描く
+function drawPattern(c, S, v, p) {
+  const R = Math.max(4.5, 0.6 * v.s);   // 今の悪人の大きさ(画面のピクセル。拡大すると大きくなる)
+  for (const r of p.routes) {
+    if (r.points.length > 1) { c.strokeStyle = r.color; c.globalAlpha = .55; c.lineWidth = 1.5; c.beginPath(); r.points.forEach((q, i) => { const [x, y] = S(...L2W(p, q.x, q.z)); i ? c.lineTo(x, y) : c.moveTo(x, y); }); if (r.loop === 0 && r.points.length > 2) c.closePath(); c.stroke(); c.globalAlpha = 1; }
+    if (r.points.length) { const [x, y] = S(...L2W(p, r.points[0].x, r.points[0].z)); person(c, x, y, R, r.color); }
+  }
+  for (const e of p.executors) { const [x, y] = S(...L2W(p, e.x, e.z)); person(c, x, y, R, (MOTIONS[e.motion] || MOTIONS[0]).c); }
+}
+function drawForm(c, S, v, f, opts) {
+  const sel = !!(opts.fsel && opts.fsel.f === f.id), R = Math.max(6, 0.7 * v.s), t = play ? (performance.now() - play.t0) / 1000 : null, font = FONT();
+  const isSel = (kind, i, j) => sel && fsel.kind === kind && (kind === "route" ? fsel.r === i : kind === "point" ? fsel.r === i && fsel.p === j : kind === "exec" ? fsel.e === i : true);
+  const ring = (x, y, r) => { c.strokeStyle = "#2f5d8a"; c.lineWidth = 2; c.setLineDash([4, 3]); c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.stroke(); c.setLineDash([]); };
+  const warn = (x, y, r) => { c.strokeStyle = "#e0241b"; c.lineWidth = 2.5; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.stroke(); };
+  // 巡回ルート
+  f.routes.forEach((r, i) => {
+    const pts = r.points.map(p => S(...L2W(f, p.x, p.z))), col = r.color || PALETTE[i % 8];
+    if (pts.length > 1) {
+      c.lineWidth = isSel("route", i) ? 3.5 : 2.5; c.strokeStyle = col; c.lineJoin = "round";
+      c.beginPath(); pts.forEach(([x, y], k) => k ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke();
+      if (r.loop === 0 && pts.length > 2) { c.setLineDash([6, 4]); c.beginPath(); c.moveTo(...pts[pts.length - 1]); c.lineTo(...pts[0]); c.stroke(); c.setLineDash([]); }
+      const segs = pts.length - 1 + (r.loop === 0 && pts.length > 2 ? 1 : 0);
+      for (let k = 0; k < segs; k++) { const a = pts[k], b = pts[(k + 1) % pts.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 30) continue; const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L; arrow(c, mx - ux * 6, my - uy * 6, mx + ux * 6, my + uy * 6, col, 2, 7); }
+    }
+    pts.forEach(([x, y], k) => {
+      const p = r.points[k];
+      c.fillStyle = "#fff"; c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 5, 0, Math.PI * 2); c.fill(); c.stroke();
+      if (p.actions.length) { c.fillStyle = col; c.beginPath(); c.arc(x, y, 2.5, 0, Math.PI * 2); c.fill(); }
+      if (!p.high && blocked(...L2W(f, p.x, p.z))) warn(x, y, 8);
+      if (isSel("point", i, k)) ring(x, y, 10);
+      if (sel && v.s > 2.5) tag(c, `${i + 1}-${k + 1}`, x + 7, y - 6, font);
+    });
+    if (!r.points.length) return;
+    // 先頭と付いてくる人(再生中は歩いている位置)
+    let st; if (t !== null) st = leaderAt(f, r, t); else { const [x, z] = L2W(f, r.points[0].x, r.points[0].z); st = { x, z, h: f.spawn.yaw + r.startAngle }; }
+    for (let k = 0; k < (+r.followers || 0); k++) { const [fx, fz] = followerWorld(st.x, st.z, st.h, formationOffset(r.shape, k, r.spacing)), [x, y] = S(fx, fz); person(c, x, y, R * .9, col, true); if (t === null && blocked(fx, fz)) warn(x, y, R + 3); }
+    const [lx, ly] = S(st.x, st.z), [hx, hz] = headingVec(st.h), [ax, ay] = S(st.x + hx * 1.8, st.z + hz * 1.8);
+    arrow(c, lx, ly, ax, ay, col, 2.5, 6); person(c, lx, ly, R, col);
+    if (isSel("route", i) && t === null) knob(c, ...S(st.x + hx * 2.6, st.z + hz * 2.6));
+  });
+  // 犯罪実行役・見張り
+  f.executors.forEach((e, i) => {
+    const [wx, wz] = L2W(f, e.x, e.z), [x, y] = S(wx, wz), col = (MOTIONS[e.motion] || MOTIONS[0]).c, [hx, hz] = headingVec(f.spawn.yaw + e.angle);
+    if (e.motion === 2 && e.carry) {
+      const [cwx, cwz] = L2W(f, e.carry.x, e.carry.z), [cx, cy] = S(cwx, cwz), s = Math.max(8, 1.6 * v.s);
+      c.strokeStyle = col; c.lineWidth = 1.5; c.setLineDash([4, 3]); c.beginPath(); c.moveTo(x, y); c.lineTo(cx, cy); c.stroke(); c.setLineDash([]);
+      c.fillStyle = "rgba(47,111,214,.25)"; c.lineWidth = 2; c.fillRect(cx - s / 2, cy - s / 2, s, s); c.strokeRect(cx - s / 2, cy - s / 2, s, s);
+      if (v.s > 2) { c.font = "bold 10px " + font; c.fillStyle = col; c.fillText("車", cx - 5, cy + 4); }
+      if (blocked(cwx, cwz)) warn(cx, cy, s * .75);
+    }
+    arrow(c, x, y, ...S(wx + hx * 1.4, wz + hz * 1.4), col, 2, 5);
+    person(c, x, y, R, col);
+    if (e.high) tag(c, `↑${e.high}m`, x + R + 2, y + 4, font); else if (blocked(wx, wz)) warn(x, y, R + 3);
+    if (isSel("exec", i)) { ring(x, y, R + 6); knob(c, ...S(wx + hx * 2.2, wz + hz * 2.2)); }
+  });
+  // スポーン位置(ひし形と向き)
+  const [sx, sy] = S(f.spawn.x, f.spawn.z), [hx, hz] = headingVec(f.spawn.yaw), [ex, ey] = S(f.spawn.x + hx * 3, f.spawn.z + hz * 3);
+  if (sel) { c.strokeStyle = "#23262d"; c.lineWidth = 1.5; c.setLineDash([3, 3]); c.beginPath(); c.moveTo(sx, sy); c.lineTo(ex, ey); c.stroke(); c.setLineDash([]); }
+  c.fillStyle = sel ? "#23262d" : "rgba(35,38,45,.8)"; c.strokeStyle = "#fff"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(sx, sy - 7); c.lineTo(sx + 7, sy); c.lineTo(sx, sy + 7); c.lineTo(sx - 7, sy); c.closePath(); c.fill(); c.stroke();
+  if (isSel("spawn")) { ring(sx, sy, 12); knob(c, ex, ey); }
+  c.font = "bold 12px " + font; const lb = `${f.name}（${f.base ? "変更" : "新規"}）`; c.lineWidth = 3; c.strokeStyle = "rgba(255,255,255,.92)"; c.strokeText(lb, sx + 10, sy - 8); c.fillStyle = "#23262d"; c.fillText(lb, sx + 10, sy - 8);
+}
+function drawFormLayer(c, S, v, opts) {
+  if (opts.villain) for (const p of PAT) if (!isEdited(p.name)) drawPattern(c, S, v, p);
+  if (!opts.forms) return;
+  const s = opts.fsel ? selForm() : null;
+  for (const f of forms) if (f !== s) drawForm(c, S, v, f, opts);
+  if (s) drawForm(c, S, v, s, opts);   // 選んでいる陣形を一番上に
+}
+
+// ---- 地図の操作 ----
+function fHit(sx, sy) {
+  const near = (x, z, r = Math.max(11, 0.7 * view.s + 3)) => { const [px, py] = toScreen(view, x, z); return Math.hypot(px - sx, py - sy) <= r; };
+  const s = selForm(), list = s ? [s, ...forms.filter(f => f !== s)] : forms;
+  if (s && fsel && !play) {   // 向きのつまみ
+    if (fsel.kind === "exec") { const e = s.executors[fsel.e]; if (e) { const [wx, wz] = L2W(s, e.x, e.z), [hx, hz] = headingVec(s.spawn.yaw + e.angle); if (near(wx + hx * 2.2, wz + hz * 2.2, 7)) return { f: s.id, kind: "exec", e: fsel.e, rot: true }; } }
+    if (fsel.kind === "route") { const r = s.routes[fsel.r]; if (r && r.points.length) { const [wx, wz] = L2W(s, r.points[0].x, r.points[0].z), [hx, hz] = headingVec(s.spawn.yaw + r.startAngle); if (near(wx + hx * 2.6, wz + hz * 2.6, 7)) return { f: s.id, kind: "route", r: fsel.r, rot: true }; } }
+    if (fsel.kind === "spawn") { const [hx, hz] = headingVec(s.spawn.yaw); if (near(s.spawn.x + hx * 3, s.spawn.z + hz * 3, 7)) return { f: s.id, kind: "spawn", rot: true }; }
+  }
+  if (showForms.checked) for (const f of list) {
+    for (let i = 0; i < f.executors.length; i++) { const e = f.executors[i]; if (e.motion === 2 && e.carry && near(...L2W(f, e.carry.x, e.carry.z), 10)) return { f: f.id, kind: "exec", e: i, carry: true }; }
+    for (let i = 0; i < f.executors.length; i++) if (near(...L2W(f, f.executors[i].x, f.executors[i].z))) return { f: f.id, kind: "exec", e: i };
+    for (let i = 0; i < f.routes.length; i++) for (let j = f.routes[i].points.length - 1; j >= 0; j--) { const p = f.routes[i].points[j]; if (near(...L2W(f, p.x, p.z))) return { f: f.id, kind: j === 0 ? "route" : "point", r: i, p: j }; }
+    if (near(f.spawn.x, f.spawn.z, 10)) return { f: f.id, kind: "spawn" };
+  }
+  if (lVillain.checked) for (const p of PAT) {   // まだ変えていない今の陣形
+    if (isEdited(p.name)) continue;
+    if (near(p.spawn.x, p.spawn.z, 8) || p.executors.some(e => near(...L2W(p, e.x, e.z), 7)) || p.routes.some(r => r.points.some(q => near(...L2W(p, q.x, q.z), 7)))) return { pat: p };
+  }
+  return null;
+}
+function newRoute(f) { return { color: PALETTE[f.routes.length % 8], loop: 0, speed: 1.5, startAngle: 0, points: [], followers: 0, shape: 1, spacing: 1.5 }; }
+function fDown(e, sx, sy, wx, wz) {
+  const f = selForm();
+  // 置くモードの時も、置いてある物(点・向きのつまみ)をつかんだらドラッグで動かす。選んでいる物とモードはそのまま
+  const held = fmode && !play ? fHit(sx, sy) : null;
+  if (held && !held.pat) { pushUndo(); fdrag = { h: held, moved: false }; return; }
+  if (fmode === "spawn") { pushUndo(); const n = forms.filter(o => !o.base).length + 1; const nf = { id: newId(), base: null, name: "新規" + n, spawn: { x: r1(wx), z: r1(wz), yaw: 0 }, routes: [], executors: [], memo: "" }; forms.push(nf); fsel = { f: nf.id, kind: "spawn" }; fmode = null; showForms.checked = true; fChanged(); return; }
+  if ((fmode === "route" || fmode === "point") && f) {
+    pushUndo(); const [lx, lz] = W2L(f, wx, wz);
+    // 「巡回する悪人」は毎回新しい巡回を始める(続けてクリックした所は、その巡回のポイントになる)
+    if (fmode === "route" || !((fsel.kind === "route" || fsel.kind === "point") && f.routes[fsel.r])) { f.routes.push(newRoute(f)); fsel = { f: f.id, kind: "route", r: f.routes.length - 1 }; fmode = "point"; }
+    const ri = fsel.r, r = f.routes[ri];
+    r.points.push({ x: lx, z: lz, actions: [] });
+    if (r.points.length === 2) { const [ax, az] = L2W(f, r.points[0].x, r.points[0].z); r.startAngle = normAngle(deg(Math.atan2(wx - ax, wz - az)) - f.spawn.yaw); }   // 最初はポイント2へ向ける
+    fsel = r.points.length === 1 ? { f: f.id, kind: "route", r: ri } : { f: f.id, kind: "point", r: ri, p: r.points.length - 1 };
+    fChanged(); return;
+  }
+  if ((fmode === "exec" || fmode === "guard") && f) { pushUndo(); const [lx, lz] = W2L(f, wx, wz); f.executors.push({ x: lx, z: lz, angle: 0, motion: fmode === "guard" ? 4 : 0, carry: null }); fsel = { f: f.id, kind: "exec", e: f.executors.length - 1 }; fChanged(); return; }
+  if (fmode === "carry" && f && fsel.kind === "exec") { pushUndo(); const [lx, lz] = W2L(f, wx, wz); f.executors[fsel.e].carry = { x: lx, z: lz }; fmode = null; fChanged(); return; }
+  const h = fHit(sx, sy);
+  if (h && h.pat) { pushUndo(); const nf = { id: newId(), base: h.pat.name, name: h.pat.name, spawn: { x: h.pat.spawn.x, z: h.pat.spawn.z, yaw: h.pat.spawn.yaw }, routes: clone(h.pat.routes), executors: clone(h.pat.executors), memo: "" }; forms.push(nf); fsel = { f: nf.id, kind: "spawn" }; showForms.checked = true; fChanged(); return; }
+  if (h) { fsel = { f: h.f, kind: h.kind, r: h.r, p: h.p, e: h.e }; if (play) { fRender(); draw(); return; } pushUndo(); fdrag = { h, moved: false }; fRender(); draw(); return; }
+  if (fsel) { fsel = null; fmode = null; fRender(); draw(); }
+  drag = { kind: "pan", sx, sy, ox: view.ox, oy: view.oy }; stage.classList.add("panning");
+}
+function fMove(wx, wz, shift) {
+  const f = forms.find(o => o.id === fdrag.h.f); if (!f) return;
+  const h = fdrag.h, [lx, lz] = W2L(f, wx, wz);
+  const ang = (ox, oz) => { const a = deg(Math.atan2(wx - ox, wz - oz)); return shift ? normAngle(a) : normAngle(Math.round(a / 5) * 5); };
+  if (h.rot) {
+    if (h.kind === "spawn") f.spawn.yaw = ang(f.spawn.x, f.spawn.z);
+    else if (h.kind === "exec") { const e = f.executors[h.e]; e.angle = normAngle(ang(...L2W(f, e.x, e.z)) - f.spawn.yaw); }
+    else if (h.kind === "route") { const r = f.routes[h.r]; r.startAngle = normAngle(ang(...L2W(f, r.points[0].x, r.points[0].z)) - f.spawn.yaw); }
+  } else if (h.kind === "spawn") { f.spawn.x = r1(wx); f.spawn.z = r1(wz); }
+  else if (h.kind === "exec") { const e = f.executors[h.e]; if (h.carry) e.carry = { x: lx, z: lz }; else { e.x = lx; e.z = lz; delete e.high; } }
+  else { const p = f.routes[h.r].points[h.p ?? 0]; p.x = lx; p.z = lz; delete p.high; }
+  fdrag.moved = true; draw();
+}
+function fUp() { if (!fdrag) return; if (fdrag.moved) fChanged(); else { undo.pop(); fRender(); } fdrag = null; }
+function fDelete() {
+  const f = selForm(); if (!f || !fsel) return false;
+  pushUndo();
+  if (fsel.kind === "exec") f.executors.splice(fsel.e, 1);
+  else if (fsel.kind === "route") f.routes.splice(fsel.r, 1);
+  else if (fsel.kind === "point") f.routes[fsel.r].points.splice(fsel.p, 1);
+  else forms = forms.filter(o => o !== f);
+  fsel = forms.includes(f) ? { f: f.id, kind: "spawn" } : null; fChanged(); return true;
+}
+function fChanged() { persist(); fRender(); draw(); }
+function setFmode(m) { fmode = fmode === m ? null : m; fRender(); draw(); }
+
+// ---- 右の欄 ----
+const fPanel = document.getElementById("formPanel");
+let uid = 0;
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) { if (k === "on") for (const [ev, fn] of Object.entries(v)) e.addEventListener(ev, fn); else if (k === "style" || k.startsWith("aria-")) e.setAttribute(k, v); else e[k] = v; }
+  for (const k of kids) if (k != null) e.append(k);
+  return e;
+}
+function numIn(label, value, set, o = {}) {
+  const id = "fi" + (++uid);
+  return el("span", { className: "fnum" }, label ? el("label", { htmlFor: id, textContent: label }) : null, el("input", { type: "number", id, value: value ?? 0, step: o.step ?? 0.5, ...(o.min !== undefined ? { min: o.min } : {}), on: { change: ev => { const v = +ev.target.value; if (ev.target.value === "" || !Number.isFinite(v)) return; pushUndo(); set(o.min !== undefined ? Math.max(o.min, v) : v); fChanged(); } } }), o.unit ? el("span", { textContent: o.unit }) : null);
+}
+function selIn(label, opts, value, set) { const id = "fi" + (++uid); return el("span", { className: "fnum" }, label ? el("label", { htmlFor: id, textContent: label }) : null, el("select", { id, "aria-label": label || "種類", on: { change: ev => { pushUndo(); set(+ev.target.value); fChanged(); } } }, ...opts.map((o, i) => el("option", { value: i, textContent: o.n, selected: i === value })))); }
+const modeBtn = (m, text) => el("button", { className: "sub" + (fmode === m ? " on" : ""), textContent: text, "aria-pressed": String(fmode === m), on: { click: () => setFmode(m) } });
+const actText = a => a.type === 2 ? `向きを変える${a.angle}°` : a.type === 1 ? `見回し±${a.angle}° ${a.seconds}秒` : `停止${a.seconds}秒`;
+function fRender() {
+  fPanel.textContent = "";
+  const f = selForm();
+  fPanel.append(el("div", { className: "row" }, modeBtn("spawn", "＋ 新しいスポーン位置"), el("button", { className: "sub" + (play ? " on" : ""), textContent: play ? "■ 止める" : "▶ 歩く様子を再生", on: { click: togglePlay } })));
+  if (!f) {
+    fPanel.append(el("p", { className: "note", textContent: fmode === "spawn" ? "地図をクリックすると、そこに新しいスポーン位置を置きます。" : "地図の悪人の班（点・線）をクリックすると、その陣形を写して編集できます。新しく作る時は「新しいスポーン位置」を押してから地図をクリックします。" }));
+    if (forms.length) {
+      const ul = el("ul", { className: "flist" });
+      for (const o of forms) { const pr = problems(o); ul.append(el("li", {}, el("button", { className: "link", textContent: `${o.name}（${o.base ? "変更" : "新規"}）`, on: { click: () => { fsel = { f: o.id, kind: "spawn" }; focusForm(o); fRender(); } } }), el("span", { className: "note", textContent: summary(o) + (pr.length ? ` ・ 建物の中 ${pr.length}` : "") }))); }
+      fPanel.append(el("h3", { textContent: `作った・変えた陣形（${forms.length}）` }), ul);
+    }
+    return;
+  }
+  const head = el("div", { className: "fhead" });
+  if (f.base) head.append(el("strong", { textContent: `スポーン位置 ${f.name}` }), el("span", { className: "note", textContent: "今のパターンを変更" }));
+  else head.append(el("label", { htmlFor: "fname", textContent: "名前" }), el("input", { id: "fname", value: f.name, on: { change: ev => { pushUndo(); f.name = ev.target.value.trim() || f.name; fChanged(); } } }), el("span", { className: "note", textContent: "新しいスポーン位置" }));
+  fPanel.append(head, el("p", { className: "note", textContent: summary(f) }));
+  const pr = problems(f); if (pr.length) fPanel.append(el("p", { className: "fwarn", textContent: "建物の中にある（赤い丸）: " + pr.join("・") }));
+  const inRoute = (fsel.kind === "route" || fsel.kind === "point") && f.routes[fsel.r];
+  fPanel.append(el("div", { className: "row" }, modeBtn("route", "＋ 巡回する悪人"), ...(inRoute ? [modeBtn("point", `＋ 巡回${fsel.r + 1}にポイント`)] : []), modeBtn("exec", "＋ 実行役"), modeBtn("guard", "＋ 見張り")));
+  if (fmode === "point" && inRoute) fPanel.append(el("p", { className: "note", textContent: `地図をクリックした所に、巡回${fsel.r + 1}のポイントを足します。終わったら Esc。` }));
+  if (fmode === "route") fPanel.append(el("p", { className: "note", textContent: "地図をクリックした所が、悪人が湧く所（ポイント1）です。続けてクリックでポイントを足します。終わったら Esc。" }));
+  if (fmode === "exec" || fmode === "guard") fPanel.append(el("p", { className: "note", textContent: "地図をクリックした所に置きます。続けて置けます。終わったら Esc。" }));
+  // 選ぶボタン
+  const chips = el("div", { className: "chips" });
+  const chip = (text, on, col, pick) => chips.append(el("button", { className: "chip" + (on ? " on" : ""), style: col ? `--c:${col}` : "", textContent: text, on: { click: () => { fsel = pick; fmode = null; fRender(); draw(); } } }));
+  chip("◆ スポーン位置", fsel.kind === "spawn", null, { f: f.id, kind: "spawn" });
+  f.routes.forEach((r, i) => chip(`● 巡回${i + 1}` + (r.followers ? `＋${r.followers}人` : ""), (fsel.kind === "route" || fsel.kind === "point") && fsel.r === i, r.color, { f: f.id, kind: "route", r: i }));
+  f.executors.forEach((e, i) => chip(`● ${e.motion === 4 ? "見張り" : "実行役"}${i + 1}`, fsel.kind === "exec" && fsel.e === i, (MOTIONS[e.motion] || MOTIONS[0]).c, { f: f.id, kind: "exec", e: i }));
+  fPanel.append(chips);
+  const box = el("div", { className: "fbox" }); fPanel.append(box);
+  if (fsel.kind === "spawn") {
+    box.append(el("h3", { textContent: "スポーン位置" }),
+      el("div", { className: "row" }, numIn("x", f.spawn.x, v => f.spawn.x = v), numIn("z", f.spawn.z, v => f.spawn.z = v), numIn("向き", f.spawn.yaw, v => f.spawn.yaw = normAngle(v), { step: 5, unit: "°" })),
+      el("p", { className: "note", textContent: "ドラッグで動かすと悪人も全員付いてきます。白い丸をドラッグすると全体が回ります（Shiftで1°ずつ）。" }),
+      el("label", { htmlFor: "fmemo", textContent: "Claudeへのメモ" }),
+      el("textarea", { id: "fmemo", placeholder: "例: 自販機を3人で囲んで蹴る / 警察から見えないように奥に置く", value: f.memo || "", on: { input: ev => { f.memo = ev.target.value; persist(); } } }));
+    const btns = el("div", { className: "row" });
+    if (f.base) btns.append(el("button", { className: "sub", textContent: "今のパターンに戻す", on: { click: () => { const p = PAT.find(q => q.name === f.base); if (!p) return; pushUndo(); f.spawn = { x: p.spawn.x, z: p.spawn.z, yaw: p.spawn.yaw }; f.routes = clone(p.routes); f.executors = clone(p.executors); fChanged(); } } }));
+    btns.append(el("button", { className: "danger", textContent: f.base ? "変更をやめる" : "この陣形を消す", on: { click: () => { pushUndo(); forms = forms.filter(o => o !== f); fsel = null; fChanged(); } } }));
+    box.append(btns);
+  } else if (inRoute) {
+    const ri = fsel.r, r = f.routes[ri];
+    box.append(el("h3", { textContent: `巡回${ri + 1}（先頭の悪人）` }),
+      el("div", { className: "row" }, selIn("回り方", LOOPS, r.loop, v => r.loop = v), numIn("速さ", r.speed, v => r.speed = v, { step: 0.1, min: MIN_SPEED, unit: "m/秒" })),
+      el("div", { className: "row" }, numIn("最初の向き", r.startAngle, v => r.startAngle = normAngle(v), { step: 5, unit: "°" }), r.points.length > 1 ? el("button", { className: "sub", textContent: "ポイント2へ向ける", on: { click: () => { pushUndo(); const [ax, az] = L2W(f, r.points[0].x, r.points[0].z), [bx, bz] = L2W(f, r.points[1].x, r.points[1].z); r.startAngle = normAngle(deg(Math.atan2(bx - ax, bz - az)) - f.spawn.yaw); fChanged(); } } }) : null),
+      el("div", { className: "row" }, numIn("付いてくる人", r.followers, v => r.followers = Math.round(v), { step: 1, min: 0, unit: "人" }), selIn("形", SHAPES, r.shape, v => r.shape = v), numIn("間隔", r.spacing, v => r.spacing = v, { step: 0.5, min: 0.5, unit: "m" })),
+      el("p", { className: "note", textContent: "白抜きの丸が付いてくる人（湧いた時の並び）。先頭が通った道をなぞって付いてきます。周回は最後のポイントから1へ戻り（点線）、往復は折り返します。" }));
+    const pl = el("ol", { className: "plist" });
+    r.points.forEach((p, j) => {
+      const on = fsel.kind === "point" ? fsel.p === j : j === 0;
+      const li = el("li", { className: on ? "on" : "" }, el("button", { className: "link", textContent: `ポイント${j + 1}` + (j === 0 ? "（湧く所）" : ""), on: { click: () => { fsel = j === 0 ? { f: f.id, kind: "route", r: ri } : { f: f.id, kind: "point", r: ri, p: j }; fRender(); draw(); } } }), el("span", { className: "note", textContent: p.actions.length ? p.actions.map(actText).join(" → ") : "止まらない" }));
+      if (on) {
+        li.append(el("div", { className: "row" }, numIn("x", p.x, v => { p.x = v; delete p.high; }), numIn("z", p.z, v => { p.z = v; delete p.high; }), el("span", { className: "note", textContent: "スポーン位置から（右・前）" })));
+        p.actions.forEach((a, k) => li.append(el("div", { className: "row act" }, el("span", { textContent: `${k + 1}.` }), selIn("", ACTS, a.type, v => a.type = v), a.type !== 2 ? numIn("秒", a.seconds, v => a.seconds = v, { step: 0.5, min: 0 }) : null, a.type !== 0 ? numIn(a.type === 1 ? "左右" : "角度", a.angle, v => a.angle = v, { step: 15, unit: "°" }) : null, el("button", { className: "sub", textContent: "×", "aria-label": "このやることを消す", on: { click: () => { pushUndo(); p.actions.splice(k, 1); fChanged(); } } }))));
+        li.append(el("div", { className: "row" }, ...ACTS.map((a, k) => el("button", { className: "sub", textContent: "＋" + a.n, on: { click: () => { pushUndo(); p.actions.push({ type: k, seconds: k === 2 ? 0 : k === 1 ? 3 : 1, angle: k === 1 ? 60 : k === 2 ? 90 : 0 }); fChanged(); } } })), j > 0 ? el("button", { className: "danger", textContent: "ポイントを消す", on: { click: () => { pushUndo(); r.points.splice(j, 1); fsel = { f: f.id, kind: "route", r: ri }; fChanged(); } } }) : null));
+      }
+      pl.append(li);
+    });
+    box.append(el("p", { className: "note", textContent: "ポイントに着いたら、やることを上から順に行ってから次へ向かいます。" }), pl, el("div", { className: "row" }, el("button", { className: "danger", textContent: "この巡回の悪人を消す", on: { click: () => { pushUndo(); f.routes.splice(ri, 1); fsel = { f: f.id, kind: "spawn" }; fChanged(); } } })));
+  } else if (fsel.kind === "exec" && f.executors[fsel.e]) {
+    const e = f.executors[fsel.e];
+    box.append(el("h3", { textContent: `${e.motion === 4 ? "見張り" : "犯罪実行役"}${fsel.e + 1}` }),
+      el("div", { className: "row" }, selIn("モーション", MOTIONS, e.motion, v => { e.motion = v; if (v === 2 && !e.carry) e.carry = { x: e.x, z: r1(e.z + 4) }; }), numIn("向き", e.angle, v => e.angle = normAngle(v), { step: 5, unit: "°" })),
+      el("div", { className: "row" }, numIn("x", e.x, v => { e.x = v; delete e.high; }), numIn("z", e.z, v => { e.z = v; delete e.high; }), el("span", { className: "note", textContent: "スポーン位置から（右・前）" })));
+    if (e.high) box.append(el("p", { className: "note", textContent: `高さ ${e.high}m（屋根の上）。動かすと地面に置き直します。` }));
+    if (e.motion === 2) box.append(el("div", { className: "row" }, el("span", { textContent: "車の位置" }), numIn("x", e.carry?.x, v => e.carry = { z: e.carry?.z ?? 0, x: v }), numIn("z", e.carry?.z, v => e.carry = { x: e.carry?.x ?? 0, z: v }), modeBtn("carry", "地図で置く")));
+    box.append(el("p", { className: "note", textContent: e.motion === 4 ? "見張りは犯罪をせず、決めた向きを向いて立ちます。" : e.motion === 2 ? "運ぶは、実行役の位置（貨物）と車（四角）を往復します。" : "決めた位置で犯罪モーションをし続けます。エリアに合わせる = 生活: 蹴る / インフラ: 運ぶ / エネルギー: いじる。" }),
+      el("p", { className: "note", textContent: "白い丸をドラッグすると向きを変えます（Shiftで1°ずつ）。" }),
+      el("div", { className: "row" }, el("button", { className: "danger", textContent: "消す", on: { click: () => fDelete() } })));
+  }
+}
+function formPoints(f) { const ps = [[f.spawn.x, f.spawn.z]]; for (const r of f.routes) for (const p of r.points) ps.push(L2W(f, p.x, p.z)); for (const e of f.executors) { ps.push(L2W(f, e.x, e.z)); if (e.motion === 2 && e.carry) ps.push(L2W(f, e.carry.x, e.carry.z)); } return ps; }
+function formBox(f) { const ps = formPoints(f); return [Math.min(...ps.map(p => p[0])), Math.min(...ps.map(p => p[1])), Math.max(...ps.map(p => p[0])), Math.max(...ps.map(p => p[1]))]; }
+function focusForm(f) { const [x0, z0, x1, z1] = formBox(f), pad = 12; fit(x0 - pad, z0 - pad, x1 + pad, z1 + pad); }
+// 作業ファイルに書く形(CSO_VillainPatrolPattern にそのまま書ける)
+function exportForm(f) {
+  const loc = (x, z) => ({ x, z }), w = (x, z) => { const [a, b] = L2W(f, x, z); return { x: Math.round(a * 100) / 100, z: Math.round(b * 100) / 100 }; };
+  return {
+    name: f.name, change: f.base ? "今のスポーン位置のパターンを変更" : "新しいスポーン位置を追加",
+    spawnPoint: f.base ? "VillainSpawnPoint_" + f.base : null, patternAsset: f.base ? (PAT.find(p => p.name === f.base)?.pattern || null) : null,
+    memo: f.memo || "", count: countOf(f), insideBuildings: problems(f),
+    spawn: { x: f.spawn.x, z: f.spawn.z, yaw: f.spawn.yaw },
+    routes: f.routes.map((r, i) => ({ number: i + 1, color: r.color, loopMode: LOOPS[r.loop].k, loopModeValue: r.loop, speed: r.speed, startAngle: r.startAngle,
+      formation: { followerCount: r.followers, shape: SHAPES[r.shape].k, shapeValue: r.shape, spacing: r.spacing },
+      points: r.points.map(p => ({ localPosition: loc(p.x, p.z), world: w(p.x, p.z), ...(p.high ? { height: p.high } : {}), actions: p.actions.map(a => ({ type: ACTS[a.type].k, typeValue: a.type, seconds: a.seconds, angle: a.angle })) })) })),
+    executors: f.executors.map((e, i) => ({ number: i + 1, localPosition: loc(e.x, e.z), world: w(e.x, e.z), ...(e.high ? { height: e.high } : {}), angle: e.angle, motion: MOTIONS[e.motion].k, motionValue: e.motion, ...(e.carry ? { carryLocalPosition: loc(e.carry.x, e.carry.z) } : {}) })),
+  };
+}
+function importForm(d) {
+  const base = d.spawnPoint ? String(d.spawnPoint).replace("VillainSpawnPoint_", "") : null;
+  const key = (list, k, v) => { const i = list.findIndex(o => o.k === k); return i >= 0 ? i : Math.max(0, Math.min(list.length - 1, +v || 0)); };
+  const xz = o => ({ x: +(o && o.x) || 0, z: +(o && o.z) || 0 });
+  return { id: newId(), base, name: d.name || base || "新規", spawn: { x: +d.spawn.x, z: +d.spawn.z, yaw: +d.spawn.yaw || 0 }, memo: d.memo || "",
+    routes: (d.routes || []).map((r, i) => ({ color: r.color || PALETTE[i % 8], loop: key(LOOPS, r.loopMode, r.loopModeValue), speed: +r.speed || 1.5, startAngle: +r.startAngle || 0, followers: +(r.formation && r.formation.followerCount) || 0, shape: key(SHAPES, r.formation && r.formation.shape, r.formation ? r.formation.shapeValue : 1), spacing: +(r.formation && r.formation.spacing) || 1.5,
+      points: (r.points || []).map(p => ({ ...xz(p.localPosition), ...(p.height ? { high: p.height } : {}), actions: (p.actions || []).map(a => ({ type: key(ACTS, a.type, a.typeValue), seconds: +a.seconds || 0, angle: +a.angle || 0 })) })) })),
+    executors: (d.executors || []).map(e => ({ ...xz(e.localPosition), ...(e.height ? { high: e.height } : {}), angle: +e.angle || 0, motion: key(MOTIONS, e.motion, e.motionValue), carry: e.carryLocalPosition ? xz(e.carryLocalPosition) : null })) };
+}
+const validForm = f => f && f.spawn && Number.isFinite(+f.spawn.x) && Number.isFinite(+f.spawn.z) && Array.isArray(f.routes) && Array.isArray(f.executors);
+
+// ===== スタンプ =====
+// チェック・バツ・はてな などの印を地図に置く。大きさは画面の拡大・縮小に関係なく一定(STAMP_R ピクセル)
+const STAMP = [
+  { k: "check", n: "チェック", c: "#2f9e5b" },
+  { k: "cross", n: "バツ", c: "#c8423b" },
+  { k: "question", n: "はてな", c: "#d9921c" },
+  { k: "exclaim", n: "びっくり", c: "#c4407e" },
+  { k: "circle", n: "まる", c: "#2f6fd6" },
+  { k: "star", n: "ほし", c: "#c47a0e" },
+];
+const STAMP_R = 13;   // スタンプの半径(画面のピクセル)
+const stampKind = k => STAMP.find(s => s.k === k) || STAMP[0];
+let stamps = [];      // {id, k, x, z}
+let stampSel = null;  // 選んでいるスタンプのid
+let stampNow = "check";
+let stampPicked = false;   // 置いた物ではなく、クリックで選んだスタンプか(種類のボタンで種類を変えるのはこの時だけ)
+let sdrag = null;     // ドラッグ中のスタンプ {s, moved}
+const showStamps = document.getElementById("s-show");
+showStamps.addEventListener("change", () => { if (!showStamps.checked) stampSel = null; draw(); });
+
+// 1つのスタンプを描く(中心 x, y は画面の座標)
+function drawStamp(c, x, y, k, sel) {
+  const info = stampKind(k), R = STAMP_R;
+  c.save();
+  c.fillStyle = "#fff"; c.strokeStyle = info.c; c.lineWidth = 2.5;
+  c.beginPath(); c.arc(x, y, R, 0, Math.PI * 2); c.fill(); c.stroke();
+  c.strokeStyle = info.c; c.fillStyle = info.c; c.lineWidth = 3; c.lineCap = "round"; c.lineJoin = "round";
+  c.beginPath();
+  if (k === "check") { c.moveTo(x - 6, y); c.lineTo(x - 1.5, y + 5); c.lineTo(x + 6.5, y - 5); c.stroke(); }
+  else if (k === "cross") { c.moveTo(x - 5.5, y - 5.5); c.lineTo(x + 5.5, y + 5.5); c.moveTo(x + 5.5, y - 5.5); c.lineTo(x - 5.5, y + 5.5); c.stroke(); }
+  else if (k === "circle") { c.arc(x, y, 6, 0, Math.PI * 2); c.stroke(); }
+  else if (k === "star") { for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 3.2 : 7.5; i ? c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r) : c.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } c.closePath(); c.fill(); }
+  else { c.font = "bold 17px " + FONT(); c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(k === "question" ? "?" : "!", x, y + 1); }
+  if (sel) { c.strokeStyle = "#2f5d8a"; c.lineWidth = 2; c.setLineDash([4, 3]); c.beginPath(); c.arc(x, y, R + 5, 0, Math.PI * 2); c.stroke(); c.setLineDash([]); }
+  c.restore();
+}
+function drawStampLayer(c, S, opts) {
+  if (!opts.stamps) return;
+  for (const s of stamps) { const [x, y] = S(s.x, s.z); drawStamp(c, x, y, s.k, s.id === opts.stampSel); }
+}
+// 画面の位置にあるスタンプ(上に描いた物から)
+function stampHit(sx, sy) {
+  if (!showStamps.checked) return null;
+  for (let i = stamps.length - 1; i >= 0; i--) { const [x, y] = toScreen(view, stamps[i].x, stamps[i].z); if (Math.hypot(x - sx, y - sy) <= STAMP_R + 3) return stamps[i]; }
+  return null;
+}
+// スタンプをつかむ(どの道具でも動かせる)。つかんだらtrue
+function stampDown(sx, sy) {
+  const s = stampHit(sx, sy); if (!s) return false;
+  stampSel = s.id; stampPicked = true; pushUndo(); sdrag = { s, moved: false }; draw(); return true;
+}
+// スタンプの道具で何もない所をクリック: 今のスタンプを置く
+function stampPlace(wx, wz) {
+  pushUndo(); if (!showStamps.checked) showStamps.checked = true;
+  const s = { id: newId(), k: stampNow, x: r1(wx), z: r1(wz) }; stamps.push(s); stampSel = s.id; stampPicked = false; stampsChanged();
+}
+function stampMove(wx, wz) { sdrag.s.x = r1(wx); sdrag.s.z = r1(wz); sdrag.moved = true; draw(); }
+function stampUp() { if (sdrag.moved) stampsChanged(); else undo.pop(); sdrag = null; }
+function stampDelete() { if (!stampSel || !stamps.some(s => s.id === stampSel)) return false; pushUndo(); stamps = stamps.filter(s => s.id !== stampSel); stampSel = null; stampsChanged(); return true; }
+function stampsChanged() { persist(); renderStampPanel(); draw(); }
+// スタンプの欄: 置くスタンプを選ぶ・数・全部消す
+const stampPanel = document.getElementById("stampPanel");
+function renderStampPanel() {
+  stampPanel.textContent = "";
+  const row = document.createElement("div"); row.className = "stamps"; row.setAttribute("role", "group"); row.setAttribute("aria-label", "置くスタンプ");
+  for (const info of STAMP) {
+    const b = document.createElement("button"); b.className = "stampBtn"; b.title = info.n; b.setAttribute("aria-label", info.n); b.setAttribute("aria-pressed", String(stampNow === info.k));
+    const cv2 = document.createElement("canvas"), d = window.devicePixelRatio || 1; cv2.width = cv2.height = 32 * d; cv2.style.width = cv2.style.height = "32px";
+    const c2 = cv2.getContext("2d"); c2.scale(d, d); drawStamp(c2, 16, 16, info.k, false);
+    b.append(cv2);
+    b.addEventListener("click", () => { stampNow = info.k; const s = stamps.find(o => o.id === stampSel); if (s && stampPicked && s.k !== info.k) { pushUndo(); s.k = info.k; persist(); draw(); } renderStampPanel(); });
+    row.append(b);
+  }
+  const note = document.createElement("p"); note.className = "note"; note.style.margin = "0";
+  note.textContent = `地図をクリックすると「${stampKind(stampNow).n}」を置きます。置いたスタンプはドラッグで動かせます。選んでから種類のボタンを押すと種類が変わり、Delete で消せます。（置いた数: ${stamps.length}）`;
+  const del = document.createElement("button"); del.className = "danger"; del.textContent = "スタンプを全部消す"; del.disabled = !stamps.length;
+  del.addEventListener("click", () => { pushUndo(); stamps = []; stampSel = null; stampsChanged(); });
+  stampPanel.append(row, note, del);
+}
+const validStamp = s => s && Number.isFinite(+s.x) && Number.isFinite(+s.z);
+const importStamp = s => ({ id: newId(), k: stampKind(s.kind || s.k).k, x: +s.x, z: +s.z });
+
+// ===== 起動 =====
+restore();
+changed();
+img.onload = () => { readMap(); fit(...LIFE); fRender(); };
+renderStampPanel();
+img.src = MAP_SRC;
+setTool("select");
+requestAnimationFrame(() => fit(...LIFE));
+</script>
+</body>
+</html>

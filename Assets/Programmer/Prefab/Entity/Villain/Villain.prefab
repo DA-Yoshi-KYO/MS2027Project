@@ -274,9 +274,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e7d97246124b85046b9aa845113a1499, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_VillainAttackVisual
-  _chargeColor: {r: 1, g: 1, b: 0, a: 1}
   _warningLeadTime: 0.2
-  _warningColor: {r: 1, g: 0, b: 0, a: 1}
   _warningEffectPrefab: {fileID: 1670149408417146658, guid: 8d1fbbdb91edce54385c9d2ace9c6a7f, type: 3}
   _warningEffectBone: hand.r
   _warningEffectOffset: {x: 0, y: 0, z: 0.1}
@@ -296,6 +294,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_VillainHpUI
   _hpBar: {fileID: 6003035532415045048}
+  _visibleDistance: 40
 --- !u!114 &1872172813661465890
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -503,7 +502,7 @@ LODGroup:
   m_AnimateCrossFading: 0
   m_LastLODIsBillboard: 0
   m_LODs:
-  - screenRelativeHeight: 0.027613506
+  - screenRelativeHeight: 0.082840554
     fadeTransitionWidth: 0
     renderers:
     - renderer: {fileID: 5037808820724270945}
@@ -525,6 +524,23 @@ LODGroup:
     - renderer: {fileID: 4330180808653082511}
     - renderer: {fileID: 8390562500536936777}
     - renderer: {fileID: 1079007249894144547}
+    - renderer: {fileID: 3976637005703573557}
+    - renderer: {fileID: 6846017744961182632}
+    - renderer: {fileID: 872236242633196290}
+  - screenRelativeHeight: 0.027613506
+    fadeTransitionWidth: 0
+    renderers:
+    - renderer: {fileID: 5037808820724270945}
+    - renderer: {fileID: 4723233363888823281}
+    - renderer: {fileID: 3930771908700273179}
+    - renderer: {fileID: 48093815276324783}
+    - renderer: {fileID: 1761251486695093563}
+    - renderer: {fileID: 1368965259692443453}
+    - renderer: {fileID: 6845965175486724410}
+    - renderer: {fileID: 1135532748055260406}
+    - renderer: {fileID: 2664997686525255611}
+    - renderer: {fileID: 4330180808653082511}
+    - renderer: {fileID: 8390562500536936777}
     - renderer: {fileID: 3976637005703573557}
     - renderer: {fileID: 6846017744961182632}
     - renderer: {fileID: 872236242633196290}
@@ -705,7 +721,7 @@ Animator:
   m_Enabled: 1
   m_Avatar: {fileID: 9000000, guid: b23e778d6b4a4e5e3a574ce4e4821892, type: 3}
   m_Controller: {fileID: 9100000, guid: 173231136b4c4b22a41e8575ac1e6871, type: 2}
-  m_CullingMode: 0
+  m_CullingMode: 1
   m_UpdateMode: 0
   m_ApplyRootMotion: 0
   m_LinearVelocityBlending: 0

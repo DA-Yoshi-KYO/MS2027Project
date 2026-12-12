@@ -57,6 +57,13 @@ public class CS_UIAreaResultRowView : MonoBehaviour
                 ? spriteTable.GetAreaRankSprite(row.rank)   // エリアごとのランクの画像
                 : null
         );
+
+        CS_ResultImageUtility.SetMaterial(
+            _rankImage,
+            spriteTable != null
+                ? spriteTable.GetAreaRankMaterial(row.rank)
+                : null
+        );
     }
 
     /// <summary>この行を隠す(エリアの数が行の数より少ない時)</summary>

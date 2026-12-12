@@ -3,8 +3,8 @@ using Unity.Netcode;
 using UnityEngine;
 
 /*
- * プレイヤーの5段コンボ攻撃を行うクラス(仕様書「攻撃」)
- * 攻撃ボタンを続けて押すと、1段目 → 2段目 → … → 5段目と派生する(段数はAttack Stepsの数で決まる)
+ * プレイヤーの3段コンボ攻撃を行うクラス(仕様書「攻撃」)
+ * 攻撃ボタンを続けて押すと、1段目 → 2段目 → 3段目と派生する(段数はAttack Stepsの数で決まる)
  *
  * 制作者：　秋野翔太
  */
@@ -13,13 +13,25 @@ using UnityEngine;
 /*
  * メモ
  * ・各段の数値や追加効果は CSO_AttackData(ScriptableObject) で決める
- *   Attack Steps に 1段目、2段目…の順で割り当てる(DB_PlayerAttack1〜5)
- * ・派生できる受付時間は、各段の CSO_AttackData の Combo Window で変更できる
- *   (データ表「次コンボのバッファ」1秒。モーションが終わってから1秒以内に押せば次の段へつながる)
- * ・コンボの流れ
- *   待機 → 攻撃ボタン → [n段目] → 攻撃モーション終了 → 受付時間内にボタン → [n+1段目]
- *   ・攻撃モーション中に押したボタンは「先行入力」として覚え、モーション終了と同時に派生する
- *   ・受付時間を過ぎる、または最終段が終わると待機に戻る
+ *   Attack Steps に 1段目、2段目…の順で割り当てる(DB_PlayerAttack1〜3)
+ * ・1段の時間の流れ(60fps。数値は各段のモーションに合わせてある)
+ *   1段目(攻撃モーション Anm_Giro_Attack_One、全78フレーム)
+ *
+ *     0F          7F            16F                         78F
+ *     攻撃開始     判定が出る     次の段へ移れる                モーションの終わり
+ *     |------ 動けない時間 ------|------ 受付時間(1秒) ------|
+ *        (Hit Delay = 7F)       (Duration = 16F)            (Combo Window)
+ *
+ *   2段目(攻撃モーション Anm_Giro_Attack_Two、全120フレーム)
+ *     判定が出るのは振りの一番大きい20F(Hit Delay)、次の段へ移れるのは振り終わりの30F(Duration)
+ *
+ *   ・動けない時間は、移動・ダッシュ・SA・ジャンプを受け付けない(isActionLocked。CS_Playerが見る)
+ *     この間に押した攻撃ボタンは「先行入力」として覚え、16Fになった瞬間に次の段を出す
+ *   ・16F以降に攻撃ボタン → 次の段へ
+ *   ・16F以降に移動・ダッシュ・SA → コンボを終える(onCanceled)。見た目は攻撃のモーションを止めて、動きのモーションへ移る
+ *   ・何もしなければモーションは最後まで再生され、受付時間が過ぎたら待機に戻る
+ *   ・3段目(最終段)はAnm_Giro_Attack_Oneを使い、Duration = 78F。モーションが終わるまで動けず、終わったらコンボも終わる
+ *   ・受付時間はデータ表「次コンボのバッファ」の1秒(CSO_AttackDataのCombo Window)
  * ・攻撃判定の流れ
  *   1. 操作しているプレイヤー(Owner)が、判定のタイミングでHitRpcを呼ぶ(手元の位置・向きも一緒に送る)
  *   2. サーバーが、送られてきた位置・向きの正面に球状の判定を出し、当たったIDamageableのTakeDamageを呼ぶ
@@ -31,8 +43,8 @@ using UnityEngine;
  *   プレイヤーだろうと敵だろうと関係なく当たる
  * ・実際のダメージ = CSO_AttackData.CalculateDamage() × CS_PlayerStats.currentAttackPower(倍率。暗躍ボーナス込み)
  * ・ヒットする度に、各段のGauge Gain分だけCS_PlayerSpecialGaugeが溜まる
- *   (仕様では通常攻撃のヒットでは溜まらないため、DB_PlayerAttack1〜5のGauge Gainは0にしている)
- * ・奇襲(CS_PlayerAmbush)はこの5段コンボとは別の攻撃
+ *   (仕様では通常攻撃のヒットでは溜まらないため、DB_PlayerAttack1〜3のGauge Gainは0にしている)
+ * ・奇襲(CS_PlayerAmbush)はこの3段コンボとは別の攻撃
  *   待機中に攻撃ボタンを押した時、奇襲できる悪人がいれば1段目の代わりに奇襲を始める(いなければ1段目から)
  *   奇襲中は通常攻撃を出さない。奇襲が終わった後にボタンを押すと、1段目から始まる
  * ・SAでハイドポイントへ飛んでいる間(CS_PlayerHide.isHiding)は、通常攻撃を出さない
@@ -70,15 +82,18 @@ public class CS_PlayerAttack : NetworkBehaviour
     private int _currentStep = _noStep;     // 現在の段(0始まり)
     private float _elapsed;                 // 現在の段が始まってからの経過時間
     private bool _hasHit;                   // 現在の段の攻撃判定を行ったか
-    private bool _isInputBuffered;          // 攻撃モーション中に次の入力があったか(先行入力)
+    private bool _isInputBuffered;          // 動けない時間に次の入力があったか(先行入力)
 
     public bool isAttacking => _currentStep != _noStep || isAmbushing;   // コンボ中・奇襲中か(CS_PlayerSpecialAttackが参照)
     private bool isAmbushing => _ambush != null && _ambush.isAmbushing;
+    public bool isActionLocked => _currentStep != _noStep && !IsStepFinished();   // 動けない時間か(段を始めてからDurationの間)。CS_Playerが移動などを止めるのに使う
 
     // 操作しているクライアントでだけ発生する(引数は何段目か、0始まり)。見た目などが購読する
     public event System.Action<int> onStepStarted;
     // 操作しているクライアントでだけ発生する(引数は何段目か)。判定が出る瞬間に呼ばれる。カメラの揺れなどが購読する
     public event System.Action<int> onStepHitTiming;
+    // 操作しているクライアントでだけ発生する。受付時間の間に動いてコンボを終えた時に呼ばれる。見た目(CS_PlayerVisual)が攻撃のモーションを止める
+    public event System.Action onCanceled;
     public int currentStep => _currentStep;               // 現在の段(0始まり、攻撃していなければ-1)
     public IReadOnlyList<CSO_AttackData> attackSteps => _attackSteps;
     public LayerMask targetLayers => _targetLayers;       // ダメージを与える対象のレイヤー(カメラの揺れの当たり確認にも使う)
@@ -155,14 +170,14 @@ public class CS_PlayerAttack : NetworkBehaviour
             return;
         }
 
-        // 攻撃モーション中 → 先行入力として覚えておく
+        // 動けない時間 → 先行入力として覚えておく
         if (!IsStepFinished())
         {
             _isInputBuffered = true;
             return;
         }
 
-        // モーション終了後の受付時間内 → 次の段へ派生する
+        // 動けない時間の後の受付時間内 → 次の段へ派生する
         TryStartNextStep();
     }
 
@@ -182,11 +197,19 @@ public class CS_PlayerAttack : NetworkBehaviour
             onStepHitTiming?.Invoke(_currentStep);
         }
 
-        // 攻撃モーション中は、これ以上何もしない
+        // 動けない時間は、これ以上何もしない
         if (!IsStepFinished()) return;
 
         // 先行入力があれば、すぐに次の段へ派生する
         if (_isInputBuffered && TryStartNextStep()) return;
+
+        // 動けない時間の後に移動・ダッシュ・SAをしたら、コンボを終える(次に攻撃すると1段目から)
+        if (_player.isMovingByInput)
+        {
+            ResetCombo();
+            onCanceled?.Invoke();
+            return;
+        }
 
         // 最終段が終わった、または受付時間を過ぎたらコンボ終了
         if (!HasNextStep() || _elapsed >= step.duration + step.comboWindow)
@@ -247,7 +270,7 @@ public class CS_PlayerAttack : NetworkBehaviour
         return _currentStep + 1 < _attackSteps.Length;
     }
 
-    // 現在の段の攻撃モーションが終わったか
+    // 現在の段の動けない時間が終わったか(次の段へ移れるか)
     private bool IsStepFinished()
     {
         return _elapsed >= _attackSteps[_currentStep].duration;

@@ -4,6 +4,10 @@
  * 制作者：宇留野陸斗
  * ------------------------------------------------
  * 2026-11-16 | 初回作成
+ * 2026-12-04 | 防犯カメラを置けるようにした
+ * 2026-12-06 | 防犯カメラの視線の動き(範囲を塗りつぶす・ルート)を選べるようにした
+ * 2026-12-09 | 置いてある警察・ドローンの巡回ポイントを直せるようにした(調整)
+ * 2026-12-11 | 動くSAポイントの次の点の表示を、広告ドローンの高さのそろえ方に合わせた(秋野翔太)
  * ================================================ */
 
 using UnityEditor;
@@ -13,7 +17,8 @@ using UnityEngine;
 /// 配置ツールの、Sceneビューでの表示と操作(マウスの位置の予告・クリックで置く・クリックで消す)
 /// 道具が選ばれている間だけ、何も無い所のクリックを、このツールが受け取る(Unityの選択操作にならない)
 /// 操作: 左クリック = 置く(消す) / Esc = 道具を外す(作業中は、取り消し・確定) / Enter = 巡回ポイントの確定
-/// 置き方の種類: 1クリック(SAObject・ハイドポイント・信号機・グラップル・悪人) / 続けてクリック(動くSAポイント・警察・ドローン。Enterで確定) / 2クリック(レーザー・ライト。始点と終点)
+/// 置き方の種類: 1クリック(SAObject・ハイドポイント・信号機・グラップル・悪人) / 続けてクリック(動くSAポイント・警察・ドローン。Enterで確定) / 2クリック(レーザー) / 壁をクリックしてから床を続けてクリック(防犯カメラ。Enterで確定)
+/// 調整: 置いてある巡回ポイントを、ドラッグで動かす・「+」で足す・Ctrl+クリックで消す(CSED_PlacementRouteEdit)
 /// </summary>
 [InitializeOnLoad]
 public static class CSED_PlacementSceneGUI
@@ -53,6 +58,10 @@ public static class CSED_PlacementSceneGUI
         if (tool == CSED_PlacementState.Tool.Delete)
         {
             HandleDelete(e, clicked);
+        }
+        else if (tool == CSED_PlacementState.Tool.EditRoute)
+        {
+            CSED_PlacementRouteEdit.Handle(e, controlId, clicked);
         }
         else if (tool == CSED_PlacementState.Tool.Laser && CSED_PlacementState.activeLaser != null)
         {
@@ -98,7 +107,7 @@ public static class CSED_PlacementSceneGUI
             CSED_PlacementBuilder.SetLaserBeamDirection(CSED_PlacementState.activeLaser, CSED_PlacementState.laserTravel, CSED_PlacementBuilder.GetDefaultBeamDirection(CSED_PlacementState.laserTravel));
             CSED_PlacementState.activeLaser = null;
         }
-        else if (CSED_PlacementState.activeFollower != null || CSED_PlacementState.activeSquad != null || CSED_PlacementState.activeDrone != null || CSED_PlacementState.activeLight != null)
+        else if (CSED_PlacementState.activeFollower != null || CSED_PlacementState.activeSquad != null || CSED_PlacementState.activeDrone != null || CSED_PlacementState.activeLight != null || CSED_PlacementState.activeCamera != null)
         {
             FinishPath();
         }
@@ -113,7 +122,7 @@ public static class CSED_PlacementSceneGUI
     }
 
     /// <summary>
-    /// 巡回ポイントを足すのを終える(確定する)メソッド(動くSAポイント・警察のグループ・巡回ドローン)
+    /// 巡回ポイントを足すのを終える(確定する)メソッド(動くSAポイント・警察のグループ・巡回ドローン・ストリートライト・防犯カメラ)
     /// </summary>
     public static void FinishPath()
     {
@@ -133,11 +142,16 @@ public static class CSED_PlacementSceneGUI
         {
             if (CSED_PlacementBuilder.CountPoints(CSED_PlacementState.activeLight.transform.Find(CS_SecurityLight.routeRootName)) < 2) Debug.LogWarning("CSED_PlacementSceneGUI: ライトの経路の点が1つだけです(2つ以上ないと、その場から動きません)");
         }
+        else if (CSED_PlacementState.activeCamera != null)
+        {
+            if (CSED_PlacementBuilder.CountPoints(CSED_PlacementState.activeCamera.transform.Find(CS_SecurityCamera.routeRootName)) == 1) Debug.LogWarning("CSED_PlacementSceneGUI: カメラの視線の点が1つだけです(2つ以上で、ルートとして使います。1つだけなら、正面の先を左右に往復します)");
+        }
 
         CSED_PlacementState.activeFollower = null;
         CSED_PlacementState.activeSquad = null;
         CSED_PlacementState.activeDrone = null;
         CSED_PlacementState.activeLight = null;
+        CSED_PlacementState.activeCamera = null;
         CSED_PlacementState.activeLaser = null;
         SceneView.RepaintAll();
     }
@@ -155,6 +169,10 @@ public static class CSED_PlacementSceneGUI
             case CSED_PlacementState.Tool.Laser:
             case CSED_PlacementState.Tool.Light:
                 return hit.normal.y >= _minUpNormal;
+            case CSED_PlacementState.Tool.Camera:
+                // 1回目は壁(傾きが小さい面)、続く視線の点は、視線を動かせる範囲の中の床
+                if (CSED_PlacementState.activeCamera == null) return Mathf.Abs(hit.normal.y) < _minUpNormal;
+                return hit.normal.y >= _minUpNormal && CSED_PlacementBuilder.IsInCameraRange(CSED_PlacementState.activeCamera, hit.point);
             default:
                 return true;
         }
@@ -200,6 +218,17 @@ public static class CSED_PlacementSceneGUI
             case CSED_PlacementState.Tool.Light:
                 if (CSED_PlacementState.activeLight == null) CSED_PlacementState.activeLight = CSED_PlacementBuilder.BeginLight(hit.point);
                 else CSED_PlacementBuilder.AddLightPoint(CSED_PlacementState.activeLight, hit.point);
+                break;
+            case CSED_PlacementState.Tool.Camera:
+                if (CSED_PlacementState.activeCamera != null)
+                {
+                    CSED_PlacementBuilder.AddCameraPoint(CSED_PlacementState.activeCamera, hit.point);
+                    break;
+                }
+
+                // 範囲を塗りつぶす動きは、置いたら終わり(続けて視線の点を足すのは、ルートの動きの時だけ)
+                CS_SecurityCamera placed = CSED_PlacementBuilder.BeginCamera(hit.point, hit.normal);
+                if (CSED_PlacementState.cameraMode == CS_SecurityCamera.GazeMode.Path) CSED_PlacementState.activeCamera = placed;
                 break;
         }
         sceneView.Repaint();
@@ -416,11 +445,13 @@ public static class CSED_PlacementSceneGUI
             case CSED_PlacementState.Tool.Drone: name = CSED_PlacementState.activeDrone != null ? "ドローン(巡回ポイントを足している。Enter / Escで確定)" : "ドローン(最初の巡回ポイントをクリック)"; break;
             case CSED_PlacementState.Tool.Laser: name = CSED_PlacementState.activeLaser != null ? "レーザー(棒の向きを決める。クリックで確定 / Y・Zで回す軸を切り替え / Escで標準の向きに戻す)" : (CSED_PlacementState.hasPendingStart ? "レーザー(終点をクリック。Escで取り消し)" : "レーザー(始点をクリック)"); break;
             case CSED_PlacementState.Tool.Light: name = CSED_PlacementState.activeLight != null ? "ライト(経路の点を足している。Enter / Escで確定)" : "ライト(最初の経路の点をクリック)"; break;
+            case CSED_PlacementState.Tool.Camera: name = CSED_PlacementState.activeCamera != null ? "カメラ(床をクリックして視線の点を足す。Enter / Escで確定)" : "カメラ(取り付ける壁をクリック)"; break;
+            case CSED_PlacementState.Tool.EditRoute: name = "調整(点をドラッグ=動かす / 選んだルートの「+」をクリック=点を足す / Ctrl+クリック=点を消す。青=警察 / 紫=ドローン)"; break;
             default: name = "消す(置いた物をクリック。青=警察 / 橙=悪人 / 紫=ドローン)"; break;
         }
 
         Handles.BeginGUI();
-        GUI.Label(new Rect(12.0f, 8.0f, 900.0f, 22.0f), $"配置: {name}  /  左クリック: {(tool == CSED_PlacementState.Tool.Delete ? "消す" : "置く")}  /  Esc: 取り消し・道具を外す", EditorStyles.boldLabel);
+        GUI.Label(new Rect(12.0f, 8.0f, 900.0f, 22.0f), $"配置: {name}  /  左クリック: {(tool == CSED_PlacementState.Tool.Delete ? "消す" : (tool == CSED_PlacementState.Tool.EditRoute ? "直す" : "置く"))}  /  Esc: 取り消し・道具を外す", EditorStyles.boldLabel);
         Handles.EndGUI();
     }
 
@@ -449,7 +480,7 @@ public static class CSED_PlacementSceneGUI
                 Handles.DrawWireDisc(hit.point, Vector3.forward, 0.4f);
                 break;
             case CSED_PlacementState.Tool.Moving:
-                if (CSED_PlacementState.activeFollower != null) DrawNextSegment(CSED_PlacementState.activeFollower.transform.Find("PathPoints"), hit.point + Vector3.up * CSED_PlacementState.movingHeight, false);
+                if (CSED_PlacementState.activeFollower != null) DrawNextSegment(CSED_PlacementState.activeFollower.transform.Find("PathPoints"), CSED_PlacementBuilder.GetMovingPointPosition(CSED_PlacementState.activeFollower, hit.point), false);
                 break;
             case CSED_PlacementState.Tool.Villain:
                 DrawVillainPreview(hit.point);
@@ -468,6 +499,9 @@ public static class CSED_PlacementSceneGUI
                 break;
             case CSED_PlacementState.Tool.Light:
                 DrawLightPreview(hit.point);
+                break;
+            case CSED_PlacementState.Tool.Camera:
+                DrawCameraPreview(hit);
                 break;
         }
     }
@@ -555,6 +589,70 @@ public static class CSED_PlacementSceneGUI
         Handles.DrawWireDisc(next + Vector3.up * 0.25f, Vector3.up, diameter * 0.5f);
     }
 
+    // カメラの予告。置く前は、取り付ける位置と、視線を動かせる範囲(扇形)と、左右に往復する視線。置いた後は、次に足す視線の点
+    private static void DrawCameraPreview(RaycastHit hit)
+    {
+        Handles.color = _okColor;
+        float radius = CSED_PlacementState.cameraDiameter * 0.5f;
+        CS_SecurityCamera camera = CSED_PlacementState.activeCamera;
+        if (camera != null)
+        {
+            DrawNextSegment(camera.transform.Find(CS_SecurityCamera.routeRootName), hit.point, CSED_PlacementState.cameraLoop);
+            Handles.color = _okColor;
+            Handles.DrawWireDisc(hit.point, Vector3.up, radius);
+            return;
+        }
+
+        CSED_PlacementBuilder.GetCameraPose(hit.point, hit.normal, out Vector3 position, out Quaternion rotation);
+        Vector3 forward = rotation * Vector3.forward;
+        Handles.DrawWireCube(position + forward * 0.25f, Vector3.one * 0.5f);
+        Handles.DrawLine(position, position + forward * 2.0f, 4.0f);
+
+        // 床の高さで、範囲と視線を描く(床が無ければ、取り付ける高さ)
+        bool hasFloor = CSED_PlacementBuilder.GetPhysicsScene().Raycast(position + forward * 0.5f, Vector3.down, out RaycastHit floor, 60.0f, ~0, QueryTriggerInteraction.Ignore);
+        Vector3 origin = new Vector3(position.x, hasFloor ? floor.point.y + 0.1f : position.y, position.z);
+        float angle = CSED_PlacementState.cameraRangeAngle;
+        Vector3 from = Quaternion.AngleAxis(-angle * 0.5f, Vector3.up) * forward;
+        Handles.color = _reachColor;
+        Handles.DrawWireArc(origin, Vector3.up, from, angle, CSED_PlacementState.cameraRangeRadius);
+        Handles.DrawLine(origin, origin + from * CSED_PlacementState.cameraRangeRadius);
+        Handles.DrawLine(origin, origin + Quaternion.AngleAxis(angle * 0.5f, Vector3.up) * forward * CSED_PlacementState.cameraRangeRadius);
+
+        string heightText = hasFloor ? $"床から {position.y - floor.point.y:F1}m" : "下に床がありません";
+        if (CSED_PlacementState.cameraMode == CS_SecurityCamera.GazeMode.Area)
+        {
+            DrawScanPreview(origin, forward, radius);
+            Handles.Label(position + Vector3.up, heightText);
+            return;
+        }
+
+        Vector3 center = origin + forward * CSED_PlacementState.cameraGazeForward;
+        Vector3 half = rotation * Vector3.right * (CSED_PlacementState.cameraMoveDistance * 0.5f);
+        Handles.color = _pathColor;
+        Handles.DrawDottedLine(center - half, center + half, 4.0f);
+        Handles.DrawWireDisc(center - half, Vector3.up, radius);
+        Handles.DrawWireDisc(center + half, Vector3.up, radius);
+        Handles.Label(position + Vector3.up, heightText);
+    }
+
+    // 範囲を塗りつぶす視線の経路(横に往復しながら、手前から奥へ、奥から手前へ戻る線)の予告を描く
+    private static void DrawScanPreview(Vector3 origin, Vector3 forward, float circleRadius)
+    {
+        System.Collections.Generic.List<Vector3> path = CS_SecurityCameraScan.Build(origin, forward, CSED_PlacementState.cameraRangeRadius, CSED_PlacementState.cameraRangeAngle, CSED_PlacementState.cameraDiameter);
+        if (path.Count < 2) return;
+
+        float length = 0.0f;
+        Handles.color = _pathColor;
+        for (int i = 1; i < path.Count; i++)
+        {
+            Handles.DrawLine(path[i - 1], path[i], 2.0f);
+            length += Vector3.Distance(path[i - 1], path[i]);
+        }
+        Handles.DrawWireDisc(path[0], Vector3.up, circleRadius);
+        float speed = Mathf.Max(0.1f, CSED_PlacementState.cameraGazeSpeed);
+        Handles.Label(path[0] + Vector3.up * 0.5f, $"塗りつぶす経路 {length:F0}m / 1周 {length / speed:F0}秒");
+    }
+
     // 作業中の物(確定していない巡回ポイント・1回目のクリック)を描く
     private static void DrawWorking()
     {
@@ -574,15 +672,15 @@ public static class CSED_PlacementSceneGUI
         }
         DrawPointLoop(CSED_PlacementState.activeSquad != null ? CSED_PlacementState.activeSquad.transform : null);
         DrawPointLoop(CSED_PlacementState.activeDrone != null ? CSED_PlacementState.activeDrone.transform : null);
-        if (CSED_PlacementState.activeLight != null) DrawLightRoute(CSED_PlacementState.activeLight);
+        if (CSED_PlacementState.activeLight != null) DrawRoute(CSED_PlacementState.activeLight.transform.Find(CS_SecurityLight.routeRootName), CSED_PlacementState.lightLoop);
+        if (CSED_PlacementState.activeCamera != null) DrawRoute(CSED_PlacementState.activeCamera.transform.Find(CS_SecurityCamera.routeRootName), CSED_PlacementState.cameraLoop);
 
         if (CSED_PlacementState.hasPendingStart) Handles.SphereHandleCap(0, CSED_PlacementState.pendingStart, Quaternion.identity, 0.6f, EventType.Repaint);
     }
 
-    // ライトの経路を描く(点を順につなぎ、周回する設定なら、最初へ戻る線も)
-    private static void DrawLightRoute(CS_SecurityLight light)
+    // ライト・カメラの経路を描く(点を順につなぎ、周回する設定なら、最初へ戻る線も)
+    private static void DrawRoute(Transform routeRoot, bool loop)
     {
-        Transform routeRoot = light.transform.Find(CS_SecurityLight.routeRootName);
         if (routeRoot == null) return;
 
         for (int i = 0; i < routeRoot.childCount; i++)
@@ -590,7 +688,7 @@ public static class CSED_PlacementSceneGUI
             Handles.SphereHandleCap(0, routeRoot.GetChild(i).position, Quaternion.identity, 0.5f, EventType.Repaint);
             if (i > 0) Handles.DrawLine(routeRoot.GetChild(i - 1).position, routeRoot.GetChild(i).position, 3.0f);
         }
-        if (CSED_PlacementState.lightLoop && routeRoot.childCount > 2) Handles.DrawLine(routeRoot.GetChild(routeRoot.childCount - 1).position, routeRoot.GetChild(0).position, 3.0f);
+        if (loop && routeRoot.childCount > 2) Handles.DrawLine(routeRoot.GetChild(routeRoot.childCount - 1).position, routeRoot.GetChild(0).position, 3.0f);
     }
 
     // 子の巡回ポイントを、順につないで、最初へ戻る線を描く

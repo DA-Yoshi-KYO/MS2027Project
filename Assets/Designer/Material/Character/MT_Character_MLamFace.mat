@@ -48,11 +48,11 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: 141f55c925cec7c41bb403de4cb11b02, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _FaceSDFMap:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: 13fb4b7f93522ba4093774d33115e41f, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - unity_Lightmaps:
@@ -87,7 +87,7 @@ Material:
     - _ConservativeDepthOffsetEnable: 0
     - _CullMode: 0
     - _CullModeForward: 0
-    - _DeepShadowStrength: 0
+    - _DeepShadowStrength: 0.14
     - _DepthOffsetEnable: 0
     - _DetailScale: 600
     - _DetailStrength: 0.5
@@ -102,14 +102,14 @@ Material:
     - _FabricSheen: 0.35
     - _FaceAngle: 0
     - _FaceSDFFlip: 0
-    - _FaceSDFSoftness: 0.02
-    - _FaceSDFStrength: 1
+    - _FaceSDFSoftness: 0.002
+    - _FaceSDFStrength: 0.8082192
     - _LightDirectionGiven: 0
     - _LightSharpness: 0.6
     - _NTESaturation: 1
     - _NoseHideAngle: 50
     - _NoseSinkDepth: 2
-    - _NoseSize: 0.005391106
+    - _NoseSize: 0.33309725
     - _OpaqueCullMode: 2
     - _PerPixelSorting: 0
     - _RenderQueueType: 1

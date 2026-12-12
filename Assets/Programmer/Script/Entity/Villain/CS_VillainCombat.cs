@@ -342,6 +342,13 @@ public class CS_VillainCombat : NetworkBehaviour
 
         _attackCooldown = Mathf.Max(0f, _attackCooldown - Time.fixedDeltaTime);
 
+        // ゲームが始まるまで(オープニングの間)は、その場で何もしない(始まったら巡回の続きから動く)
+        if (CS_GameStartGate.isHeld)
+        {
+            _move.Stop();
+            return;
+        }
+
         // 奇襲で止められている間は、その場で何もしない
         if (_freezeRemaining > 0f)
         {

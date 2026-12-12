@@ -32,6 +32,10 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: 86a7ffcfaa83f74489a38be4992f6c51, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _HairHMMap:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
@@ -88,12 +92,15 @@ Material:
     - _EnableFogOnTransparent: 1
     - _ExcludeFromTUAndAA: 0
     - _FabricSheen: 0
+    - _HairHMCenter: 0.35
+    - _HairHMRing: 1
+    - _HairHMShadow: 2
     - _HairHeightStrength: 1
     - _HairHighlightFlow: 1
-    - _HairHighlightJitter: 0.5
-    - _HairHighlightPosition: 0.3
-    - _HairHighlightSharpness: 30
-    - _HairHighlightStreaks: 160
+    - _HairHighlightJitter: 0.41095892
+    - _HairHighlightPosition: 0.049316414
+    - _HairHighlightSharpness: 82.25201
+    - _HairHighlightStreaks: 258.80496
     - _HairHighlightStrength: 0.5
     - _LightDirectionGiven: 0
     - _LightSharpness: 0.6

@@ -17,6 +17,7 @@ using UnityEngine.Rendering;
  *   (止まってダッシュボタンを押しているだけの時はかけない)
  *   SAでハイドポイントへ飛んでいる時(CS_PlayerHide.isHiding。着いたら止める)
  *   CS_PlayerHideは付いていなければ見ない
+ *   ※ タワーからの降下(CS_PlayerTowerDescentFlight)の間はかけない(降下の演出の邪魔になるため)
  *   ※ 奇襲の飛び込み中の効果は、専用の演出(CS_PlayerAmbushEffect。VO_AmbushLungeScreenEffect)に移した
  * ・SAは短いので、SetHeldではなく毎フレームPlayして、すぐ最大の強さで出す
  *   (SetHeldだとFade In Timeの途中で終わり、弱い強さから一瞬で消えたように見えるため)

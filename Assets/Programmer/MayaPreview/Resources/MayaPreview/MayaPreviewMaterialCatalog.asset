@@ -16,6 +16,39 @@ MonoBehaviour:
   - Assets
   namePrefix: MT_
   entries:
+  - name: MT_Character_OutlineMLamWeapon
+    guid: 715ef319500b132428a8618e69784eca
+    material: {fileID: 2100000, guid: 715ef319500b132428a8618e69784eca, type: 2}
+  - name: MT_Test_MLamClothes
+    guid: 88c0c3721c98f344f9589e4265bcc39f
+    material: {fileID: 2100000, guid: 88c0c3721c98f344f9589e4265bcc39f, type: 2}
+  - name: MT_Test_MLamEye
+    guid: d1fd5c5e149ccad46afe1fadffa76dd0
+    material: {fileID: 2100000, guid: d1fd5c5e149ccad46afe1fadffa76dd0, type: 2}
+  - name: MT_Test_MLamFace
+    guid: 9e4dc634df3db0e458ca9bd6021c192e
+    material: {fileID: 2100000, guid: 9e4dc634df3db0e458ca9bd6021c192e, type: 2}
+  - name: MT_Test_MLamHair
+    guid: eae94dfbfcd341a4db5a250e870034cc
+    material: {fileID: 2100000, guid: eae94dfbfcd341a4db5a250e870034cc, type: 2}
+  - name: MT_Test_MLamSkin
+    guid: e19f3ac05d26d9f4281c4f9d3be86b30
+    material: {fileID: 2100000, guid: e19f3ac05d26d9f4281c4f9d3be86b30, type: 2}
+  - name: MT_Test_OutlineMLamClothes
+    guid: a39c79dbe04a57a4c9a72c49101d6c1f
+    material: {fileID: 2100000, guid: a39c79dbe04a57a4c9a72c49101d6c1f, type: 2}
+  - name: MT_Test_OutlineMLamEye
+    guid: 44b43b37c34e1e041abe676e7c724424
+    material: {fileID: 2100000, guid: 44b43b37c34e1e041abe676e7c724424, type: 2}
+  - name: MT_Test_OutlineMLamFace
+    guid: 00b03a86d3acd5b4caa4ef382da9754c
+    material: {fileID: 2100000, guid: 00b03a86d3acd5b4caa4ef382da9754c, type: 2}
+  - name: MT_Test_OutlineMLamHair
+    guid: 7e833c2e7c3fd4c41b9d04ccea541a4f
+    material: {fileID: 2100000, guid: 7e833c2e7c3fd4c41b9d04ccea541a4f, type: 2}
+  - name: MT_Test_OutlineMLamSkin
+    guid: f259d8a9a8c80d84d841b1658d6e7249
+    material: {fileID: 2100000, guid: f259d8a9a8c80d84d841b1658d6e7249, type: 2}
   - name: MT_Character_MLamClothes
     guid: bdbfb16c6b773d24baee670e385cfa08
     material: {fileID: 2100000, guid: bdbfb16c6b773d24baee670e385cfa08, type: 2}
@@ -31,36 +64,12 @@ MonoBehaviour:
   - name: MT_Character_MLamSkin
     guid: 80e6ee18de5348f43ac447f52cb32cbd
     material: {fileID: 2100000, guid: 80e6ee18de5348f43ac447f52cb32cbd, type: 2}
-  - name: MT_Test_MLamClothes
-    guid: d678af7058ccfc64e83751631db5885f
-    material: {fileID: 2100000, guid: d678af7058ccfc64e83751631db5885f, type: 2}
-  - name: MT_Test_MLamEye
-    guid: 8284fd58fc338224eb996863ef3c70d6
-    material: {fileID: 2100000, guid: 8284fd58fc338224eb996863ef3c70d6, type: 2}
-  - name: MT_Test_MLamFace
-    guid: 811bfe5bd58a5cb46b80e020b186d392
-    material: {fileID: 2100000, guid: 811bfe5bd58a5cb46b80e020b186d392, type: 2}
-  - name: MT_Test_MLamHair
-    guid: db204e2c55dad214bb955c63219e1820
-    material: {fileID: 2100000, guid: db204e2c55dad214bb955c63219e1820, type: 2}
-  - name: MT_Test_MLamSkin
-    guid: 6406c35aa20368b47958aa63b4fe5205
-    material: {fileID: 2100000, guid: 6406c35aa20368b47958aa63b4fe5205, type: 2}
-  - name: MT_Test_OutlineMLamClothes
-    guid: 046c15f4a8bbff643b9ba7c7559118ed
-    material: {fileID: 2100000, guid: 046c15f4a8bbff643b9ba7c7559118ed, type: 2}
-  - name: MT_Test_OutlineMLamEye
-    guid: abded8f12211dc04f82f10bbbb415c3d
-    material: {fileID: 2100000, guid: abded8f12211dc04f82f10bbbb415c3d, type: 2}
-  - name: MT_Test_OutlineMLamFace
-    guid: 4f1582e3a56453c4da8344b0ee8d2fb2
-    material: {fileID: 2100000, guid: 4f1582e3a56453c4da8344b0ee8d2fb2, type: 2}
-  - name: MT_Test_OutlineMLamHair
-    guid: 42b6c23465bef864792ca71517574499
-    material: {fileID: 2100000, guid: 42b6c23465bef864792ca71517574499, type: 2}
-  - name: MT_Test_OutlineMLamSkin
-    guid: 291d617c0f5e76d4494fc9276a904d0e
-    material: {fileID: 2100000, guid: 291d617c0f5e76d4494fc9276a904d0e, type: 2}
+  - name: MT_WhiteLine
+    guid: 0b32529d1c1d10246958d2baf4ab28fc
+    material: {fileID: 2100000, guid: 0b32529d1c1d10246958d2baf4ab28fc, type: 2}
+  - name: MT_Character_MLamWeapon
+    guid: d79ea6a13ccf4cc47bb30110df5deea7
+    material: {fileID: 2100000, guid: d79ea6a13ccf4cc47bb30110df5deea7, type: 2}
   - name: MT_Character_OutlineMLamClothes
     guid: e0a6e342dfa1ed043bde97d6e0359150
     material: {fileID: 2100000, guid: e0a6e342dfa1ed043bde97d6e0359150, type: 2}
@@ -82,12 +91,51 @@ MonoBehaviour:
   - name: MT_DitherLit
     guid: c99c84bbd47526849b027f9e247f4317
     material: {fileID: 2100000, guid: c99c84bbd47526849b027f9e247f4317, type: 2}
+  - name: MT_Foliage
+    guid: 22480093667ee3c409f1dd98881ac805
+    material: {fileID: 2100000, guid: 22480093667ee3c409f1dd98881ac805, type: 2}
+  - name: MT_Test_MLamClothes1
+    guid: 0f65f1722ebb552439e56641026a4697
+    material: {fileID: 2100000, guid: 0f65f1722ebb552439e56641026a4697, type: 2}
+  - name: MT_Test_MLamClothes2
+    guid: cacf82cdacb30d34d8182fffaa8c5560
+    material: {fileID: 2100000, guid: cacf82cdacb30d34d8182fffaa8c5560, type: 2}
+  - name: MT_Test_MLamMetal
+    guid: 8af9953d24450cf42bc2209256c3e157
+    material: {fileID: 2100000, guid: 8af9953d24450cf42bc2209256c3e157, type: 2}
+  - name: MT_Test_MLamNose
+    guid: 4a880bcf59767e9429ff8a20b2dfd0be
+    material: {fileID: 2100000, guid: 4a880bcf59767e9429ff8a20b2dfd0be, type: 2}
+  - name: MT_Test_MLamWeapon
+    guid: a8df72ac4ec77ed4184fdc2471c8f354
+    material: {fileID: 2100000, guid: a8df72ac4ec77ed4184fdc2471c8f354, type: 2}
+  - name: MT_Test_OutlineMLamClothes1
+    guid: 1a816f9857787e949bb664847e334ae8
+    material: {fileID: 2100000, guid: 1a816f9857787e949bb664847e334ae8, type: 2}
+  - name: MT_Test_OutlineMLamClothes2
+    guid: 44b6d7a5c61080f40929bb561fa1f9fd
+    material: {fileID: 2100000, guid: 44b6d7a5c61080f40929bb561fa1f9fd, type: 2}
+  - name: MT_Test_OutlineMLamMetal
+    guid: a53ee9b8290db0942b529a6343a53f47
+    material: {fileID: 2100000, guid: a53ee9b8290db0942b529a6343a53f47, type: 2}
+  - name: MT_Test_OutlineMLamWeapon
+    guid: 6584846aeca07444c84f476411b3a30f
+    material: {fileID: 2100000, guid: 6584846aeca07444c84f476411b3a30f, type: 2}
   - name: MT_AmbushAfterimage
     guid: 18a0239ea9bc2d741ade42878b4c4dff
     material: {fileID: 2100000, guid: 18a0239ea9bc2d741ade42878b4c4dff, type: 2}
   - name: MT_AmbushStar
     guid: b208cb45a1b79354ca87ee50a4f2a311
     material: {fileID: 2100000, guid: b208cb45a1b79354ca87ee50a4f2a311, type: 2}
+  - name: MT_AreaEnterKeepOut
+    guid: f374f4975c628cc4e9bf278c85d8fefc
+    material: {fileID: 2100000, guid: f374f4975c628cc4e9bf278c85d8fefc, type: 2}
+  - name: MT_AreaKeepOut
+    guid: 0b17a07eebbe8c8489c85946168a6cc7
+    material: {fileID: 2100000, guid: 0b17a07eebbe8c8489c85946168a6cc7, type: 2}
+  - name: MT_KeepOut
+    guid: 86a2ba0fbfe5f504eae37ff9b364609c
+    material: {fileID: 2100000, guid: 86a2ba0fbfe5f504eae37ff9b364609c, type: 2}
   - name: MT_DebugRange
     guid: e46dddc4853c73a43a167d13b56f9853
     material: {fileID: 2100000, guid: e46dddc4853c73a43a167d13b56f9853, type: 2}
@@ -121,9 +169,27 @@ MonoBehaviour:
   - name: MT_VillainAttackArea
     guid: 3d9867fd319368a40a143a64644529cb
     material: {fileID: 2100000, guid: 3d9867fd319368a40a143a64644529cb, type: 2}
+  - name: MT_Black
+    guid: f979b0453ad318b44a360ea62a5f1901
+    material: {fileID: 2100000, guid: f979b0453ad318b44a360ea62a5f1901, type: 2}
+  - name: MT_White
+    guid: 2dbc843ce94f230428c9a83a5697750d
+    material: {fileID: 2100000, guid: 2dbc843ce94f230428c9a83a5697750d, type: 2}
   - name: MT_PlayerOpticalCamo
     guid: c106c1c6d57f90a4c9aa20e19a25ea22
     material: {fileID: 2100000, guid: c106c1c6d57f90a4c9aa20e19a25ea22, type: 2}
+  - name: MT_UIChainPerspective0
+    guid: 7cdd2eddc41ab854ca6b01d6a2d8aa97
+    material: {fileID: 2100000, guid: 7cdd2eddc41ab854ca6b01d6a2d8aa97, type: 2}
+  - name: MT_UIChainPerspective1
+    guid: 86841c7af06843b49a29b194ac955a4d
+    material: {fileID: 2100000, guid: 86841c7af06843b49a29b194ac955a4d, type: 2}
+  - name: MT_UIChainPerspective2
+    guid: 4e31657fb0ff2824c9e4ffd7887e4592
+    material: {fileID: 2100000, guid: 4e31657fb0ff2824c9e4ffd7887e4592, type: 2}
+  - name: MT_UIGaugeFlow
+    guid: e9d39c300eedf7c4fbb809af9a281c0f
+    material: {fileID: 2100000, guid: e9d39c300eedf7c4fbb809af9a281c0f, type: 2}
   - name: MT_UILogoGlitch
     guid: dadc4af9e842dab499c9d21fd8279469
     material: {fileID: 2100000, guid: dadc4af9e842dab499c9d21fd8279469, type: 2}
@@ -133,6 +199,15 @@ MonoBehaviour:
   - name: MT_Bill
     guid: 93dc5de8c8fdade4a8a389739727a447
     material: {fileID: 2100000, guid: 93dc5de8c8fdade4a8a389739727a447, type: 2}
+  - name: MT_Bld_Window_LitCool
+    guid: ef70327423299dd4da9413f9c87eba9c
+    material: {fileID: 2100000, guid: ef70327423299dd4da9413f9c87eba9c, type: 2}
+  - name: MT_Bld_Window_LitDim
+    guid: ea9736693bf04644284686b4d7e186ea
+    material: {fileID: 2100000, guid: ea9736693bf04644284686b4d7e186ea, type: 2}
+  - name: MT_Bld_Window_LitWarm
+    guid: e4bcfe5141df42a42a7420ffb38b00e4
+    material: {fileID: 2100000, guid: e4bcfe5141df42a42a7420ffb38b00e4, type: 2}
   - name: MT_PlayerMannequin
     guid: 1ebfe4f753152d34188162aafda08c33
     material: {fileID: 2100000, guid: 1ebfe4f753152d34188162aafda08c33, type: 2}
@@ -160,19 +235,124 @@ MonoBehaviour:
   - name: MT_Munkki_Skin
     guid: 740338777883f6541824559e7480c178
     material: {fileID: 2100000, guid: 740338777883f6541824559e7480c178, type: 2}
+  - name: MT_PoliceBot_Body
+    guid: 0b37c6cf63913534ab607dfba9c71847
+    material: {fileID: 2100000, guid: 0b37c6cf63913534ab607dfba9c71847, type: 2}
+  - name: MT_PoliceBot_Glow
+    guid: 68e204df683fdff489c4c9c8590f354a
+    material: {fileID: 2100000, guid: 68e204df683fdff489c4c9c8590f354a, type: 2}
+  - name: MT_PoliceBot_LampOff
+    guid: f3e1cb65865389c4cba27d79c9ab985a
+    material: {fileID: 2100000, guid: f3e1cb65865389c4cba27d79c9ab985a, type: 2}
+  - name: MT_PoliceBot_Transparent
+    guid: 1269ee844dc487743874e24ef07ff55d
+    material: {fileID: 2100000, guid: 1269ee844dc487743874e24ef07ff55d, type: 2}
+  - name: MT_PoliceShot
+    guid: 29a5ed88cc03e3b42b8c9ba9fca04fd5
+    material: {fileID: 2100000, guid: 29a5ed88cc03e3b42b8c9ba9fca04fd5, type: 2}
+  - name: MT_ScanGuideDot
+    guid: 37a4a70ad3f3b1f4183cd8623ff83496
+    material: {fileID: 2100000, guid: 37a4a70ad3f3b1f4183cd8623ff83496, type: 2}
+  - name: MT_SecurityCamera_Dark
+    guid: 31166ab9b04f2f344bfbea20dddb36ad
+    material: {fileID: 2100000, guid: 31166ab9b04f2f344bfbea20dddb36ad, type: 2}
+  - name: MT_SecurityCamera_Glass
+    guid: f73a5dc8c0764a049b61560d32a7a9de
+    material: {fileID: 2100000, guid: f73a5dc8c0764a049b61560d32a7a9de, type: 2}
+  - name: MT_SecurityCamera_GlowBlue
+    guid: bdb782462371d1b4da045e12daf0bb09
+    material: {fileID: 2100000, guid: bdb782462371d1b4da045e12daf0bb09, type: 2}
+  - name: MT_SecurityCamera_Metal
+    guid: 8f3ef1e567a00d14c929bff3176d8aee
+    material: {fileID: 2100000, guid: 8f3ef1e567a00d14c929bff3176d8aee, type: 2}
+  - name: MT_SecurityCamera_White
+    guid: fb2abf863a52a804aaaef27eff7335c5
+    material: {fileID: 2100000, guid: fb2abf863a52a804aaaef27eff7335c5, type: 2}
+  - name: MT_SecurityLight_BottomBlue
+    guid: 070fde96f783f374cb96ca211166a597
+    material: {fileID: 2100000, guid: 070fde96f783f374cb96ca211166a597, type: 2}
+  - name: MT_SecurityLight_BottomRed
+    guid: 36c4d85e9ac99e94192c79754ba05887
+    material: {fileID: 2100000, guid: 36c4d85e9ac99e94192c79754ba05887, type: 2}
+  - name: MT_SecurityLight_Dark
+    guid: b46b343d480762a4b9f3dbdaab1f2245
+    material: {fileID: 2100000, guid: b46b343d480762a4b9f3dbdaab1f2245, type: 2}
+  - name: MT_SecurityLight_Emblem
+    guid: b8160698c4c786444a7a04c6e4509589
+    material: {fileID: 2100000, guid: b8160698c4c786444a7a04c6e4509589, type: 2}
+  - name: MT_SecurityLight_Face
+    guid: bc01d891d8b5b2e49be166cf70c452c6
+    material: {fileID: 2100000, guid: bc01d891d8b5b2e49be166cf70c452c6, type: 2}
+  - name: MT_SecurityLight_FaceAlert
+    guid: 3c5c6b00ade9b98448d3a52ed098ae87
+    material: {fileID: 2100000, guid: 3c5c6b00ade9b98448d3a52ed098ae87, type: 2}
+  - name: MT_SecurityLight_GlowBlue
+    guid: 71fee7ca4ff9f2c46905aaa97535760a
+    material: {fileID: 2100000, guid: 71fee7ca4ff9f2c46905aaa97535760a, type: 2}
+  - name: MT_SecurityLight_GlowRed
+    guid: 753c0d58be152664da77a4c898d91325
+    material: {fileID: 2100000, guid: 753c0d58be152664da77a4c898d91325, type: 2}
+  - name: MT_SecurityLight_Grey
+    guid: 0b74eb1f9b9fcf34dba8d8276d44a04c
+    material: {fileID: 2100000, guid: 0b74eb1f9b9fcf34dba8d8276d44a04c, type: 2}
+  - name: MT_SecurityLight_LampBlue
+    guid: 0aa91bcbc0cd7074c874e6fbed979e6b
+    material: {fileID: 2100000, guid: 0aa91bcbc0cd7074c874e6fbed979e6b, type: 2}
+  - name: MT_SecurityLight_LampRed
+    guid: 0496ef3f6e22c234591a11bb1bb999f8
+    material: {fileID: 2100000, guid: 0496ef3f6e22c234591a11bb1bb999f8, type: 2}
+  - name: MT_SecurityLight_Lavender
+    guid: 8896f842cf08080479a12d8db2d92228
+    material: {fileID: 2100000, guid: 8896f842cf08080479a12d8db2d92228, type: 2}
+  - name: MT_SecurityLight_Rotor
+    guid: 1e04efb4ba9ce9f44830e7fd594a3f3d
+    material: {fileID: 2100000, guid: 1e04efb4ba9ce9f44830e7fd594a3f3d, type: 2}
+  - name: MT_SecurityLight_Screen
+    guid: ddbdc16c854d03b4392d35d53c95a899
+    material: {fileID: 2100000, guid: ddbdc16c854d03b4392d35d53c95a899, type: 2}
+  - name: MT_SecurityLight_SideLamp
+    guid: 4c44ecb9910758849b5dd8c25569cb1b
+    material: {fileID: 2100000, guid: 4c44ecb9910758849b5dd8c25569cb1b, type: 2}
+  - name: MT_SecurityLight_White
+    guid: f254c8da92538c54f91930d9d1b1d62b
+    material: {fileID: 2100000, guid: f254c8da92538c54f91930d9d1b1d62b, type: 2}
+  - name: MT_StreetLight
+    guid: f92ddd55f967afc4e92bfac771f5d93a
+    material: {fileID: 2100000, guid: f92ddd55f967afc4e92bfac771f5d93a, type: 2}
+  - name: MT_StreetLightGlow
+    guid: 18e4d2b7988168b479ea34a8efaa6e89
+    material: {fileID: 2100000, guid: 18e4d2b7988168b479ea34a8efaa6e89, type: 2}
   - name: MT_GrappleArrow
     guid: 0b4c456399b949145b09946073f72d6d
     material: {fileID: 2100000, guid: 0b4c456399b949145b09946073f72d6d, type: 2}
   - name: MT_SAPathDash
     guid: dafdf539c609bec409ea72a0adb19a8f
     material: {fileID: 2100000, guid: dafdf539c609bec409ea72a0adb19a8f, type: 2}
+  - name: MT_Polyline
+    guid: f6349e8259374e5f9bbae421445e6407
+    material: {fileID: 2100000, guid: f6349e8259374e5f9bbae421445e6407, type: 2}
+  - name: MT_SlashRibbon
+    guid: 0eac3d78df30438394feae663c708c03
+    material: {fileID: 2100000, guid: 0eac3d78df30438394feae663c708c03, type: 2}
+  - name: MT_SlashRibbon_Dark
+    guid: 4ac2d44b4e1a4ef1952c45d706dc2269
+    material: {fileID: 2100000, guid: 4ac2d44b4e1a4ef1952c45d706dc2269, type: 2}
+  - name: MT_SlashRibbon_Line
+    guid: ccde42e7395447a6825606b594b99522
+    material: {fileID: 2100000, guid: ccde42e7395447a6825606b594b99522, type: 2}
+  - name: MT_SlashRibbon_Orange
+    guid: 9b397d9e59bc7a34ebfa022567e1f7c4
+    material: {fileID: 2100000, guid: 9b397d9e59bc7a34ebfa022567e1f7c4, type: 2}
+  - name: MT_SlashTrail
+    guid: f45eb9749c4f49649640382134fba099
+    material: {fileID: 2100000, guid: f45eb9749c4f49649640382134fba099, type: 2}
   - name: MT_BomExplosion
     guid: 84def36ba507c474496935325a3a2ef5
     material: {fileID: 2100000, guid: 84def36ba507c474496935325a3a2ef5, type: 2}
-  - name: MT_BomExplosion_black
+  - name: MT_BomExplosion_Black
     guid: c115d68ac63181f45a56051fe9cf2d2d
     material: {fileID: 2100000, guid: c115d68ac63181f45a56051fe9cf2d2d, type: 2}
-  - name: MT_BomExplosion_white
+  - name: MT_BomExplosion_White
     guid: b657bc270e2c94f4bbf625727198d79d
     material: {fileID: 2100000, guid: b657bc270e2c94f4bbf625727198d79d, type: 2}
   - name: MT_BomGroundHaze
@@ -202,34 +382,34 @@ MonoBehaviour:
   - name: MT_BomWhiteSmoke
     guid: a143045d1b5d5254983374cb24ec52dc
     material: {fileID: 2100000, guid: a143045d1b5d5254983374cb24ec52dc, type: 2}
-  - name: MT_Bom_01
-    guid: d7ef6418a9a06fb4295009c9b14d6a78
-    material: {fileID: 2100000, guid: d7ef6418a9a06fb4295009c9b14d6a78, type: 2}
-  - name: MT_Bom_03
-    guid: b252482955c9f45459b9f97c9471e213
-    material: {fileID: 2100000, guid: b252482955c9f45459b9f97c9471e213, type: 2}
   - name: MT_Bom_Burnt
     guid: 6b2b9b4434e5d2d469084b9a1eded978
     material: {fileID: 2100000, guid: 6b2b9b4434e5d2d469084b9a1eded978, type: 2}
-  - name: MT_Bom_Ecplode
+  - name: MT_Bom_ExplosionSmoke
+    guid: b252482955c9f45459b9f97c9471e213
+    material: {fileID: 2100000, guid: b252482955c9f45459b9f97c9471e213, type: 2}
+  - name: MT_Bom_Fireball
+    guid: d7ef6418a9a06fb4295009c9b14d6a78
+    material: {fileID: 2100000, guid: d7ef6418a9a06fb4295009c9b14d6a78, type: 2}
+  - name: MT_Bom_GroundCrack
     guid: 87d244343eef1d14d82af0d9ae614d53
     material: {fileID: 2100000, guid: 87d244343eef1d14d82af0d9ae614d53, type: 2}
   - name: MT_Bom_Spark
     guid: 265fca1580f4d2143a54303f9d64edc1
     material: {fileID: 2100000, guid: 265fca1580f4d2143a54303f9d64edc1, type: 2}
-  - name: MT_circle_up_line
+  - name: MT_CircleUpLine
     guid: 9d5361d0545bcd346aec09c0fe753924
     material: {fileID: 2100000, guid: 9d5361d0545bcd346aec09c0fe753924, type: 2}
-  - name: MT_circle_up_ring
+  - name: MT_CircleUpRing
     guid: f527b83d107bbc442808c19f496df83c
     material: {fileID: 2100000, guid: f527b83d107bbc442808c19f496df83c, type: 2}
-  - name: MT_circle_up_sparkling
+  - name: MT_CircleUpSparkling
     guid: 10d3953ff80e8c24dbbf068d4db9d7d2
     material: {fileID: 2100000, guid: 10d3953ff80e8c24dbbf068d4db9d7d2, type: 2}
-  - name: MT_down_cross_01
+  - name: MT_DownCross_01
     guid: da99d9d24db96cf4aa73255ba031cfa9
     material: {fileID: 2100000, guid: da99d9d24db96cf4aa73255ba031cfa9, type: 2}
-  - name: MT_down_cross_02
+  - name: MT_DownCross_02
     guid: a186ec6694a967e468bfa668b3be479f
     material: {fileID: 2100000, guid: a186ec6694a967e468bfa668b3be479f, type: 2}
   - name: MT_HoloImage_01_ScrollX
@@ -244,6 +424,24 @@ MonoBehaviour:
   - name: MT_HoloImage_04_Banana
     guid: 05717d7ea839576d925de34288d6e9f6
     material: {fileID: 2100000, guid: 05717d7ea839576d925de34288d6e9f6, type: 2}
+  - name: MT_Aura
+    guid: abc5cf1fd2ce7c8488ee941e26a8e526
+    material: {fileID: 2100000, guid: abc5cf1fd2ce7c8488ee941e26a8e526, type: 2}
+  - name: MT_Buff_Dot
+    guid: c6d61ed82da842bea23a903975ed2a88
+    material: {fileID: 2100000, guid: c6d61ed82da842bea23a903975ed2a88, type: 2}
+  - name: MT_Buff_Fire
+    guid: bb42939330ce422ba8855d3883d45bc0
+    material: {fileID: 2100000, guid: bb42939330ce422ba8855d3883d45bc0, type: 2}
+  - name: MT_Buff_Glow
+    guid: 07844e8672c24e6d832d4776dc54364e
+    material: {fileID: 2100000, guid: 07844e8672c24e6d832d4776dc54364e, type: 2}
+  - name: MT_Buff_Smoke
+    guid: 231391604b5744519cdec8d132c170c5
+    material: {fileID: 2100000, guid: 231391604b5744519cdec8d132c170c5, type: 2}
+  - name: MT_Nova_Aura
+    guid: a416d13717c427a439c043b3e7bb2cd9
+    material: {fileID: 2100000, guid: a416d13717c427a439c043b3e7bb2cd9, type: 2}
   - name: MT_Outline_N00_000_00_Body_00_SKIN
     guid: 41c3165385459724888305820ce18e80
     material: {fileID: 2100000, guid: 41c3165385459724888305820ce18e80, type: 2}

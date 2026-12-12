@@ -14,32 +14,59 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CSO_VillainPatrolPattern
   _routes:
   - _color: {r: 0.8392157, g: 0.27058825, b: 0.23137255, a: 1}
-    _loopMode: 0
+    _loopMode: 1
     _speed: 1.5
-    _startAngle: 0
+    _startAngle: -158.2
     _points:
-    - _localPosition: {x: 4.3736725, y: -6.141403, z: -0.5094681}
+    - _localPosition: {x: 25.4, y: -6.181, z: -3.6}
+      _actions:
+      - _type: 0
+        _seconds: 0.5
+        _angle: 0
+    - _localPosition: {x: 19, y: -6.181, z: 4.7}
+      _actions:
+      - _type: 0
+        _seconds: 2.5
+        _angle: 0
+    - _localPosition: {x: 13.3, y: -6.181, z: 4.8}
       _actions: []
-    - _localPosition: {x: 11.666824, y: -6.141403, z: -8.022919}
-      _actions: []
-    - _localPosition: {x: 15.307709, y: -6.141403, z: -3.2713394}
+    - _localPosition: {x: 5.9, y: -6.181, z: -1.7}
       _actions: []
     _formation:
       _followerCount: 0
       _shape: 1
       _spacing: 1.5
   - _color: {r: 0.18431373, g: 0.43529412, b: 0.8392157, a: 1}
-    _loopMode: 0
+    _loopMode: 1
     _speed: 1.5
-    _startAngle: 0
+    _startAngle: -58.2
     _points:
-    - _localPosition: {x: -5.3681946, y: -6.141403, z: 5.042534}
+    - _localPosition: {x: -4, y: -6.181, z: -3.8}
       _actions: []
-    - _localPosition: {x: 3.2306595, y: -6.141403, z: 2.8889008}
+    - _localPosition: {x: -15.4, y: -6.181, z: 3.1}
       _actions: []
-    - _localPosition: {x: 3.0997849, y: -6.141403, z: 8.473038}
+    - _localPosition: {x: -20.2, y: -6.181, z: 2.1}
+      _actions: []
+    - _localPosition: {x: -24.4, y: -6.181, z: -4.7}
       _actions: []
     _formation:
       _followerCount: 0
       _shape: 1
       _spacing: 1.5
+  _executors:
+  - _localPosition: {x: 0, y: -6.181, z: -3}
+    _angle: 121.9
+    _motion: 0
+    _carryLocalPosition: {x: 0, y: -6.181, z: -3}
+  - _localPosition: {x: 3.3, y: -6.181, z: 5.3}
+    _angle: 15
+    _motion: 0
+    _carryLocalPosition: {x: 3.3, y: -6.181, z: 5.3}
+  - _localPosition: {x: 3, y: -6.181, z: -3}
+    _angle: -135
+    _motion: 0
+    _carryLocalPosition: {x: 3, y: -6.181, z: -3}
+  - _localPosition: {x: -0.5, y: -6.181, z: 5.3}
+    _angle: -10
+    _motion: 0
+    _carryLocalPosition: {x: -0.5, y: -6.181, z: 5.3}

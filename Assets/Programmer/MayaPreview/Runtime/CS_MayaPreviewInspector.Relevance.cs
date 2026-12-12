@@ -14,6 +14,7 @@ using UnityEngine;
           The other shaders (HDRP/Lit, effects ...) are left as they are.
           A rule's gate is never grey because of the item it greys, so nothing can get stuck.
  History: 2026/11/22 New
+          2026/12/10 HM map items: grey without a map; notes on G / R
 =====================================+
 */
 public partial class CS_MayaPreviewInspector
@@ -43,6 +44,10 @@ public partial class CS_MayaPreviewInspector
         ("_SkyLight", "_FaceSDFMap", Gate.MapInUse),
         ("_BottomShade", "_FaceSDFMap", Gate.MapInUse),
         ("_HairHeightStrength", "_HairHeightMap", Gate.NoTexture),
+        ("_HairHMShadow", "_HairHMMap", Gate.NoTexture),
+        ("_HairHMCenter", "_HairHMMap", Gate.NoTexture),
+        ("_HairHMRing", "_HairHMMap", Gate.NoTexture),
+        ("_HairHMCenter", "_HairHMShadow", Gate.Zero),
         ("_EyeHighlightThreshold", "_EyeHighlightMask", Gate.Filled),
         ("_EyeHighlightColor", "_EyeHighlightPower", Gate.Zero),
         ("_NoseHideAngle", "_NoseSinkDepth", Gate.Zero),
@@ -133,6 +138,10 @@ public partial class CS_MayaPreviewInspector
         { "_HairHighlightJitterMap", "無くてもギザギザは出ます" },
         { "_HairHighlightStrength", "記事の Intensity" },
         { "_HairHighlightJitter", "記事の Jitter Intensity" },
+        { "_HairHMMap", "G = 毛束の影（暗いほど影になりやすい、黒 = いつも影）、R = 天使の輪が出る所" },
+        { "_HairHMShadow", "HM の G が影の境界を動かす量。0 = HM を使わない" },
+        { "_HairHMCenter", "G がこの値の所は動かさない。影が多すぎたら下げる" },
+        { "_HairHMRing", "オン = HM の R が白い所だけハイライト" },
         { "_NoseSinkDepth", "鼻の大きさの何倍ぶん沈むか" },
     };
 

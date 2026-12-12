@@ -30,9 +30,7 @@ Material:
   m_ValidKeywords:
   - _ALPHATEST_ON
   m_InvalidKeywords:
-  - _DISABLE_SSR_TRANSPARENT
   - _DOUBLESIDED_ON
-  - _NORMALMAP_TANGENT_SPACE
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 1
@@ -50,7 +48,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: 5a87d8ea2a6dacf4cb67e71d1f157969, type: 3}
+        m_Texture: {fileID: 2800000, guid: 38c754a3fd6a45c23806fb50d57fbcd2, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _OutlineWidthMask:
@@ -82,17 +80,17 @@ Material:
     - _DepthOffsetEnable: 0
     - _DoubleSidedEnable: 1
     - _DoubleSidedGIMode: 0
-    - _DoubleSidedNormalMode: 1
+    - _DoubleSidedNormalMode: 2
     - _DstBlend: 0
     - _DstBlend2: 0
-    - _EnableBlendModePreserveSpecularLighting: 1
+    - _EnableBlendModePreserveSpecularLighting: 0
     - _EnableFogOnTransparent: 1
     - _ExcludeFromTUAndAA: 0
     - _OpaqueCullMode: 2
     - _OutlineDepthPush: 4
     - _OutlineMaxPixels: 3
     - _OutlineTexBlend: 0.8
-    - _OutlineTexDarken: 0.55
+    - _OutlineTexDarken: 0.33150703
     - _OutlineWidth: 0.25
     - _PerPixelSorting: 0
     - _RenderQueueType: 1

@@ -32,7 +32,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: c47b8ef2ca605fa4985dc475fe432889, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _FaceSDFMap:
@@ -71,7 +71,7 @@ Material:
     - _ConservativeDepthOffsetEnable: 0
     - _CullMode: 0
     - _CullModeForward: 0
-    - _DeepShadowStrength: 0
+    - _DeepShadowStrength: 0.14
     - _DepthOffsetEnable: 0
     - _DetailScale: 600
     - _DetailStrength: 0.5
@@ -93,7 +93,7 @@ Material:
     - _NTESaturation: 1
     - _NoseHideAngle: 50
     - _NoseSinkDepth: 2
-    - _NoseSize: 1.7866066
+    - _NoseSize: 1.7866797
     - _OpaqueCullMode: 2
     - _PerPixelSorting: 0
     - _RenderQueueType: 1

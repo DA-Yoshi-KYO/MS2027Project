@@ -32,7 +32,11 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: bed6c2e2f369ada47a163c1fd9b0c87f, type: 3}
+        m_Texture: {fileID: 2800000, guid: aa356fcdd5cd339e08119cc3d7b50608, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _HairHMMap:
+        m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _HairHeightMap:
@@ -66,8 +70,8 @@ Material:
     - _BottomShade: 0
     - _CelBrightness: 1.15
     - _CelCastShadowStrength: 1
-    - _CelRimStrength: 0.07397212
-    - _CelRimWidth: 0.33150786
+    - _CelRimStrength: 0
+    - _CelRimWidth: 0.019179262
     - _CelShadowSaturation: 0.36986303
     - _CelShadowSoftness: 0.10273973
     - _CelShadowStrength: 0.45
@@ -88,13 +92,16 @@ Material:
     - _EnableFogOnTransparent: 1
     - _ExcludeFromTUAndAA: 0
     - _FabricSheen: 0
+    - _HairHMCenter: 0.35
+    - _HairHMRing: 1
+    - _HairHMShadow: 2
     - _HairHeightStrength: 1
     - _HairHighlightFlow: 1
     - _HairHighlightJitter: 0.5
-    - _HairHighlightPosition: 0.3
+    - _HairHighlightPosition: 0.38767326
     - _HairHighlightSharpness: 30
     - _HairHighlightStreaks: 160
-    - _HairHighlightStrength: 0.19862847
+    - _HairHighlightStrength: 0.17123371
     - _LightDirectionGiven: 0
     - _LightSharpness: 0.34246576
     - _NTESaturation: 1
@@ -126,7 +133,7 @@ Material:
     - _ZWrite: 1
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
-    - _CelRimColor: {r: 0.60950184, g: 0.49795872, b: 0.6971427, a: 1}
+    - _CelRimColor: {r: 1, g: 0.97665316, b: 0.92571455, a: 1}
     - _DeepShadowColor: {r: 0.54999995, g: 0.15999997, b: 0.15999997, a: 1}
     - _DoubleSidedConstants: {r: 1, g: 1, b: -1, a: 0}
     - _EmissionColor: {r: 1, g: 1, b: 1, a: 1}

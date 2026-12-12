@@ -22,7 +22,7 @@ using UnityEngine.Timeline;
  *                 一番上で、ゲームのスタート時に流すオープニングのムービーも選ぶ
  * ・ムービー(オープニング・キャラクターの必殺技): CreateOpeningシーンのTimelineを選ぶと、ゲームで流せるプレハブに書き出して設定する
  *   (CSED_TimelineMovieExporter。シーンを直した時は「書き出し直す」を押す)
- *   通常攻撃    : 5段コンボの各段の攻撃(CSO_AttackData)
+ *   通常攻撃    : 3段コンボの各段の攻撃(CSO_AttackData)
  * ・値の変更はUndo(Ctrl+Z)で戻せる。保存はCtrl+S、またはウィンドウ上部の「保存」ボタン
  * ・表示する項目は、下のFieldDefの一覧(項目名・表示名・説明)で決める。スクリプトの項目名が変わって見つからない時は、警告を出す
  *   項目を増やす時は、一覧に1行足すだけでよい
@@ -84,7 +84,7 @@ public class CSED_PlayerTuningWindow : EditorWindow
     {
         new FieldDef("_damage", "ダメージ", "1回当たった時のダメージ(攻撃力の倍率が掛かる)"),
         new FieldDef("_hitDelay", "当たるまでの時間(秒)", "攻撃を始めてから、当たり判定が出るまでの時間"),
-        new FieldDef("_duration", "モーションの長さ(秒)", "攻撃を始めてから、次の行動ができるまでの時間"),
+        new FieldDef("_duration", "次の行動ができるまで(秒)", "攻撃を始めてから、次の行動ができるまでの時間。通常攻撃では、この間は移動・ダッシュ・SA・ジャンプができず、過ぎると次の段へ移れる"),
         new FieldDef("_comboWindow", "次の段の受付(秒)", "この時間内に攻撃ボタンを押すと、次の段につながる(通常攻撃のみ)"),
         new FieldDef("_hitRange", "判定の前の距離(m)", "体の正面のどれだけ先に当たり判定を出すか"),
         new FieldDef("_hitRadius", "判定の半径(m)", "当たり判定(球)の大きさ"),
@@ -106,22 +106,22 @@ public class CSED_PlayerTuningWindow : EditorWindow
             new FieldDef("_revealNearestWhenNoVillain", "範囲内にいなければ最寄りを感知", "範囲内に悪人がいない時は、一番近い悪人を範囲の外でも見えるようにする"),
             new FieldDef("_expandTime", "波が広がる時間(秒)", "波が範囲いっぱいまで広がる時間"),
             new FieldDef("_fadeTime", "波が消える時間(秒)", "広がりきった後、波が消えるまでの時間。この間は使えない"),
-            new FieldDef("_revealDuration", "見え続ける時間(秒)", "波が届いた相手が見え続ける時間"),
+            new FieldDef("_revealDuration", "警察・ドローンが見え続ける時間(秒)", "波が届いた警察・巡回ドローンが見え続ける時間。範囲の外から見つけた悪人の目印を、すぐ出す扱いにする時間も兼ねる"),
+            new FieldDef("_keepShowingRadius", "覚えた悪人を出し続ける距離(m)", "一度スキャンした悪人グループの誰かがこの距離以内にいれば、アイコンとシルエットを出し続ける(覚えている中で一番近いグループは、距離に関係なく出す)"),
             new FieldDef("_autoScanEnabled", "自動スキャン", "オンにすると、決まった間隔で自動でスキャンする(手動でも使える)"),
             new FieldDef("_autoScanInterval", "自動スキャンの間隔(秒)", "自動でスキャンする間隔"),
             new FieldDef("_autoScanOnStart", "開始時にスキャン", "操作できるようになった最初に1回スキャンする"),
             new FieldDef("_resetAutoScanOnManual", "手動で使ったら数え直す", "手動で使った時も、次の自動スキャンまでの時間を数え直す"),
             new FieldDef("_autoScanOnGroupDefeated", "悪人グループを倒しきったらスキャン", "悪人グループの最後の1人を倒した時に、倒した本人が自動でスキャンする(間隔の自動スキャンとは別に効く)"),
         }),
-        new Section("道案内(最寄りの悪人への点線)", typeof(CS_PlayerScanGuide), new[]
+        new Section("道案内(一番近い悪人への点線)", typeof(CS_PlayerScanGuide), new[]
         {
-            new FieldDef("_showGuide", "道案内を出す", "範囲の外の最寄りの悪人グループを感知している間、そこへの道を点線で出す"),
+            new FieldDef("_showGuide", "道案内を出す", "一番近い悪人グループへの道を、点線で常に出す(スキャンしたかどうかは関係ない)"),
             new FieldDef("_updateInterval", "引き直す間隔(秒)", "今の位置から経路を引き直す間隔"),
             new FieldDef("_forwardLength", "前方に出す長さ(m)", "自分の前方に、この長さぶんだけ点線を出す"),
             new FieldDef("_dotSpacing", "点の間隔(m)", ""),
             new FieldDef("_heightFromGround", "地面からの高さ(m)", "地面や階段から、この高さに点を浮かべる"),
             new FieldDef("_preparePerFrame", "SAポイントを1フレームで調べる数", "SAポイントのつながりの下調べ。大きいほど早く終わるが、そのフレームが重くなる"),
-            new FieldDef("_buildMsPerFrame", "地域分けに1フレームで使う時間(ミリ秒)", "開始時にNavMeshを、歩いてつながる範囲に分ける処理。大きいほど早く終わるが、そのフレームが重くなる"),
         }),
         new Section("移動の手触り", typeof(CS_Player), new[]
         {
@@ -210,7 +210,10 @@ public class CSED_PlayerTuningWindow : EditorWindow
             new FieldDef("_isAssistEnabled", "補正を使う", ""),
             new FieldDef("_range", "補正する距離(m)", ""),
             new FieldDef("_angle", "補正する角度(度)", "狙っている方向から左右何度以内の相手を補正するか"),
+            new FieldDef("_omniRange", "向きに関係なく補正する距離(m)", "この距離以内の相手は、後ろにいても補正する"),
             new FieldDef("_maxLungeDistance", "踏み込む最大距離(m)", "0で踏み込まない"),
+            new FieldDef("_blinkDistance", "ブリンクの距離(m)", "相手がいない時に前へ進む距離。0でブリンクしない"),
+            new FieldDef("_blinkSpeed", "ブリンクの速さ(m/秒)", "踏み込み・ブリンクの速さ"),
         }),
     };
 
@@ -714,7 +717,7 @@ public class CSED_PlayerTuningWindow : EditorWindow
             return;
         }
 
-        EditorGUILayout.HelpBox("通常攻撃(5段コンボ)は全キャラクター共通です。ダメージには攻撃力(倍率)が掛かります", MessageType.None);
+        EditorGUILayout.HelpBox("通常攻撃(3段コンボ)は全キャラクター共通です。ダメージには攻撃力(倍率)が掛かります", MessageType.None);
         _scroll = EditorGUILayout.BeginScrollView(_scroll);
 
         SerializedProperty steps = GetSerialized(attack).FindProperty("_attackSteps");

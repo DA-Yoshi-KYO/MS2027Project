@@ -48,7 +48,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: 3e4c9ad1131827243a62e66a984be8ab, type: 3}
+        m_Texture: {fileID: 2800000, guid: df6b846243553774790d429242bbee05, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - unity_Lightmaps:
@@ -72,14 +72,14 @@ Material:
     - _BackFaceShade: 0.6
     - _BlendMode: 0
     - _BottomShade: 0.3
-    - _CelBrightness: 1.9636995
-    - _CelCastShadowStrength: 0.6835623
-    - _CelRimStrength: 0.1
-    - _CelRimWidth: 0.3
+    - _CelBrightness: 3.7801347
+    - _CelCastShadowStrength: 0.7
+    - _CelRimStrength: 0
+    - _CelRimWidth: 0.8114161
     - _CelShadowSaturation: 0.5
-    - _CelShadowSoftness: 0.37643826
-    - _CelShadowThreshold: 0.56164384
-    - _CelSpecSize: 0.32054827
+    - _CelShadowSoftness: 0.34794554
+    - _CelShadowThreshold: 0.82442975
+    - _CelSpecSize: 0.5
     - _CelSpecStrength: 5
     - _ConservativeDepthOffsetEnable: 0
     - _CullMode: 0
@@ -99,7 +99,7 @@ Material:
     - _FabricSheen: 0
     - _LightDirectionGiven: 0
     - _LightSharpness: 0.6
-    - _NTESaturation: 1.9863013
+    - _NTESaturation: 2.7534254
     - _OpaqueCullMode: 2
     - _PerPixelSorting: 0
     - _RenderQueueType: 1
@@ -128,13 +128,13 @@ Material:
     - _ZWrite: 1
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
-    - _CelRimColor: {r: 1, g: 0.96999997, b: 0.94, a: 1}
-    - _CelSpecColor: {r: 1, g: 1, b: 1, a: 1}
-    - _DeepShadowColor: {r: 0.5499999, g: 0.15999994, b: 0.15999994, a: 1}
+    - _CelRimColor: {r: 1, g: 1, b: 1, a: 1}
+    - _CelSpecColor: {r: 1, g: 0.47619057, b: 0.47619057, a: 1}
+    - _DeepShadowColor: {r: 0.5499999, g: 0.1599999, b: 0.1599999, a: 1}
     - _DoubleSidedConstants: {r: 1, g: 1, b: -1, a: 0}
     - _EmissionColor: {r: 1, g: 1, b: 1, a: 1}
     - _EyeHighlightColor: {r: 1, g: 1, b: 1, a: 1}
     - _MainLightDirection: {r: 0, g: 1, b: 0, a: 0}
-    - _ShadowColor: {r: 0.7, g: 0.7, b: 0.7, a: 1}
+    - _ShadowColor: {r: 0.16190466, g: 0, b: 0, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

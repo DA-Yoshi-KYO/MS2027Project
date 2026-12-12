@@ -2621,6 +2621,7 @@ GameObject:
   - component: {fileID: 5854225901858954202}
   - component: {fileID: 1902228437534331583}
   - component: {fileID: 6802295469584557293}
+  - component: {fileID: 7640871646845947793}
   m_Layer: 5
   m_Name: MovieTitleCanvas
   m_TagString: Untagged
@@ -2722,6 +2723,20 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 26071f5b75f887547870f7c39e296975, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_UIMovieTitlePresenter
+--- !u!114 &7640871646845947793
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6229383790318004900}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2fd5ca03ff645344c8a7dee36234af2b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_UIKeepVisible
+  _duringMovie: 1
+  _duringOpeningWait: 0
 --- !u!1 &6288484461659303338
 GameObject:
   m_ObjectHideFlags: 0
@@ -2895,6 +2910,7 @@ GameObject:
   - component: {fileID: 3380466184699939777}
   - component: {fileID: 2580735360799551894}
   - component: {fileID: 5158310461606500280}
+  - component: {fileID: 5156364136828512520}
   m_Layer: 5
   m_Name: CameraHudCanvas
   m_TagString: Untagged
@@ -2995,6 +3011,20 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 85f1eaa749addd44a9c2fa49a6f8d0fe, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_UICameraHudPresenter
+--- !u!114 &5156364136828512520
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7501350666858430331}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2fd5ca03ff645344c8a7dee36234af2b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_UIKeepVisible
+  _duringMovie: 1
+  _duringOpeningWait: 0
 --- !u!1 &8687141121984376112
 GameObject:
   m_ObjectHideFlags: 0
@@ -3520,8 +3550,16 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8283475502254710911, guid: d215b6c59d0a5f742a28532f816f11e1, type: 3}
+      propertyPath: m_Controller
+      value: 
+      objectReference: {fileID: 0}
+    - target: {fileID: 8283475502254710911, guid: d215b6c59d0a5f742a28532f816f11e1, type: 3}
       propertyPath: m_WarningMessage
       value: 
+      objectReference: {fileID: 0}
+    - target: {fileID: 8283475502254710911, guid: d215b6c59d0a5f742a28532f816f11e1, type: 3}
+      propertyPath: m_ApplyRootMotion
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 9174889190020379773, guid: d215b6c59d0a5f742a28532f816f11e1, type: 3}
       propertyPath: m_LocalPosition.x

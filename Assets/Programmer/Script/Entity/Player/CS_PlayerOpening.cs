@@ -7,7 +7,7 @@ using UnityEngine.InputSystem;
 
 /*
  * ソロのオープニングを順に進めるクラス(Issue #703)。SAと奇襲を、実際にボタンを押して行う
- * 映像① → SA待ち → SA → 映像② → 奇襲待ち → 奇襲 → 映像③ → 鎌の遷移 の順に進め、終わったらCS_PlayerIntroCameraへ返す(螺旋のカメラへ)
+ * 映像① → SAの前のカメラ演出 → SA待ち → SA → 映像② → 奇襲待ち → 奇襲 → 映像③ → 鎌の遷移 の順に進め、終わったらCS_PlayerIntroCameraへ返す(螺旋のカメラへ)
  *
  * 制作者：　吉田京志郎
  */
@@ -23,11 +23,13 @@ using UnityEngine.InputSystem;
  * ・止まって待つ間(SA待ち・奇襲待ち)は、時間で先へは進まない。ボタンを押すまで待つ
  *   プレイヤーは待つ位置(CS_OpeningStage)へ移す。カメラは待つ間のカメラ(CS_OpeningStageに置いたTransform)、無ければいつものカメラで映す
  *   移動・視点の操作は受け付けない(CS_Player.isPlayingIntro)
- *   SA待ち: CS_PlayerHide.SetOpeningPointで飛ぶ先を決めておくと、ハイドマーカーが出る。ダッシュボタンで本物のSAで飛ぶ
+ *   SAの前のカメラ演出(CS_OpeningStage.saGuideMovie): プレイヤーを待つ位置に立たせ、出したまま映像のカメラで映す(サーチライトでまっすぐは行けない → SAポイントへ寄る)
+ *           終わった時のカメラの位置は、SA待ちのカメラと同じにしておく(置き方はCS_OpeningStage)
+ *   SA待ち: CS_PlayerHide.SetOpeningPointで飛ぶ先を決めておくと、ハイドマーカーが強調されて出る。ダッシュボタンで本物のSAで飛ぶ
  *           飛び終わったら(CS_PlayerHide.onFlyEnd)映像②へ
  *   奇襲待ち: オープニング用の悪人を出し、CS_PlayerLockOnUI.SetOverrideTargetでロックオンの目印を出す。攻撃ボタンで奇襲のムービーへ
  *             (本物の奇襲は使わない。必ず成功する)
- * ・映像の途中は飛ばせない。ただしエディタでPlayした時だけ、左クリックでオープニングを全部飛ばせる(確かめる時に待たなくてよいように。ビルドには入らない)
+ * ・映像の途中は飛ばせない。ただしエディタでPlayした時だけ、左クリックを2回連続(_skipDoubleClickTime秒以内)で押すとオープニングを全部飛ばせる(確かめる時に待たなくてよいように。ビルドには入らない)
  *   どこで押しても、終わった時と同じ後片付けをして開始地点へ戻す。続く螺旋のカメラも飛ばす(wasSkippedをCS_PlayerIntroCameraが見る)
  *   SAで飛んでいる最中に押した時は、着いてから飛ばす(飛んでいる途中で移すとSAの処理が崩れるため)
  * ・終わったら、プレイヤーを操作を始めた位置(ソロの開始地点)へ戻し、視点の向きも始めの向きに戻す
@@ -51,6 +53,7 @@ public class CS_PlayerOpening : MonoBehaviour
     {
         None,
         Movie1,         // 映像①
+        SAGuide,        // 行く手(サーチライト)とSAポイントを見せるカメラ演出
         WaitSA,         // SAの入力を待つ
         SAFlying,       // SAで飛んでいる
         Movie2,         // 映像②
@@ -62,6 +65,7 @@ public class CS_PlayerOpening : MonoBehaviour
 
     [Header("止まって待つ間のカメラ")]
     [SerializeField][Range(-89f, 89f)] private float _waitPitch = 10f;   // 上下の角度(度。プラスで見下ろす)。左右は狙う先の方を向く
+    [SerializeField][Min(0.05f)] private float _skipDoubleClickTime = 0.3f; // エディタで飛ばす時、左クリック2回をこの秒数以内に押す(実時間)
 
     private CS_Player _player;
     private CS_PlayerHide _hide;
@@ -83,6 +87,7 @@ public class CS_PlayerOpening : MonoBehaviour
     private CS_UILetterboxModel _letterbox;
     private bool _isSkipRequested;          // SAで飛んでいる間に飛ばすよう押されたか(着いたら飛ばす)
     private bool _wasSkipped;               // 左クリックで飛ばして終えたか(螺旋のカメラも飛ばす)
+    private float _lastSkipClickTime = -1f; // 飛ばす用の左クリックを最後に押した時刻(実時間。-1はまだ押していない)
 
     public bool isPlaying => _step != Step.None;
     public bool wasSkipped => _wasSkipped;
@@ -151,11 +156,17 @@ public class CS_PlayerOpening : MonoBehaviour
         if (!isPlaying) return;
 
 #if UNITY_EDITOR
-        // エディタだけ: 左クリックでオープニングを全部飛ばす
+        // エディタだけ: 左クリックを2回連続で押すとオープニングを全部飛ばす
         if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
         {
-            SkipAll();
-            return;
+            float now = Time.unscaledTime;
+            if (_lastSkipClickTime >= 0f && now - _lastSkipClickTime <= _skipDoubleClickTime)
+            {
+                _lastSkipClickTime = -1f;
+                SkipAll();
+                return;
+            }
+            _lastSkipClickTime = now;
         }
 #endif
 
@@ -175,7 +186,8 @@ public class CS_PlayerOpening : MonoBehaviour
         _step = step;
         switch (step)
         {
-            case Step.Movie1:      PlayMovie(_stage.movie1, () => GoTo(Step.WaitSA));          break;
+            case Step.Movie1:      PlayMovie(_stage.movie1, () => GoTo(Step.SAGuide));         break;
+            case Step.SAGuide:     BeginSAGuide();                                             break;
             case Step.WaitSA:      BeginWaitSA();                                              break;
             case Step.Movie2:      PlayMovie(_stage.movie2, () => GoTo(Step.WaitAmbush));      break;
             case Step.WaitAmbush:  BeginWaitAmbush();                                          break;
@@ -261,7 +273,14 @@ public class CS_PlayerOpening : MonoBehaviour
     // SA
     // ========================================
 
-    // SAの入力を待ち始める(待つ位置へ移し、飛ぶ先を決めてハイドマーカーを出す)
+    // SAを待つ前に、行く手(サーチライト)とSAポイントを見せるカメラ演出を流す。プレイヤーは待つ位置に立たせて映す
+    private void BeginSAGuide()
+    {
+        PlaceAndLookAt(_stage.saWaitPoint, _stage.saPoint.standPosition);
+        PlayMovie(_stage.saGuideMovie, () => GoTo(Step.WaitSA), false);
+    }
+
+    // SAの入力を待ち始める(待つ位置へ移し、飛ぶ先を決めてハイドマーカーを出す。ハイドマーカーは強調される)
     private void BeginWaitSA()
     {
         SetPlayerVisible(true);
@@ -340,9 +359,10 @@ public class CS_PlayerOpening : MonoBehaviour
     // ========================================
 
     // 映像(CS_OpeningStageの子)を出して流し、終わったらnextへ進む(空なら、すぐ進む)
-    private void PlayMovie(CS_TimelineMovie movie, Action next)
+    // hidePlayerがfalseなら、本物のプレイヤーを出したまま映す(映像の中にプレイヤーの複製を置かない演出用)
+    private void PlayMovie(CS_TimelineMovie movie, Action next, bool hidePlayer = true)
     {
-        SetPlayerVisible(false);
+        SetPlayerVisible(!hidePlayer);
         _letterbox.SetShown(true);
         if (movie == null)
         {

@@ -22,7 +22,8 @@ using UnityEditor;
  * ・止まって待つ間のカメラ(_saWaitCamera・_ambushWaitCamera)は、置いたTransformの位置・向きをそのまま使う(空ならいつものカメラ)
  * ・置き場所はシーンビューで見て直せるよう、名前と線を描く(OnDrawGizmos)。インスペクターのボタンは CSED_OpeningStageEditor
  * ・子の並び(番号はオープニングの流れの順番)
- *   1_Movie1 / 2_SAWait(WaitPoint・WaitCamera・HidePoint) / 3_Movie2 / 4_AmbushWait(WaitPoint・WaitCamera・Villain)
+ *   1_Movie1 / 2_SAWait(WaitPoint・WaitCamera・HidePoint・GuideMovie・SearchLights) / 3_Movie2 / 4_AmbushWait(WaitPoint・WaitCamera・Villain)
+ * ・SAを待つ前のカメラ演出(_saGuideMovie。2_SAWait/GuideMovie)は、ムービーと同じく普段は止めておく。最後のカメラの位置は、SA待ちのカメラ(WaitCamera)に合わせておく(切り替わりで絵が飛ばないように)
  *   5_AmbushMovie / 6_Movie3 / 7_Slash / Common(SecurityCameras・LetterboxCanvas)
  *   場面の親を動かすと、その場面の物をまとめて動かせる
  * ・映像(1・3・5〜7)は、ムービーのプレハブ(PF_Opening〜。CS_TimelineMovie)をプレハブのまま子に置く。普段は止めておき(非アクティブ)、CS_PlayerOpeningが流す時だけ出す
@@ -40,6 +41,7 @@ public class CS_OpeningStage : MonoBehaviour
     [SerializeField] private Transform _saWaitPoint;      // SAの入力を待つ位置と向き(映像①の終わりにプレイヤーがいる所。足元)
     [SerializeField] private CS_SAPoint _saPoint;         // 入力で飛ぶSAポイント
     [SerializeField] private Transform _saWaitCamera;     // SAの入力を待つ間のカメラの位置・向き(空ならいつものカメラ)
+    [SerializeField] private CS_TimelineMovie _saGuideMovie;   // SAを待つ前に流す、行く手(サーチライト)とSAポイントを見せるカメラ演出(空なら飛ばす)
 
     [Header("奇襲")]
     [SerializeField] private Transform _ambushWaitPoint;  // 奇襲の入力を待つ位置と向き(映像②の終わりにプレイヤーがいる所。足元)
@@ -65,6 +67,7 @@ public class CS_OpeningStage : MonoBehaviour
     public CS_SAPoint saPoint => _saPoint;
     public Transform ambushWaitPoint => _ambushWaitPoint;
     public Transform saWaitCamera => _saWaitCamera;
+    public CS_TimelineMovie saGuideMovie => _saGuideMovie;
     public Transform ambushWaitCamera => _ambushWaitCamera;
     public GameObject villain => _villain;
     public GameObject[] openingOnlyObjects => _openingOnlyObjects;
@@ -84,7 +87,7 @@ public class CS_OpeningStage : MonoBehaviour
         // 普段は隠しておく(オープニングを流す時だけ出す)
         SetOpeningObjectsActive(false);
         SetVillainVisible(false);
-        foreach (CS_TimelineMovie movie in new[] { _movie1, _movie2, _ambushMovie, _movie3, _slashMovie })
+        foreach (CS_TimelineMovie movie in new[] { _movie1, _saGuideMovie, _movie2, _ambushMovie, _movie3, _slashMovie })
         {
             if (movie != null) movie.gameObject.SetActive(false);
         }

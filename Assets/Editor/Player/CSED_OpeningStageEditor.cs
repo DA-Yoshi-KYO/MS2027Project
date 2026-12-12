@@ -18,6 +18,7 @@ using UnityEditor.SceneManagement;
  *   「開く」でPF_の本体を開く。MainSceneで選んでいる時は、街を背景に出したまま開く(In Context)
  *   本素材(CreateOpeningシーンから書き出したもの)に差し替えた後は、CreateOpeningシーンのTimelineで直すこと(書き出し直すと上書きされるため)
  * ・待つ場面(②④)は、OpeningStageの子(2_SAWait・4_AmbushWait)に置いた物を見る
+ *   ②の前のカメラ演出(2_SAWait/GuideMovie)は、映像の場面と同じボタンを出す
  * ・映像の子は普段は非アクティブ(ゲーム画面に出さないため)。中を見たい時は、一時的にアクティブにしてよい(保存前に戻す)
  * ・カメラの合わせ方: シーンビューを映したい絵にしてから「今の視点に合わせる」を押す。「カメラから見る」で、シーンビューをそのカメラの視点にする
  * ・参照の欄(いつものインスペクター)は、一番下の「参照」を開くと出る(普段は触らなくてよい)
@@ -39,11 +40,13 @@ public class CSED_OpeningStageEditor : Editor
         EditorGUILayout.HelpBox("オープニングの流れの順に並んでいます。番号はオブジェクト名(2_SAWait など)・シーンビューのラベルと同じです", MessageType.None);
 
         DrawMovieStep("① 映像①", stage.movie1);
+        DrawMovieStep("② SAの前のカメラ演出(サーチライト → SAポイント)", stage.saGuideMovie);
 
         BeginStep("② SA待ち");
         DrawObjectRow("立つ所", stage.saWaitPoint);
         DrawCameraRow("カメラ", stage.saWaitCamera);
         DrawObjectRow("飛ぶ先", stage.saPoint != null ? stage.saPoint.transform : null);
+        DrawObjectRow("サーチライト", stage.transform.Find("2_SAWait/SearchLights"));
         EndStep();
 
         DrawMovieStep("③ 映像②", stage.movie2);

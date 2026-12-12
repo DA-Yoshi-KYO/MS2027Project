@@ -27,8 +27,8 @@ public class CS_TitleSelectButtonView : MonoBehaviour
 
     [Header("選択時の見た目(明るい文字と下敷き)")]
 
-    [Tooltip("Select配下のImageを、テキスト・下敷きの順など自由に登録する。" +
-             "遅れて追従させたいImageは、Delayを大きくする")]
+    [Tooltip("Select配下のImageを登録する(BackImage、SoloTextImage、BackBlackImage、BackRedImageなど)。" +
+             "遅れて動かしたいImageは、Delayに秒数を設定する")]
     [SerializeField]
     private List<LayerSetting> _layers = new();
 
@@ -238,7 +238,8 @@ public class CS_TitleSelectButtonView : MonoBehaviour
             // 動きの途中で切り替わっても、今の値から滑らかにつなぐ。
             layer.from = layer.value;
             layer.elapsed = 0f;
-            layer.wait = immediate ? 0f : layer.delay;
+            // 遅れて動き出すのは、選択するときだけ。外すときは全Imageが同時に戻る。
+            layer.wait = (immediate || !selected) ? 0f : layer.delay;
 
             if (!immediate)
                 continue;
@@ -344,8 +345,9 @@ public class CS_TitleSelectButtonView : MonoBehaviour
         [Tooltip("動かすImage")]
         public Image image;
 
-        [Tooltip("動き始めるまでの遅れ(秒)。" +
-                 "BackGround2〜3は、0.05〜0.1など少し大きくする")]
+        [Tooltip("選択するときに、動き始めるまでの遅れ(秒)。選択を外すときは遅れない。" +
+                 "例: BackBlackImageは1、BackRedImageは2。" +
+                 "NotSelect側は、対応するSelect側のImageと同じ値にする")]
         [Min(0f)]
         public float delay;
     }

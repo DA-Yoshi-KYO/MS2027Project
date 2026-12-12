@@ -15,8 +15,9 @@ using UnityEngine.UI;
 /// プレイヤーHPの描画を担当するView。
 ///
 /// ・キャラクターごとに満タンハートと黒ハートを持つ
-/// ・HP減少時、対象ハートを上下に振動させる
-/// ・振動後、満タンハートをフェードアウトして黒ハートへ切り替える
+/// ・HP減少時、満タンハートの赤が上から下へ減っていき、背面の黒ハートが見えるようになる
+/// ・複数のハートが減る場合は、右(後ろ)のハートから順に少しずつ遅らせて減らす
+/// ・上下の振動は任意(初期は無効)。有効にすると、減り始める前に振動する
 /// ・HP回復時、満タンハートを即時表示する
 /// ・HeartSlotは実行時に自動生成する
 /// </summary>
@@ -61,7 +62,28 @@ public class CS_UIPlayerHpView :
     [SerializeField]
     private HeartSet[] _heartSets;
 
-    [Header("被弾アニメーション")]
+    [Header("被弾アニメーション(赤が上から下へ減る)")]
+
+    [Tooltip("赤が上から下へ減りきるまでの時間(秒)")]
+    [Min(0.01f)]
+    [SerializeField]
+    private float _drainDuration = 0.5f;
+
+    [Tooltip("減り方の強さ。1で一定の速さ、大きいほど最初に速く減り、終わりがゆっくりになる")]
+    [Range(1f, 4f)]
+    [SerializeField]
+    private float _drainEasePower = 2f;
+
+    [Tooltip("複数のハートが減るとき、次のハートが減り始めるまでの遅れ(秒)。0なら同時")]
+    [Min(0f)]
+    [SerializeField]
+    private float _drainStagger = 0.08f;
+
+    [Header("被弾時の振動(任意)")]
+
+    [Tooltip("trueの場合、減り始める前に上下へ振動する")]
+    [SerializeField]
+    private bool _useShake = false;
 
     [Tooltip("上下に揺れる時間")]
     [Min(0.01f)]
@@ -78,11 +100,6 @@ public class CS_UIPlayerHpView :
     [SerializeField]
     private float _shakeFrequency = 35f;
 
-    [Tooltip("満タンハートが黒Verへ切り替わる時間")]
-    [Min(0.01f)]
-    [SerializeField]
-    private float _fadeDuration = 0.25f;
-
     // =========================================================
     // ハート1個分の情報
     // =========================================================
@@ -98,6 +115,9 @@ public class CS_UIPlayerHpView :
         private readonly RectTransform _fullRect;
 
         private readonly CanvasGroup _fullCanvasGroup;
+
+        // 赤が減る表示に使うImage。fillAmountを1から0へ動かす。
+        private readonly List<Image> _fillImages;
 
         private readonly Vector2 _initialPosition;
 
@@ -118,6 +138,9 @@ public class CS_UIPlayerHpView :
         public CanvasGroup fullCanvasGroup =>
             _fullCanvasGroup;
 
+        public List<Image> fillImages =>
+            _fillImages;
+
         public Vector2 initialPosition =>
             _initialPosition;
 
@@ -133,6 +156,7 @@ public class CS_UIPlayerHpView :
             GameObject emptyObject,
             RectTransform fullRect,
             CanvasGroup fullCanvasGroup,
+            List<Image> fillImages,
             Vector2 initialPosition)
         {
             _slotObject = slotObject;
@@ -141,6 +165,7 @@ public class CS_UIPlayerHpView :
 
             _fullRect = fullRect;
             _fullCanvasGroup = fullCanvasGroup;
+            _fillImages = fillImages;
 
             _initialPosition = initialPosition;
             _damageCoroutine = null;
@@ -311,14 +336,17 @@ public class CS_UIPlayerHpView :
     ///
     /// 5から4の場合はindex 4、
     /// 5から3の場合はindex 4とindex 3が対象になる。
+    /// 右(後ろ)のハートから順に、_drainStagger秒ずつ遅らせて減らす。
     /// </summary>
     private void PlayDamageAnimations(
         int previousHp,
         int currentHp)
     {
+        int order = 0;
+
         for (int i = previousHp - 1;
              i >= currentHp;
-             i--)
+             i--, order++)
         {
             if (i < 0 ||
                 i >= _hearts.Count)
@@ -334,7 +362,8 @@ public class CS_UIPlayerHpView :
             heart.damageCoroutine =
                 StartCoroutine(
                     PlayDamageAnimation(
-                        heart
+                        heart,
+                        order * _drainStagger
                     )
                 );
         }
@@ -343,13 +372,14 @@ public class CS_UIPlayerHpView :
     /// <summary>
     /// ハート1個分の被弾アニメーション。
     ///
-    /// 1. 通常ハートを上下に振動させる
-    /// 2. 振動を徐々に弱くする
-    /// 3. 通常ハートをフェードアウトする
+    /// 1. 順番待ち(複数のハートが減る場合のみ)
+    /// 2. 上下に振動する(_useShakeがtrueの場合のみ)
+    /// 3. 通常ハートの赤が、上から下へ減っていく
     /// 4. 背面の黒ハートだけを残す
     /// </summary>
     private IEnumerator PlayDamageAnimation(
-        HeartInstance heart)
+        HeartInstance heart,
+        float startDelay)
     {
         if (!IsHeartValid(heart))
         {
@@ -364,21 +394,23 @@ public class CS_UIPlayerHpView :
         // 黒Verを背面に表示しておく。
         heart.emptyObject.SetActive(true);
 
-        // 通常Verを前面に表示する。
+        // 通常Verを前面に、満タンの状態で表示する。
         heart.fullObject.SetActive(true);
 
         heart.fullCanvasGroup.alpha = 1f;
 
+        SetFill(heart, 1f);
+
         heart.fullRect.anchoredPosition =
             heart.initialPosition;
 
         // -----------------------------------------------------
-        // 上下振動
+        // 順番待ち
         // -----------------------------------------------------
 
         float elapsed = 0f;
 
-        while (elapsed < _shakeDuration)
+        while (elapsed < startDelay)
         {
             if (!IsHeartValid(heart))
             {
@@ -388,55 +420,77 @@ public class CS_UIPlayerHpView :
             elapsed +=
                 Time.unscaledDeltaTime;
 
-            float rate =
-                Mathf.Clamp01(
-                    elapsed /
-                    _shakeDuration
-                );
-
-            // 時間経過に合わせて、
-            // 振動の強さを徐々に小さくする。
-            float strength =
-                1f - rate;
-
-            float offsetY =
-                Mathf.Sin(
-                    elapsed *
-                    _shakeFrequency *
-                    Mathf.PI *
-                    2f
-                ) *
-                _shakeDistance *
-                strength;
-
-            // X座標は変えず、
-            // Y座標だけを上下へ動かす。
-            heart.fullRect.anchoredPosition =
-                heart.initialPosition +
-                new Vector2(
-                    0f,
-                    offsetY
-                );
-
             yield return null;
         }
 
-        if (!IsHeartValid(heart))
+        // -----------------------------------------------------
+        // 上下振動(任意)
+        // -----------------------------------------------------
+
+        if (_useShake)
         {
-            yield break;
+            elapsed = 0f;
+
+            while (elapsed < _shakeDuration)
+            {
+                if (!IsHeartValid(heart))
+                {
+                    yield break;
+                }
+
+                elapsed +=
+                    Time.unscaledDeltaTime;
+
+                float shakeRate =
+                    Mathf.Clamp01(
+                        elapsed /
+                        _shakeDuration
+                    );
+
+                // 時間経過に合わせて、
+                // 振動の強さを徐々に小さくする。
+                float strength =
+                    1f - shakeRate;
+
+                float offsetY =
+                    Mathf.Sin(
+                        elapsed *
+                        _shakeFrequency *
+                        Mathf.PI *
+                        2f
+                    ) *
+                    _shakeDistance *
+                    strength;
+
+                // X座標は変えず、
+                // Y座標だけを上下へ動かす。
+                heart.fullRect.anchoredPosition =
+                    heart.initialPosition +
+                    new Vector2(
+                        0f,
+                        offsetY
+                    );
+
+                yield return null;
+            }
+
+            if (!IsHeartValid(heart))
+            {
+                yield break;
+            }
+
+            // 振動終了後は元の位置へ戻す。
+            heart.fullRect.anchoredPosition =
+                heart.initialPosition;
         }
 
-        // 振動終了後は元の位置へ戻す。
-        heart.fullRect.anchoredPosition =
-            heart.initialPosition;
-
         // -----------------------------------------------------
-        // 黒Verへのフェード
+        // 赤が上から下へ減る
         // -----------------------------------------------------
 
         elapsed = 0f;
 
-        while (elapsed < _fadeDuration)
+        while (elapsed < _drainDuration)
         {
             if (!IsHeartValid(heart))
             {
@@ -449,13 +503,23 @@ public class CS_UIPlayerHpView :
             float rate =
                 Mathf.Clamp01(
                     elapsed /
-                    _fadeDuration
+                    _drainDuration
                 );
 
-            // 通常Verを徐々に透明にすることで、
-            // 背面の黒Verが見えるようになる。
-            heart.fullCanvasGroup.alpha =
-                1f - rate;
+            // 最初に速く減り、終わりに向かってゆっくりになる。
+            float easedRate =
+                1f -
+                Mathf.Pow(
+                    1f - rate,
+                    _drainEasePower
+                );
+
+            // 下を基準に塗りつぶしているので、
+            // fillAmountが減ると、上から赤が消えていく。
+            SetFill(
+                heart,
+                1f - easedRate
+            );
 
             yield return null;
         }
@@ -468,7 +532,7 @@ public class CS_UIPlayerHpView :
         heart.fullRect.anchoredPosition =
             heart.initialPosition;
 
-        heart.fullCanvasGroup.alpha = 0f;
+        SetFill(heart, 0f);
 
         heart.fullObject.SetActive(false);
 
@@ -476,6 +540,82 @@ public class CS_UIPlayerHpView :
         heart.emptyObject.SetActive(true);
 
         heart.damageCoroutine = null;
+    }
+
+    /// <summary>
+    /// 通常ハートの赤い部分の残り具合を設定する。
+    /// 1で満タン、0で空。
+    /// </summary>
+    private static void SetFill(
+        HeartInstance heart,
+        float amount)
+    {
+        if (heart == null ||
+            heart.fillImages == null)
+        {
+            return;
+        }
+
+        for (int i = 0;
+             i < heart.fillImages.Count;
+             i++)
+        {
+            Image image =
+                heart.fillImages[i];
+
+            if (image == null)
+            {
+                continue;
+            }
+
+            image.fillAmount = amount;
+        }
+    }
+
+    /// <summary>
+    /// 通常ハート内のImageを、下から上へ塗りつぶす形式にする。
+    /// 設定した順に、赤が上から下へ減るようになる。
+    /// 画像(Sprite)が設定されていないImageは対象外。
+    /// </summary>
+    private static List<Image> PrepareFillImages(
+        GameObject fullObject)
+    {
+        var fillImages =
+            new List<Image>();
+
+        Image[] images =
+            fullObject.GetComponentsInChildren<
+                Image
+            >(true);
+
+        for (int i = 0;
+             i < images.Length;
+             i++)
+        {
+            Image image =
+                images[i];
+
+            if (image == null ||
+                image.sprite == null)
+            {
+                continue;
+            }
+
+            image.type =
+                Image.Type.Filled;
+
+            image.fillMethod =
+                Image.FillMethod.Vertical;
+
+            image.fillOrigin =
+                (int)Image.OriginVertical.Bottom;
+
+            image.fillAmount = 1f;
+
+            fillImages.Add(image);
+        }
+
+        return fillImages;
     }
 
     // =========================================================
@@ -514,6 +654,8 @@ public class CS_UIPlayerHpView :
 
             heart.fullCanvasGroup.alpha = 1f;
 
+            SetFill(heart, 1f);
+
             heart.fullObject.SetActive(true);
             heart.emptyObject.SetActive(false);
         }
@@ -550,6 +692,8 @@ public class CS_UIPlayerHpView :
                 heart.initialPosition;
 
             heart.fullCanvasGroup.alpha = 1f;
+
+            SetFill(heart, 1f);
 
             heart.fullObject.SetActive(isFull);
 
@@ -739,6 +883,10 @@ public class CS_UIPlayerHpView :
             canvasGroup.interactable = false;
             canvasGroup.blocksRaycasts = false;
 
+            // 赤が上から下へ減る表示の準備をする。
+            List<Image> fillImages =
+                PrepareFillImages(fullObject);
+
             HeartInstance heart =
                 new HeartInstance(
                     slotObject: slotObject,
@@ -746,6 +894,7 @@ public class CS_UIPlayerHpView :
                     emptyObject: emptyObject,
                     fullRect: fullRect,
                     fullCanvasGroup: canvasGroup,
+                    fillImages: fillImages,
                     initialPosition: Vector2.zero
                 );
 
@@ -906,10 +1055,16 @@ public class CS_UIPlayerHpView :
                 _shakeFrequency
             );
 
-        _fadeDuration =
+        _drainDuration =
             Mathf.Max(
                 0.01f,
-                _fadeDuration
+                _drainDuration
+            );
+
+        _drainStagger =
+            Mathf.Max(
+                0f,
+                _drainStagger
             );
     }
 }

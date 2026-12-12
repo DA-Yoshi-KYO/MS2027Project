@@ -29,8 +29,11 @@ using UnityEngine.UI;
 ///     6. 警察に見つかった回数
 ///     7. 奇襲の成功回数
 ///     8. SAの使用回数
-///   マルチ
-///     警察に見つかった回数 → 奇襲の成功回数 → SAの使用回数(プレイヤー全員が同時)
+///   マルチ(順位の発表 → 1位の拡大 → 詳細)
+///     1. 順位の発表: カードが、順位の下から順に、画面の外から入る(同じ順位は同時)        … CS_UISlideIn(Card)
+///     2. 1位のカードが、少し拡大する(同点は、全員)                                        … CS_UIWinnerPop
+///     3. 詳細: 称号が、スタンプを押したように出る(全員同時)                              … CS_UIRankStamp(CS_UISlideIn でもよい)
+///     4. 詳細: 警察に見つかった回数 → 奇襲の成功回数 → SAの使用回数(プレイヤー全員が同時)  … CS_UICountUpText
 ///   部品(上の右側のクラス)が付いていない部分は、何もせず飛ばす(すでに表示されている)
 /// </summary>
 public class CS_UIResultView : CS_BaseView<CS_UIResultPresenter>
@@ -90,6 +93,19 @@ public class CS_UIResultView : CS_BaseView<CS_UIResultPresenter>
     [Tooltip("数字の段が、ひとつ前の段から出始めるまでの間隔(秒)。0なら、全部同時")]
     [Min(0f)]
     [SerializeField] private float _stepInterval = 0.4f;
+
+    [Header("マルチの順位の発表")]
+    [Tooltip("カードが、順位ごとに出始める間隔(秒)。下の順位から順に、この間隔で出る。同じ順位は同時。0なら、全員同時")]
+    [Min(0f)]
+    [SerializeField] private float _rankInterval = 0.25f;
+
+    [Tooltip("最後のカード(1位)が入り始めてから、1位が拡大し始めるまでの待ち(秒)。カードが入りきってから拡大したい時は、カードの登場時間くらいにする")]
+    [Min(0f)]
+    [SerializeField] private float _winnerPopDelay = 0.3f;
+
+    [Tooltip("1位の拡大が終わってから、詳細(称号・回数)が出始めるまでの間(秒)")]
+    [Min(0f)]
+    [SerializeField] private float _gapBeforeDetails = 0.2f;
 
     // =========================================================
     // 内部フィールド
@@ -153,6 +169,14 @@ public class CS_UIResultView : CS_BaseView<CS_UIResultPresenter>
             _soloOverallRankImage,
             _spriteTable != null
                 ? _spriteTable.GetOverallRankSprite(s.overallRank)   // 総合ランクの画像
+                : null
+        );
+
+        // 総合ランクのマテリアル(ランクごとの光り方)。空なら、Image のマテリアルのまま
+        CS_ResultImageUtility.SetMaterial(
+            _soloOverallRankImage,
+            _spriteTable != null
+                ? _spriteTable.GetOverallRankMaterial(s.overallRank)
                 : null
         );
 
@@ -250,7 +274,7 @@ public class CS_UIResultView : CS_BaseView<CS_UIResultPresenter>
     /// (カットシーンが開き終わった時など)。
     /// ・今表示されているパネル(ソロ/マルチ)だけが対象
     /// ・何回呼んでも、それぞれの部品は、最初の1回しか動かない
-    /// 変更: 戻り値を追加。演出が全部終わるまでの時間(秒)を返す。
+    /// 戻り値: 演出が全部終わるまでの時間(秒)。
     ///       リザルトの最後の流れ(ボタンの受け付け → カットシーン → タイトルへ)の開始時刻に使う。
     ///       戻り値を使わない呼び出しは、そのままコンパイルできる。
     /// </summary>
@@ -425,15 +449,17 @@ public class CS_UIResultView : CS_BaseView<CS_UIResultPresenter>
     // ---------------------------------------------------------
 
     /// <summary>
-    /// マルチの演出。プレイヤー全員が、同じ段で同時に出る。
-    ///   警察に見つかった回数 → 奇襲の成功回数 → SAの使用回数
+    /// マルチの演出。次の順番で、始まる時刻を、前の部分が終わる時刻から計算して、始める。
+    ///   1. 順位の発表: カードが、順位の下から順に、画面の外から入る(同じ順位は同時)
+    ///   2. 1位のカードが、少し拡大する(同点は、全員)
+    ///   3. 詳細: 称号が、スタンプを押したように出る(全員同時) → 警察 → 奇襲 → SA(全員同時)
+    /// カードに CS_UISlideIn が付いていなければ、1 を飛ばす(すでに表示されている)。
     /// 戻り値: 演出が全部終わるまでの時間(秒)
     /// </summary>
     private float PlayMultiIntro()
     {
-        var found = new List<CS_UICountUpText>();
-        var surprise = new List<CS_UICountUpText>();
-        var sa = new List<CS_UICountUpText>();
+        // 生成済みのカードを集める
+        var items = new List<CS_UIPlayerResultItemView>();
 
         foreach (GameObject item in _playerResultItems)
         {
@@ -443,7 +469,101 @@ public class CS_UIResultView : CS_BaseView<CS_UIResultPresenter>
                 item.GetComponent<CS_UIPlayerResultItemView>();
 
             if (itemView != null)
-                itemView.CollectCountUps(found, surprise, sa);
+                items.Add(itemView);
+        }
+
+        float time = 0f;
+        float end = 0f;
+
+        // ---- 1. 順位の発表: 下の順位から順に、カードが入る ----
+        // 順位の数字が大きい(下位)ほど、先に出る。同じ順位は、同じ時刻(同時)
+        float lastCardStart = 0f;
+        float cardEnd = 0f;
+        bool hasCard = false;
+
+        List<int> ranks = GetDistinctRanksDescending(items);
+
+        for (int r = 0; r < ranks.Count; r++)
+        {
+            float cardStart = time + r * _rankInterval;
+
+            foreach (CS_UIPlayerResultItemView itemView in items)
+            {
+                if (itemView.rank != ranks[r]) continue;
+
+                CS_UISlideIn slide = itemView.cardSlide;
+
+                if (slide == null) continue;
+
+                slide.Play(cardStart);
+
+                hasCard = true;
+                lastCardStart = Mathf.Max(lastCardStart, cardStart);
+                cardEnd = Mathf.Max(cardEnd, cardStart + slide.duration);
+            }
+        }
+
+        end = Mathf.Max(end, cardEnd);
+
+        // ---- 2. 1位のカードが、少し拡大する ----
+        // 最後(1位)のカードが入り始めてから、少し後に始める。1位が複数(同点)なら、全員同時に拡大する
+        float popEnd = 0f;
+        float popStart = hasCard
+            ? lastCardStart + _winnerPopDelay
+            : 0f;
+
+        foreach (CS_UIPlayerResultItemView itemView in items)
+        {
+            if (itemView.rank != 1) continue;
+
+            CS_UIWinnerPop pop = itemView.winnerPop;
+
+            if (pop == null) continue;
+
+            pop.Play(popStart);
+            popEnd = Mathf.Max(popEnd, popStart + pop.duration);
+        }
+
+        end = Mathf.Max(end, popEnd);
+
+        // ---- 3. 詳細: 順位の発表と、1位の拡大が終わってから ----
+        time = Mathf.Max(cardEnd, popEnd);
+
+        if (hasCard || popEnd > 0f)
+        {
+            time += _gapBeforeDetails;
+        }
+
+        // 称号が、スタンプを押したように出る(全員同時)。CS_UIRankStamp か CS_UISlideIn が付いている枠だけ
+        float titleEnd = time;
+        bool hasTitle = false;
+
+        foreach (CS_UIPlayerResultItemView itemView in items)
+        {
+            foreach (CS_UITitleEntrance title in itemView.CollectTitleEntrances())
+            {
+                title.Play(time);
+                titleEnd = Mathf.Max(titleEnd, time + title.duration);
+                hasTitle = true;
+            }
+        }
+
+        end = Mathf.Max(end, titleEnd);
+
+        if (hasTitle)
+        {
+            // 数字は、称号が出始めてから、少し後に始める
+            time += _gapAfterTitles;
+        }
+
+        // 回数: 警察 → 奇襲 → SA(全員同時)
+        var found = new List<CS_UICountUpText>();
+        var surprise = new List<CS_UICountUpText>();
+        var sa = new List<CS_UICountUpText>();
+
+        foreach (CS_UIPlayerResultItemView itemView in items)
+        {
+            itemView.CollectCountUps(found, surprise, sa);
         }
 
         var steps = new List<(List<CS_UICountUpText> numbers, List<CS_UIRankStamp> stamps)>
@@ -453,7 +573,28 @@ public class CS_UIResultView : CS_BaseView<CS_UIResultPresenter>
             (sa, new List<CS_UIRankStamp>()),
         };
 
-        return PlaySteps(steps, 0f);
+        end = Mathf.Max(end, PlaySteps(steps, time));
+
+        return end;
+    }
+
+    /// <summary>
+    /// 順位の数字を、重なりなく、大きい順(下位 → 上位)に並べる。同じ順位は、1つにまとめる。
+    /// 例: 順位が 1, 1, 3, 4 のカード → [4, 3, 1](1位は、2人とも同時)
+    /// </summary>
+    private static List<int> GetDistinctRanksDescending(List<CS_UIPlayerResultItemView> items)
+    {
+        var ranks = new List<int>();
+
+        foreach (CS_UIPlayerResultItemView itemView in items)
+        {
+            if (!ranks.Contains(itemView.rank))
+                ranks.Add(itemView.rank);
+        }
+
+        ranks.Sort((a, b) => b.CompareTo(a));
+
+        return ranks;
     }
 
     // ---------------------------------------------------------

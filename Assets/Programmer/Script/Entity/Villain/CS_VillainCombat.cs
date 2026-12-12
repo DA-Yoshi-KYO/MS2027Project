@@ -296,6 +296,9 @@ public class CS_VillainCombat : NetworkBehaviour
 
     private void OnEnable()
     {
+        // 確認のタイミングを悪人ごとにずらす(一緒に出た悪人が、同じ物理フレームで一斉に範囲を調べて重くならないように)
+        _scanTimer = Random.Range(0f, _scanInterval);
+
         _health.onDamagedBy += HandleDamagedBy;
         if (_knockback != null) _knockback.onKnockbackStarted += HandleKnockbackStarted;
     }

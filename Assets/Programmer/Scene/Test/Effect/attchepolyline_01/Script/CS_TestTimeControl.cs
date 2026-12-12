@@ -39,7 +39,7 @@ public class CS_TestTimeControl : MonoBehaviour
     [SerializeField, CS_Label("エディターでだけ動かす")]
     private bool _editorOnly = true;
     [SerializeField, CS_Label("状態を画面に出す")]
-    private bool _showGui = true;
+    private bool _showGui = false;
 
     private static CS_TestTimeControl s_owner;   // 実際に動かしている1つ
 

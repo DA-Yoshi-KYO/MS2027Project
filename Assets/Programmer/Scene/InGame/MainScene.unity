@@ -329,7 +329,7 @@ Camera:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 380616401}
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_ClearFlags: 1
   m_BackGroundColor: {r: 0.19215687, g: 0.3019608, b: 0.4745098, a: 0}
@@ -3685,6 +3685,14 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.y
       value: -90
       objectReference: {fileID: 0}
+    - target: {fileID: 4789296461340630101, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4789296461340630101, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 3628064365
+      objectReference: {fileID: 0}
     - target: {fileID: 4798382162809646564, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_InScenePlaced
       value: 1
@@ -3768,6 +3776,10 @@ PrefabInstance:
     - target: {fileID: 4936375399806705675, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_LocalPosition.y
       value: 2.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 4967298337393834617, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 5007162239077781691, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_InScenePlaced
@@ -4481,6 +4493,10 @@ PrefabInstance:
       propertyPath: m_HDR
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6279388572902597036, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 6325278010977275734, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_InScenePlaced
       value: 1
@@ -5138,8 +5154,16 @@ PrefabInstance:
       value: 4203446293
       objectReference: {fileID: 0}
     - target: {fileID: 7875995941722613706, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
+      propertyPath: m_Controller
+      value: 
+      objectReference: {fileID: 0}
+    - target: {fileID: 7875995941722613706, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_WarningMessage
       value: 
+      objectReference: {fileID: 0}
+    - target: {fileID: 7875995941722613706, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
+      propertyPath: m_ApplyRootMotion
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7885656532156609278, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_InScenePlaced
@@ -5179,6 +5203,10 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7930868556013237860, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: SceneMigrationSynchronization
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7931103835275567276, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
+      propertyPath: m_IsActive
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7932918652902985709, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
@@ -5863,9 +5891,6 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 4667965846345526276, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       insertIndex: -1
       addedObject: {fileID: 9184169908557120374}
-    - targetCorrespondingSourceObject: {fileID: 2501430331730311239, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 6411969367983398749, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       insertIndex: -1
       addedObject: {fileID: 380616403}

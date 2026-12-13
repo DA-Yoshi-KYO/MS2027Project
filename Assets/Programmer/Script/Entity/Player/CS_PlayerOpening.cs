@@ -27,7 +27,7 @@ using UnityEngine.InputSystem;
  *           終わった時のカメラの位置は、SA待ちのカメラと同じにしておく(置き方はCS_OpeningStage)
  *   SA待ち: CS_PlayerHide.SetOpeningPointで飛ぶ先を決めておくと、ハイドマーカーが強調されて出る。ダッシュボタンで本物のSAで飛ぶ
  *           飛び終わったら(CS_PlayerHide.onFlyEnd)映像②へ
- *   奇襲待ち: オープニング用の悪人を出し、CS_PlayerLockOnUI.SetOverrideTargetでロックオンの目印を出す。攻撃ボタンで奇襲のムービーへ
+ *   奇襲待ち: 映像②の最後の絵のまま入る(立つ所・カメラは映像②の終わりと同じ。悪人は映像②から出しておく)。CS_PlayerLockOnUI.SetOverrideTargetでロックオンの目印を出す。攻撃ボタンで奇襲のムービーへ
  *             (本物の奇襲は使わない。必ず成功する)
  * ・映像の途中は飛ばせない。ただしエディタでPlayした時だけ、左クリックを2回連続(_skipDoubleClickTime秒以内)で押すとオープニングを全部飛ばせる(確かめる時に待たなくてよいように。ビルドには入らない)
  *   どこで押しても、終わった時と同じ後片付けをして開始地点へ戻す。続く螺旋のカメラも飛ばす(wasSkippedをCS_PlayerIntroCameraが見る)
@@ -70,11 +70,14 @@ public class CS_PlayerOpening : MonoBehaviour
     private CS_Player _player;
     private CS_PlayerHide _hide;
     private CS_PlayerLockOnUI _lockOn;
+    private Rigidbody _rigidbody;
     private CS_OpeningStage _stage;
     private Step _step;
     private Action _onFinished;
     private CS_TimelineMovie _movie;        // 流している映像(流していなければnull)
     private Action _onMovieFinished;        // 流している映像が終わった時に進む先
+    private bool _isHeldInPlace;            // 奇襲待ちの間、物理を止めてその場に固定しているか
+    private bool _wasKinematic;             // 固定する前のisKinematic(戻す時に使う)
     private float _startYaw;                // 始めた時の視点の向き(終わったら戻す)
     private float _startPitch;
     private readonly List<Renderer> _hiddenRenderers = new List<Renderer>();
@@ -99,6 +102,7 @@ public class CS_PlayerOpening : MonoBehaviour
         _player = GetComponent<CS_Player>();
         _hide = GetComponent<CS_PlayerHide>();
         _lockOn = GetComponent<CS_PlayerLockOnUI>();
+        _rigidbody = GetComponent<Rigidbody>();
         _letterbox = new CS_UILetterboxModel();
     }
 
@@ -189,7 +193,7 @@ public class CS_PlayerOpening : MonoBehaviour
             case Step.Movie1:      PlayMovie(_stage.movie1, () => GoTo(Step.SAGuide));         break;
             case Step.SAGuide:     BeginSAGuide();                                             break;
             case Step.WaitSA:      BeginWaitSA();                                              break;
-            case Step.Movie2:      PlayMovie(_stage.movie2, () => GoTo(Step.WaitAmbush));      break;
+            case Step.Movie2:      BeginMovie2();                                              break;
             case Step.WaitAmbush:  BeginWaitAmbush();                                          break;
             case Step.AmbushMovie: PlayMovie(_stage.ambushMovie, () => GoTo(Step.Movie3));     break;
             case Step.Movie3:      PlayMovie(_stage.movie3, () => GoTo(Step.SlashMovie));      break;
@@ -223,6 +227,7 @@ public class CS_PlayerOpening : MonoBehaviour
     private void Finish()
     {
         _step = Step.None;
+        SetHeldInPlace(false);
         SetPlayerVisible(true);
         _player.ReturnToSpawn();
         _player.SetViewAngles(_startYaw, _startPitch);
@@ -244,6 +249,7 @@ public class CS_PlayerOpening : MonoBehaviour
         _step = Step.None;
         _onFinished = null;
         StopMovie();
+        SetHeldInPlace(false);
         SetPlayerVisible(true);
         if (_hide != null) _hide.SetOpeningPoint(null);
         if (_lockOn != null) _lockOn.SetOverrideTarget(null);
@@ -323,13 +329,22 @@ public class CS_PlayerOpening : MonoBehaviour
     // 奇襲
     // ========================================
 
-    // 奇襲の入力を待ち始める(待つ位置へ移し、オープニング用の悪人を出してロックオンする)
+    // 映像②を流す。最後の絵のまま奇襲待ちにつなぐので、オープニング用の悪人はここから出しておく(映像②にも映る)
+    private void BeginMovie2()
+    {
+        _stage.SetVillainVisible(true);
+        PlayMovie(_stage.movie2, () => GoTo(Step.WaitAmbush));
+    }
+
+    // 奇襲の入力を待ち始める(待つ位置へ移し、オープニング用の悪人にロックオンする)
+    // 体の向きは待つ位置の向きのまま(悪人の方へ向け直すと、映像②の最後の絵とずれるため)
     private void BeginWaitAmbush()
     {
         SetPlayerVisible(true);
         _letterbox.SetShown(false);
         _stage.SetVillainVisible(true);
-        PlaceAndLookAt(_stage.ambushWaitPoint, _stage.villainMarker.position);
+        Place(_stage.ambushWaitPoint.position, _stage.ambushWaitPoint.rotation);
+        SetHeldInPlace(true);
         _lockOn.SetOverrideTarget(_stage.villainMarker);
     }
 
@@ -339,8 +354,27 @@ public class CS_PlayerOpening : MonoBehaviour
         if (_player.attackAction == null || !_player.attackAction.WasPressedThisFrame()) return;
 
         _lockOn.SetOverrideTarget(null);
+        SetHeldInPlace(false);
         _stage.SetVillainVisible(false);
         GoTo(Step.AmbushMovie);
+    }
+
+    // 物理を止めてその場に固定する・戻す
+    // 映像②のキャラと同じ場所は、壁に近く床より少し低いので、固定しないと壁に押されたり床を抜けたりする
+    private void SetHeldInPlace(bool held)
+    {
+        if (held == _isHeldInPlace || _rigidbody == null) return;
+
+        _isHeldInPlace = held;
+        _player.SetCarried(held);
+        if (held)
+        {
+            _wasKinematic = _rigidbody.isKinematic;
+            _rigidbody.isKinematic = true;
+            return;
+        }
+        _rigidbody.isKinematic = _wasKinematic;
+        if (!_rigidbody.isKinematic) _rigidbody.linearVelocity = Vector3.zero;
     }
 
     // プレイヤーを待つ位置へ移し、体と視点をtargetの方へ向ける
@@ -350,7 +384,13 @@ public class CS_PlayerOpening : MonoBehaviour
         toTarget.y = 0f;
         Quaternion rotation = toTarget.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(toTarget) : waitPoint.rotation;
 
-        _player.TeleportTo(waitPoint.position, rotation);
+        Place(waitPoint.position, rotation);
+    }
+
+    // プレイヤーを移し、体と視点をrotationの向きにする
+    private void Place(Vector3 position, Quaternion rotation)
+    {
+        _player.TeleportTo(position, rotation);
         _player.SetViewAngles(rotation.eulerAngles.y, _waitPitch);
     }
 
@@ -394,7 +434,7 @@ public class CS_PlayerOpening : MonoBehaviour
         _movie = null;
     }
 
-    // 本物の悪人・警察・ドローンを出す・隠す(隠す時に出ていた物だけを、出す時に戻す)
+    // 本物の悪人・警察・ドローン・防犯ライト(街を照らすロボット)を出す・隠す(隠す時に出ていた物だけを、出す時に戻す)
     private void SetWorldCharactersVisible(bool visible)
     {
         if (!visible)
@@ -404,6 +444,7 @@ public class CS_PlayerOpening : MonoBehaviour
             foreach (CS_VillainCombat target in FindObjectsByType<CS_VillainCombat>(FindObjectsSortMode.None)) HideCharacter(target.gameObject);
             foreach (CS_PoliceBrain target in FindObjectsByType<CS_PoliceBrain>(FindObjectsSortMode.None)) HideCharacter(target.gameObject);
             foreach (CS_SecurityDrone target in FindObjectsByType<CS_SecurityDrone>(FindObjectsSortMode.None)) HideCharacter(target.gameObject);
+            foreach (CS_SecurityLight target in FindObjectsByType<CS_SecurityLight>(FindObjectsSortMode.None)) HideCharacter(target.gameObject);
             return;
         }
 

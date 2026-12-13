@@ -15,6 +15,7 @@ using UnityEngine;
  * ・上限(maxGauge)はCS_PlayerStatsが持つ(maxHpと同じ考え方)。ここでは現在値だけを持つ
  * ・ゲージが溜まる要因(数値はすべてInspectorで調整可能)
  *   1. 時間経過   : 毎秒 _gaugePerSecond ずつ自動で溜まる(既定1)
+ *      ソロでは、ゲームが始まるまで(オープニング・開始時のカメラの演出の間)と、タワーの屋上から降りて着地するまでは溜まらない
  *   2. 悪人の撃退 : 自分が悪人を1体倒すたびに _villainDefeatGaugeGain だけ溜まる(既定10)
  *      誰が倒したかはCS_PlayerScoringが判定している(onVillainDefeatedを購読)
  *      ※ スコアと同じく、通常攻撃・必殺技(CS_PlayerScoring.DealDamage経由)で倒した分だけが対象。アイテムで倒した分は溜まらない
@@ -97,10 +98,21 @@ public class CS_PlayerSpecialGauge : NetworkBehaviour
         _stats.onMaxGaugeChanged -= HandleMaxGaugeChanged;
     }
 
+    // 時間経過で溜めてよいか。ソロのゲームが始まるまでと、タワーの屋上から降りて着地するまでは溜めない(エリアの制限時間と同じ)
+    private static bool canFillOverTime
+    {
+        get
+        {
+            if (CS_GameStartGate.isHeld) return false;
+            CS_TowerDescentController descent = CS_TowerDescentController.instance;
+            return descent == null || !descent.isDescentPending;
+        }
+    }
+
     // 時間経過による自動回復(サーバー・オフライン以外ではFill内部で無視される)
     private void Update()
     {
-        Fill(_gaugePerSecond * Time.deltaTime);
+        if (canFillOverTime) Fill(_gaugePerSecond * Time.deltaTime);
         UpdateTestAlwaysFull();
     }
 

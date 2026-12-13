@@ -188,201 +188,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 6515548318315197632, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
   m_PrefabInstance: {fileID: 9184169908557120372}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &380616401 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 6411969367983398749, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
-  m_PrefabInstance: {fileID: 9184169908557120372}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &380616402
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 380616401}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 23c1ce4fb46143f46bc5cb5224c934f6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.RenderPipelines.HighDefinition.Runtime::UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData
-  m_Version: 9
-  m_ObsoleteRenderingPath: 0
-  m_ObsoleteFrameSettings:
-    overrides: 0
-    enableShadow: 0
-    enableContactShadows: 0
-    enableShadowMask: 0
-    enableSSR: 0
-    enableSSAO: 0
-    enableSubsurfaceScattering: 0
-    enableTransmission: 0
-    enableAtmosphericScattering: 0
-    enableVolumetrics: 0
-    enableReprojectionForVolumetrics: 0
-    enableLightLayers: 0
-    enableExposureControl: 1
-    diffuseGlobalDimmer: 0
-    specularGlobalDimmer: 0
-    shaderLitMode: 0
-    enableDepthPrepassWithDeferredRendering: 0
-    enableTransparentPrepass: 0
-    enableMotionVectors: 0
-    enableObjectMotionVectors: 0
-    enableDecals: 0
-    enableRoughRefraction: 0
-    enableTransparentPostpass: 0
-    enableDistortion: 0
-    enablePostprocess: 0
-    enableOpaqueObjects: 0
-    enableTransparentObjects: 0
-    enableRealtimePlanarReflection: 0
-    enableMSAA: 0
-    enableAsyncCompute: 0
-    runLightListAsync: 0
-    runSSRAsync: 0
-    runSSAOAsync: 0
-    runContactShadowsAsync: 0
-    runVolumeVoxelizationAsync: 0
-    lightLoopSettings:
-      overrides: 0
-      enableDeferredTileAndCluster: 0
-      enableComputeLightEvaluation: 0
-      enableComputeLightVariants: 0
-      enableComputeMaterialVariants: 0
-      enableFptlForForwardOpaque: 0
-      enableBigTilePrepass: 0
-      isFptlEnabled: 0
-  clearColorMode: 0
-  backgroundColorHDR: {r: 0.025, g: 0.07, b: 0.19, a: 0}
-  clearDepth: 1
-  volumeLayerMask:
-    serializedVersion: 2
-    m_Bits: 1
-  volumeAnchorOverride: {fileID: 0}
-  antialiasing: 0
-  SMAAQuality: 2
-  dithering: 0
-  stopNaNs: 0
-  taaSharpenStrength: 0.5
-  TAAQuality: 1
-  taaSharpenMode: 0
-  taaRingingReduction: 0
-  taaHistorySharpening: 0.35
-  taaAntiFlicker: 0.5
-  taaMotionVectorRejection: 0
-  taaAntiHistoryRinging: 0
-  taaBaseBlendFactor: 0.875
-  taaJitterScale: 1
-  physicalParameters:
-    m_Iso: 200
-    m_ShutterSpeed: 0.005
-    m_Aperture: 16
-    m_FocusDistance: 10
-    m_BladeCount: 5
-    m_Curvature: {x: 2, y: 11}
-    m_BarrelClipping: 0.25
-    m_Anamorphism: 0
-  flipYMode: 0
-  xrRendering: 1
-  fullscreenPassthrough: 0
-  allowDynamicResolution: 0
-  customRenderingSettings: 0
-  invertFaceCulling: 0
-  probeLayerMask:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  hasPersistentHistory: 0
-  screenSizeOverride: {x: 0, y: 0, z: 0, w: 0}
-  screenCoordScaleBias: {x: 0, y: 0, z: 0, w: 0}
-  allowDeepLearningSuperSampling: 1
-  deepLearningSuperSamplingUseCustomQualitySettings: 0
-  deepLearningSuperSamplingQuality: 0
-  deepLearningSuperSamplingUseCustomAttributes: 0
-  deepLearningSuperSamplingUseOptimalSettings: 1
-  deepLearningSuperSamplingSharpening: 0
-  allowFidelityFX2SuperResolution: 1
-  fidelityFX2SuperResolutionUseCustomQualitySettings: 0
-  fidelityFX2SuperResolutionQuality: 0
-  fidelityFX2SuperResolutionUseCustomAttributes: 0
-  fidelityFX2SuperResolutionUseOptimalSettings: 1
-  fidelityFX2SuperResolutionEnableSharpening: 0
-  fidelityFX2SuperResolutionSharpening: 0
-  fsrOverrideSharpness: 0
-  fsrSharpness: 0.92
-  exposureTarget: {fileID: 0}
-  materialMipBias: 0
-  m_RenderingPathCustomFrameSettings:
-    bitDatas:
-      data1: 5770166122053581
-      data2: 12934340311651418136
-    lodBias: 1
-    lodBiasMode: 0
-    lodBiasQualityLevel: 0
-    maximumLODLevel: 0
-    maximumLODLevelMode: 0
-    maximumLODLevelQualityLevel: 0
-    sssQualityMode: 0
-    sssQualityLevel: 0
-    sssCustomSampleBudget: 20
-    sssCustomDownsampleSteps: 0
-    msaaMode: 1
-    materialQuality: 0
-  renderingPathCustomFrameSettingsOverrideMask:
-    mask:
-      data1: 0
-      data2: 0
-  defaultFrameSettings: 0
---- !u!20 &380616403
-Camera:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 380616401}
-  m_Enabled: 0
-  serializedVersion: 2
-  m_ClearFlags: 1
-  m_BackGroundColor: {r: 0.19215687, g: 0.3019608, b: 0.4745098, a: 0}
-  m_projectionMatrixMode: 1
-  m_GateFitMode: 1
-  m_FOVAxisMode: 0
-  m_Iso: 200
-  m_ShutterSpeed: 0.005
-  m_Aperture: 16
-  m_FocusDistance: 10
-  m_FocalLength: 50
-  m_BladeCount: 5
-  m_Curvature: {x: 2, y: 11}
-  m_BarrelClipping: 0.25
-  m_Anamorphism: 0
-  m_SensorSize: {x: 36, y: 24}
-  m_LensShift: {x: 0, y: 0}
-  m_NormalizedViewPortRect:
-    serializedVersion: 2
-    x: 0
-    y: 0
-    width: 1
-    height: 1
-  near clip plane: 0.3
-  far clip plane: 1000
-  field of view: 60
-  orthographic: 0
-  orthographic size: 5
-  m_Depth: 0
-  m_CullingMask:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_RenderingPath: -1
-  m_TargetTexture: {fileID: 0}
-  m_TargetDisplay: 0
-  m_TargetEye: 3
-  m_HDR: 0
-  m_AllowMSAA: 0
-  m_AllowDynamicResolution: 0
-  m_ForceIntoRT: 0
-  m_OcclusionCulling: 1
-  m_StereoConvergence: 10
-  m_StereoSeparation: 0.022
 --- !u!114 &392963902 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 2839814291742009594, guid: 488835be7e3a5724b8dc889d3783dcdb, type: 3}
@@ -958,11 +763,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8029612010910901378, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
   m_PrefabInstance: {fileID: 9184169908557120372}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &1570902658 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 341471632158904004, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
-  m_PrefabInstance: {fileID: 9184169908557120372}
-  m_PrefabAsset: {fileID: 0}
 --- !u!4 &1570902659 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5378314950553614714, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
@@ -973,196 +773,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 5254371445906189329, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
   m_PrefabInstance: {fileID: 9184169908557120372}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1570902661
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1570902658}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 23c1ce4fb46143f46bc5cb5224c934f6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.RenderPipelines.HighDefinition.Runtime::UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData
-  m_Version: 9
-  m_ObsoleteRenderingPath: 0
-  m_ObsoleteFrameSettings:
-    overrides: 0
-    enableShadow: 0
-    enableContactShadows: 0
-    enableShadowMask: 0
-    enableSSR: 0
-    enableSSAO: 0
-    enableSubsurfaceScattering: 0
-    enableTransmission: 0
-    enableAtmosphericScattering: 0
-    enableVolumetrics: 0
-    enableReprojectionForVolumetrics: 0
-    enableLightLayers: 0
-    enableExposureControl: 1
-    diffuseGlobalDimmer: 0
-    specularGlobalDimmer: 0
-    shaderLitMode: 0
-    enableDepthPrepassWithDeferredRendering: 0
-    enableTransparentPrepass: 0
-    enableMotionVectors: 0
-    enableObjectMotionVectors: 0
-    enableDecals: 0
-    enableRoughRefraction: 0
-    enableTransparentPostpass: 0
-    enableDistortion: 0
-    enablePostprocess: 0
-    enableOpaqueObjects: 0
-    enableTransparentObjects: 0
-    enableRealtimePlanarReflection: 0
-    enableMSAA: 0
-    enableAsyncCompute: 0
-    runLightListAsync: 0
-    runSSRAsync: 0
-    runSSAOAsync: 0
-    runContactShadowsAsync: 0
-    runVolumeVoxelizationAsync: 0
-    lightLoopSettings:
-      overrides: 0
-      enableDeferredTileAndCluster: 0
-      enableComputeLightEvaluation: 0
-      enableComputeLightVariants: 0
-      enableComputeMaterialVariants: 0
-      enableFptlForForwardOpaque: 0
-      enableBigTilePrepass: 0
-      isFptlEnabled: 0
-  clearColorMode: 0
-  backgroundColorHDR: {r: 0.025, g: 0.07, b: 0.19, a: 0}
-  clearDepth: 1
-  volumeLayerMask:
-    serializedVersion: 2
-    m_Bits: 1
-  volumeAnchorOverride: {fileID: 0}
-  antialiasing: 0
-  SMAAQuality: 2
-  dithering: 0
-  stopNaNs: 0
-  taaSharpenStrength: 0.5
-  TAAQuality: 1
-  taaSharpenMode: 0
-  taaRingingReduction: 0
-  taaHistorySharpening: 0.35
-  taaAntiFlicker: 0.5
-  taaMotionVectorRejection: 0
-  taaAntiHistoryRinging: 0
-  taaBaseBlendFactor: 0.875
-  taaJitterScale: 1
-  physicalParameters:
-    m_Iso: 200
-    m_ShutterSpeed: 0.005
-    m_Aperture: 16
-    m_FocusDistance: 10
-    m_BladeCount: 5
-    m_Curvature: {x: 2, y: 11}
-    m_BarrelClipping: 0.25
-    m_Anamorphism: 0
-  flipYMode: 0
-  xrRendering: 1
-  fullscreenPassthrough: 0
-  allowDynamicResolution: 0
-  customRenderingSettings: 0
-  invertFaceCulling: 0
-  probeLayerMask:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  hasPersistentHistory: 0
-  screenSizeOverride: {x: 0, y: 0, z: 0, w: 0}
-  screenCoordScaleBias: {x: 0, y: 0, z: 0, w: 0}
-  allowDeepLearningSuperSampling: 1
-  deepLearningSuperSamplingUseCustomQualitySettings: 0
-  deepLearningSuperSamplingQuality: 0
-  deepLearningSuperSamplingUseCustomAttributes: 0
-  deepLearningSuperSamplingUseOptimalSettings: 1
-  deepLearningSuperSamplingSharpening: 0
-  allowFidelityFX2SuperResolution: 1
-  fidelityFX2SuperResolutionUseCustomQualitySettings: 0
-  fidelityFX2SuperResolutionQuality: 0
-  fidelityFX2SuperResolutionUseCustomAttributes: 0
-  fidelityFX2SuperResolutionUseOptimalSettings: 1
-  fidelityFX2SuperResolutionEnableSharpening: 0
-  fidelityFX2SuperResolutionSharpening: 0
-  fsrOverrideSharpness: 0
-  fsrSharpness: 0.92
-  exposureTarget: {fileID: 0}
-  materialMipBias: 0
-  m_RenderingPathCustomFrameSettings:
-    bitDatas:
-      data1: 5770166122053581
-      data2: 12934340311651418136
-    lodBias: 1
-    lodBiasMode: 0
-    lodBiasQualityLevel: 0
-    maximumLODLevel: 0
-    maximumLODLevelMode: 0
-    maximumLODLevelQualityLevel: 0
-    sssQualityMode: 0
-    sssQualityLevel: 0
-    sssCustomSampleBudget: 20
-    sssCustomDownsampleSteps: 0
-    msaaMode: 1
-    materialQuality: 0
-  renderingPathCustomFrameSettingsOverrideMask:
-    mask:
-      data1: 0
-      data2: 0
-  defaultFrameSettings: 0
---- !u!20 &1570902662
-Camera:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1570902658}
-  m_Enabled: 1
-  serializedVersion: 2
-  m_ClearFlags: 1
-  m_BackGroundColor: {r: 0.19215687, g: 0.3019608, b: 0.4745098, a: 0}
-  m_projectionMatrixMode: 1
-  m_GateFitMode: 1
-  m_FOVAxisMode: 0
-  m_Iso: 200
-  m_ShutterSpeed: 0.005
-  m_Aperture: 16
-  m_FocusDistance: 10
-  m_FocalLength: 50
-  m_BladeCount: 5
-  m_Curvature: {x: 2, y: 11}
-  m_BarrelClipping: 0.25
-  m_Anamorphism: 0
-  m_SensorSize: {x: 36, y: 24}
-  m_LensShift: {x: 0, y: 0}
-  m_NormalizedViewPortRect:
-    serializedVersion: 2
-    x: 0
-    y: 0
-    width: 1
-    height: 1
-  near clip plane: 0.3
-  far clip plane: 1000
-  field of view: 60
-  orthographic: 0
-  orthographic size: 5
-  m_Depth: 0
-  m_CullingMask:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_RenderingPath: -1
-  m_TargetTexture: {fileID: 0}
-  m_TargetDisplay: 0
-  m_TargetEye: 3
-  m_HDR: 0
-  m_AllowMSAA: 0
-  m_AllowDynamicResolution: 0
-  m_ForceIntoRT: 0
-  m_OcclusionCulling: 1
-  m_StereoConvergence: 10
-  m_StereoSeparation: 0.022
 --- !u!4 &1598635311 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5039434068966562863, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
@@ -1345,201 +955,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ef5d87d7dcca29f409c05846aa24597d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_UINotificationRootView
---- !u!1 &2011711504 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 3091918188810933541, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
-  m_PrefabInstance: {fileID: 9184169908557120372}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &2011711505
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2011711504}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 23c1ce4fb46143f46bc5cb5224c934f6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.RenderPipelines.HighDefinition.Runtime::UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData
-  m_Version: 9
-  m_ObsoleteRenderingPath: 0
-  m_ObsoleteFrameSettings:
-    overrides: 0
-    enableShadow: 0
-    enableContactShadows: 0
-    enableShadowMask: 0
-    enableSSR: 0
-    enableSSAO: 0
-    enableSubsurfaceScattering: 0
-    enableTransmission: 0
-    enableAtmosphericScattering: 0
-    enableVolumetrics: 0
-    enableReprojectionForVolumetrics: 0
-    enableLightLayers: 0
-    enableExposureControl: 1
-    diffuseGlobalDimmer: 0
-    specularGlobalDimmer: 0
-    shaderLitMode: 0
-    enableDepthPrepassWithDeferredRendering: 0
-    enableTransparentPrepass: 0
-    enableMotionVectors: 0
-    enableObjectMotionVectors: 0
-    enableDecals: 0
-    enableRoughRefraction: 0
-    enableTransparentPostpass: 0
-    enableDistortion: 0
-    enablePostprocess: 0
-    enableOpaqueObjects: 0
-    enableTransparentObjects: 0
-    enableRealtimePlanarReflection: 0
-    enableMSAA: 0
-    enableAsyncCompute: 0
-    runLightListAsync: 0
-    runSSRAsync: 0
-    runSSAOAsync: 0
-    runContactShadowsAsync: 0
-    runVolumeVoxelizationAsync: 0
-    lightLoopSettings:
-      overrides: 0
-      enableDeferredTileAndCluster: 0
-      enableComputeLightEvaluation: 0
-      enableComputeLightVariants: 0
-      enableComputeMaterialVariants: 0
-      enableFptlForForwardOpaque: 0
-      enableBigTilePrepass: 0
-      isFptlEnabled: 0
-  clearColorMode: 0
-  backgroundColorHDR: {r: 0.025, g: 0.07, b: 0.19, a: 0}
-  clearDepth: 1
-  volumeLayerMask:
-    serializedVersion: 2
-    m_Bits: 1
-  volumeAnchorOverride: {fileID: 0}
-  antialiasing: 0
-  SMAAQuality: 2
-  dithering: 0
-  stopNaNs: 0
-  taaSharpenStrength: 0.5
-  TAAQuality: 1
-  taaSharpenMode: 0
-  taaRingingReduction: 0
-  taaHistorySharpening: 0.35
-  taaAntiFlicker: 0.5
-  taaMotionVectorRejection: 0
-  taaAntiHistoryRinging: 0
-  taaBaseBlendFactor: 0.875
-  taaJitterScale: 1
-  physicalParameters:
-    m_Iso: 200
-    m_ShutterSpeed: 0.005
-    m_Aperture: 16
-    m_FocusDistance: 10
-    m_BladeCount: 5
-    m_Curvature: {x: 2, y: 11}
-    m_BarrelClipping: 0.25
-    m_Anamorphism: 0
-  flipYMode: 0
-  xrRendering: 1
-  fullscreenPassthrough: 0
-  allowDynamicResolution: 0
-  customRenderingSettings: 0
-  invertFaceCulling: 0
-  probeLayerMask:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  hasPersistentHistory: 0
-  screenSizeOverride: {x: 0, y: 0, z: 0, w: 0}
-  screenCoordScaleBias: {x: 0, y: 0, z: 0, w: 0}
-  allowDeepLearningSuperSampling: 1
-  deepLearningSuperSamplingUseCustomQualitySettings: 0
-  deepLearningSuperSamplingQuality: 0
-  deepLearningSuperSamplingUseCustomAttributes: 0
-  deepLearningSuperSamplingUseOptimalSettings: 1
-  deepLearningSuperSamplingSharpening: 0
-  allowFidelityFX2SuperResolution: 1
-  fidelityFX2SuperResolutionUseCustomQualitySettings: 0
-  fidelityFX2SuperResolutionQuality: 0
-  fidelityFX2SuperResolutionUseCustomAttributes: 0
-  fidelityFX2SuperResolutionUseOptimalSettings: 1
-  fidelityFX2SuperResolutionEnableSharpening: 0
-  fidelityFX2SuperResolutionSharpening: 0
-  fsrOverrideSharpness: 0
-  fsrSharpness: 0.92
-  exposureTarget: {fileID: 0}
-  materialMipBias: 0
-  m_RenderingPathCustomFrameSettings:
-    bitDatas:
-      data1: 5770166122053581
-      data2: 12934340311651418136
-    lodBias: 1
-    lodBiasMode: 0
-    lodBiasQualityLevel: 0
-    maximumLODLevel: 0
-    maximumLODLevelMode: 0
-    maximumLODLevelQualityLevel: 0
-    sssQualityMode: 0
-    sssQualityLevel: 0
-    sssCustomSampleBudget: 20
-    sssCustomDownsampleSteps: 0
-    msaaMode: 1
-    materialQuality: 0
-  renderingPathCustomFrameSettingsOverrideMask:
-    mask:
-      data1: 0
-      data2: 0
-  defaultFrameSettings: 0
---- !u!20 &2011711506
-Camera:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2011711504}
-  m_Enabled: 1
-  serializedVersion: 2
-  m_ClearFlags: 1
-  m_BackGroundColor: {r: 0.19215687, g: 0.3019608, b: 0.4745098, a: 0}
-  m_projectionMatrixMode: 1
-  m_GateFitMode: 1
-  m_FOVAxisMode: 0
-  m_Iso: 200
-  m_ShutterSpeed: 0.005
-  m_Aperture: 16
-  m_FocusDistance: 10
-  m_FocalLength: 50
-  m_BladeCount: 5
-  m_Curvature: {x: 2, y: 11}
-  m_BarrelClipping: 0.25
-  m_Anamorphism: 0
-  m_SensorSize: {x: 36, y: 24}
-  m_LensShift: {x: 0, y: 0}
-  m_NormalizedViewPortRect:
-    serializedVersion: 2
-    x: 0
-    y: 0
-    width: 1
-    height: 1
-  near clip plane: 0.3
-  far clip plane: 1000
-  field of view: 60
-  orthographic: 0
-  orthographic size: 5
-  m_Depth: 0
-  m_CullingMask:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_RenderingPath: -1
-  m_TargetTexture: {fileID: 0}
-  m_TargetDisplay: 0
-  m_TargetEye: 3
-  m_HDR: 0
-  m_AllowMSAA: 0
-  m_AllowDynamicResolution: 0
-  m_ForceIntoRT: 0
-  m_OcclusionCulling: 1
-  m_StereoConvergence: 10
-  m_StereoSeparation: 0.022
 --- !u!1001 &2134108255
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -5876,19 +5291,19 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7183717684467820710, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_LocalRotation.w
-      value: -0.12062197
+      value: 0.1646095
       objectReference: {fileID: 0}
     - target: {fileID: 7183717684467820710, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_LocalRotation.x
-      value: -0.040518086
+      value: 0.055293944
       objectReference: {fileID: 0}
     - target: {fileID: 7183717684467820710, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 0.94024247
+      value: 0.9335466
       objectReference: {fileID: 0}
     - target: {fileID: 7183717684467820710, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_LocalRotation.z
-      value: -0.3158366
+      value: -0.31358746
       objectReference: {fileID: 0}
     - target: {fileID: 7193292286475285166, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_InScenePlaced
@@ -6044,31 +5459,31 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7527244364636070931, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -0.4501878
+      value: -1.1699357
       objectReference: {fileID: 0}
     - target: {fileID: 7527244364636070931, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.16432181
+      value: 0.5225048
       objectReference: {fileID: 0}
     - target: {fileID: 7527244364636070931, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -0.14733885
+      value: 0.00053030904
       objectReference: {fileID: 0}
     - target: {fileID: 7527244364636070931, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 0.86494595
+      value: 0.55494165
       objectReference: {fileID: 0}
     - target: {fileID: 7527244364636070931, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_LocalRotation.x
-      value: 0.43804216
+      value: 0.5539059
       objectReference: {fileID: 0}
     - target: {fileID: 7527244364636070931, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_LocalRotation.y
-      value: -0.098852925
+      value: 0.4461022
       objectReference: {fileID: 0}
     - target: {fileID: 7527244364636070931, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_LocalRotation.z
-      value: 0.22408867
+      value: 0.4315332
       objectReference: {fileID: 0}
     - target: {fileID: 7567662490619340187, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_InScenePlaced
@@ -6168,31 +5583,31 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7743995122474359202, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 246.5
+      value: 250.46
       objectReference: {fileID: 0}
     - target: {fileID: 7743995122474359202, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 1.75
+      value: 0.94
       objectReference: {fileID: 0}
     - target: {fileID: 7743995122474359202, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -193.4
+      value: -192.21
       objectReference: {fileID: 0}
     - target: {fileID: 7743995122474359202, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 0.99935275
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 7743995122474359202, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_LocalRotation.x
-      value: 0.034898166
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: 7743995122474359202, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_LocalRotation.y
-      value: -0.008721219
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: 7743995122474359202, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_LocalRotation.z
-      value: 0.00030455168
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: 7757884897312294425, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_InScenePlaced
@@ -6476,23 +5891,23 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8019179687268822469, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 245.3
+      value: 251.17
       objectReference: {fileID: 0}
     - target: {fileID: 8019179687268822469, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.2
+      value: 1.15
       objectReference: {fileID: 0}
     - target: {fileID: 8019179687268822469, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -191.6
+      value: -190.39
       objectReference: {fileID: 0}
     - target: {fileID: 8019179687268822469, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 0.9890159
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 8019179687268822469, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 0.1478094
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: 8029612010910901378, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_LocalPosition.x
@@ -6740,19 +6155,19 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8421111724564966199, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_LocalRotation.w
-      value: -0.94024247
+      value: 0.9335466
       objectReference: {fileID: 0}
     - target: {fileID: 8421111724564966199, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_LocalRotation.x
-      value: -0.3158366
+      value: 0.31358746
       objectReference: {fileID: 0}
     - target: {fileID: 8421111724564966199, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 0.12062188
+      value: 0.16460946
       objectReference: {fileID: 0}
     - target: {fileID: 8421111724564966199, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_LocalRotation.z
-      value: -0.040518057
+      value: -0.05529393
       objectReference: {fileID: 0}
     - target: {fileID: 8422990281568190498, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       propertyPath: m_InScenePlaced
@@ -7133,6 +6548,8 @@ PrefabInstance:
     m_RemovedComponents:
     - {fileID: 5024862624915927400, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
     - {fileID: 7636858855260572611, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
+    - {fileID: 6221834535523342103, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
+    - {fileID: 8409133375368822986, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
     m_RemovedGameObjects:
     - {fileID: 2069801176456083218, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
     - {fileID: 4664917190356962438, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
@@ -7185,27 +6602,6 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 4667965846345526276, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
       insertIndex: -1
       addedObject: {fileID: 9184169908557120374}
-    - targetCorrespondingSourceObject: {fileID: 6411969367983398749, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 380616403}
-    - targetCorrespondingSourceObject: {fileID: 6411969367983398749, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 380616402}
-    - targetCorrespondingSourceObject: {fileID: 7180776610674758779, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 9184169908557120376}
-    - targetCorrespondingSourceObject: {fileID: 3091918188810933541, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 2011711506}
-    - targetCorrespondingSourceObject: {fileID: 3091918188810933541, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 2011711505}
-    - targetCorrespondingSourceObject: {fileID: 341471632158904004, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1570902662}
-    - targetCorrespondingSourceObject: {fileID: 341471632158904004, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1570902661}
   m_SourcePrefab: {fileID: 100100000, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
 --- !u!1 &9184169908557120373 stripped
 GameObject:
@@ -7234,150 +6630,6 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 52412115474854284, guid: 7a9fce0b065bd9a40815baf0278f3f7c, type: 3}
---- !u!1 &9184169908557120375 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 7180776610674758779, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}
-  m_PrefabInstance: {fileID: 9184169908557120372}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &9184169908557120376
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 9184169908557120375}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 23c1ce4fb46143f46bc5cb5224c934f6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.RenderPipelines.HighDefinition.Runtime::UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData
-  m_Version: 9
-  m_ObsoleteRenderingPath: 0
-  m_ObsoleteFrameSettings:
-    overrides: 0
-    enableShadow: 0
-    enableContactShadows: 0
-    enableShadowMask: 0
-    enableSSR: 0
-    enableSSAO: 0
-    enableSubsurfaceScattering: 0
-    enableTransmission: 0
-    enableAtmosphericScattering: 0
-    enableVolumetrics: 0
-    enableReprojectionForVolumetrics: 0
-    enableLightLayers: 0
-    enableExposureControl: 1
-    diffuseGlobalDimmer: 0
-    specularGlobalDimmer: 0
-    shaderLitMode: 0
-    enableDepthPrepassWithDeferredRendering: 0
-    enableTransparentPrepass: 0
-    enableMotionVectors: 0
-    enableObjectMotionVectors: 0
-    enableDecals: 0
-    enableRoughRefraction: 0
-    enableTransparentPostpass: 0
-    enableDistortion: 0
-    enablePostprocess: 0
-    enableOpaqueObjects: 0
-    enableTransparentObjects: 0
-    enableRealtimePlanarReflection: 0
-    enableMSAA: 0
-    enableAsyncCompute: 0
-    runLightListAsync: 0
-    runSSRAsync: 0
-    runSSAOAsync: 0
-    runContactShadowsAsync: 0
-    runVolumeVoxelizationAsync: 0
-    lightLoopSettings:
-      overrides: 0
-      enableDeferredTileAndCluster: 0
-      enableComputeLightEvaluation: 0
-      enableComputeLightVariants: 0
-      enableComputeMaterialVariants: 0
-      enableFptlForForwardOpaque: 0
-      enableBigTilePrepass: 0
-      isFptlEnabled: 0
-  clearColorMode: 0
-  backgroundColorHDR: {r: 0.025, g: 0.07, b: 0.19, a: 0}
-  clearDepth: 1
-  volumeLayerMask:
-    serializedVersion: 2
-    m_Bits: 1
-  volumeAnchorOverride: {fileID: 0}
-  antialiasing: 0
-  SMAAQuality: 2
-  dithering: 0
-  stopNaNs: 0
-  taaSharpenStrength: 0.5
-  TAAQuality: 1
-  taaSharpenMode: 0
-  taaRingingReduction: 0
-  taaHistorySharpening: 0.35
-  taaAntiFlicker: 0.5
-  taaMotionVectorRejection: 0
-  taaAntiHistoryRinging: 0
-  taaBaseBlendFactor: 0.875
-  taaJitterScale: 1
-  physicalParameters:
-    m_Iso: 200
-    m_ShutterSpeed: 0.005
-    m_Aperture: 16
-    m_FocusDistance: 10
-    m_BladeCount: 5
-    m_Curvature: {x: 2, y: 11}
-    m_BarrelClipping: 0.25
-    m_Anamorphism: 0
-  flipYMode: 0
-  xrRendering: 1
-  fullscreenPassthrough: 0
-  allowDynamicResolution: 0
-  customRenderingSettings: 0
-  invertFaceCulling: 0
-  probeLayerMask:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  hasPersistentHistory: 0
-  screenSizeOverride: {x: 0, y: 0, z: 0, w: 0}
-  screenCoordScaleBias: {x: 0, y: 0, z: 0, w: 0}
-  allowDeepLearningSuperSampling: 1
-  deepLearningSuperSamplingUseCustomQualitySettings: 0
-  deepLearningSuperSamplingQuality: 0
-  deepLearningSuperSamplingUseCustomAttributes: 0
-  deepLearningSuperSamplingUseOptimalSettings: 1
-  deepLearningSuperSamplingSharpening: 0
-  allowFidelityFX2SuperResolution: 1
-  fidelityFX2SuperResolutionUseCustomQualitySettings: 0
-  fidelityFX2SuperResolutionQuality: 0
-  fidelityFX2SuperResolutionUseCustomAttributes: 0
-  fidelityFX2SuperResolutionUseOptimalSettings: 1
-  fidelityFX2SuperResolutionEnableSharpening: 0
-  fidelityFX2SuperResolutionSharpening: 0
-  fsrOverrideSharpness: 0
-  fsrSharpness: 0.92
-  exposureTarget: {fileID: 0}
-  materialMipBias: 0
-  m_RenderingPathCustomFrameSettings:
-    bitDatas:
-      data1: 5770166122053581
-      data2: 12934340311651418136
-    lodBias: 1
-    lodBiasMode: 0
-    lodBiasQualityLevel: 0
-    maximumLODLevel: 0
-    maximumLODLevelMode: 0
-    maximumLODLevelQualityLevel: 0
-    sssQualityMode: 0
-    sssQualityLevel: 0
-    sssCustomSampleBudget: 20
-    sssCustomDownsampleSteps: 0
-    msaaMode: 1
-    materialQuality: 0
-  renderingPathCustomFrameSettingsOverrideMask:
-    mask:
-      data1: 0
-      data2: 0
-  defaultFrameSettings: 0
 --- !u!4 &9184169908557120377 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 6599958089651622176, guid: 0449cad54e7544d1bf7c13f7f35ed491, type: 3}

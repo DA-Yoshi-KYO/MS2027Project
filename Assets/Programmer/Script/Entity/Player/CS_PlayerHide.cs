@@ -153,6 +153,7 @@ public class CS_PlayerHide : NetworkBehaviour
     public CS_SAPoint currentCandidate => _candidate;     // 今ダッシュボタンを押したら飛ぶSAポイント(本人の手元。アイコン表示用)
 
     private CS_SAPoint _openingPoint;   // ソロのオープニングで飛ぶ先に決めたSAポイント(nullなら普段どおり探す)
+    public bool isOpeningCandidate => _openingPoint != null && _candidate == _openingPoint;   // 今の飛ぶ先が、オープニングで決めたSAポイントか(目印を強調する)
 
     // 体の中心(当たり判定の中心)
     private Vector3 bodyCenter => _collider != null ? _collider.bounds.center : transform.position;

@@ -59,6 +59,12 @@ using UnityEngine.Serialization;
  *   連続奇襲が終わってコンボ数が確定した時に、色を変えて大きく弾ませ・強く揺らして強調し、少し見せてから消す(_comboConfirmEffect)。連続奇襲が続いている間(isInChainWindow)出し、終わったら消す
  * ・連続奇襲の盛り上げ(自分の画面だけ): 連続数(CS_PlayerAmbush.chainCount)が増えるほど、命中のカメラ揺れを強くする
  *   (1体ごとに_chainShakeStep倍ずつ。_maxChainShakeScale倍まで)
+ * ・奇襲の寄り(自分の画面だけ): 奇襲が当たるたびに、カメラをプレイヤーへ近づけ、毎回元の距離へ戻す(元 → 寄り1 → 元 → 寄り2 → 元 → 寄り3 …)
+ *   近づける距離 = _chainCloseUpPerHit m × 連続数(CS_PlayerAmbush.chainCount。1体目は1)。_chainMaxCloseUp mまで(連続するほど大きく寄る)
+ *   当たった瞬間から_closeUpSpeedで寄せ、寄りきってから_closeUpHoldTime秒保ち(0ならすぐ)、
+ *   _closeUpReturnTime秒かけて、_closeUpReturnCurveの形で元の距離へ戻す(次の奇襲の溜め・飛び込みが先に始まったら、その時に戻し始める)
+ *   戻っている途中に次の奇襲が当たったら、その位置から寄せ直す(CS_Player.SetCameraCloseUp)
+ *   スロー中も普段の速さで動くよう、Time.timeScaleの影響を受けない時間で動かす
  */
 // ========================================
 
@@ -129,6 +135,14 @@ public class CS_PlayerAmbushEffect : MonoBehaviour
     [SerializeField][Min(0f)] private float _chainShakeStep = 0.15f;        // 連続数が1増えるごとに、命中のカメラ揺れに足す倍率
     [SerializeField][Min(1f)] private float _maxChainShakeScale = 2f;       // 命中のカメラ揺れの倍率の上限
 
+    [Header("奇襲の寄り(当たるたびにカメラを近づけて元に戻す。連続するほど大きく寄る)")]
+    [SerializeField][Min(0f)] private float _chainCloseUpPerHit = 0.3f;    // 連続数1あたりに近づける距離(m。1体目0.3m、2体目0.6m…。0で近づけない)
+    [SerializeField][Min(0f)] private float _chainMaxCloseUp = 1.5f;       // 近づける距離の上限(m)
+    [SerializeField][Min(0f)] private float _closeUpHoldTime = 0.3f;       // 寄りきってから、元の距離へ戻り始めるまでの時間(秒。実時間。0ならすぐ戻る)
+    [SerializeField][Min(0.1f)] private float _closeUpSpeed = 12f;         // 近づける速さ(大きいほど速い)
+    [SerializeField][Min(0f)] private float _closeUpReturnTime = 0.6f;     // 元の距離へ戻る時間(秒。実時間。0で一瞬で戻る)
+    [SerializeField] private AnimationCurve _closeUpReturnCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);   // 戻り方(横: 戻る時間の割合0〜1、縦: 戻った割合 0(寄ったまま)〜1(元の距離))
+
     [Header("連続奇襲のスローの見た目(スローの速さ・使うかはCS_PlayerAmbush)")]
     [SerializeField] private bool _useChainSlowVisuals = true;   // スローの間に、画面効果(モノクロ)・ズームをかけるか
     [SerializeField][Range(0f, 1f)] private float _chainSlowLookScale = 0.4f;      // スローの間の視点の回転量(倍。小さいほど重い。1で普段どおり)
@@ -148,6 +162,13 @@ public class CS_PlayerAmbushEffect : MonoBehaviour
     private CinemachineImpulseSource _impulseSource;   // 付いていなければ揺らさない
     private CS_PlayerAmbushComboHud _comboHud;         // コンボ数の表示(使う時に作る)
     private bool _wasComboActive;                      // 前のフレームでコンボ数を出していたか(確定の演出のきっかけ)
+    private float _closeUp;                            // 奇襲でカメラを近づけている距離(m)
+    private float _closeUpTarget;                      // 今回の寄りで近づける距離(m。当たった時に決める)
+    private bool _isClosingIn;                         // 寄せている途中か(寄りきったら保つ時間を数え始める)
+    private bool _isReturning;                         // 元の距離へ戻している途中か
+    private float _returnStartTime;                    // 戻り始めた時刻(Time.unscaledTime)
+    private float _returnFrom;                         // 戻り始めた時に近づけていた距離(m)
+    private float _closeUpEndTime = float.NegativeInfinity;   // 寄りを保つ終わりの時刻(Time.unscaledTime。寄りきった時に決める)
     private CinemachineImpulseSource _microImpulse;    // 命中の細かい揺れ専用(使う時に実行時に作る。他の揺れの設定と分けるため)
     private CS_PlayerAmbushFinishCamera _finishCamera; // フィニッシュカメラ(付いていなければ見ない)
     private CS_UIAmbushMarkModel _markModel;           // 星マーク(自分の画面だけ。使う時に作る)
@@ -197,6 +218,11 @@ public class CS_PlayerAmbushEffect : MonoBehaviour
 
         SetLookWeighted(false);
         _player.ClearLookTarget();
+        _closeUp = 0f;
+        _isClosingIn = false;
+        _isReturning = false;
+        _closeUpEndTime = float.NegativeInfinity;
+        _player.SetCameraCloseUp(0f);
         _comboHud?.Hide();
         RestoreAnimators();
         _screenEffect.SetHeld(_windupScreenEffect, false);
@@ -219,6 +245,7 @@ public class CS_PlayerAmbushEffect : MonoBehaviour
         // 連続奇襲のスローの間は、視点を重くする
         SetLookWeighted(_ambush.isChainTime);
         UpdateLookAtNextTarget();
+        UpdateChainCloseUp();
         UpdateComboHud();
 
         // 溜めの間と、連続奇襲のスローの間だけモノクロにする(終わる・奇襲が中止されると、すぐ戻る)
@@ -239,6 +266,53 @@ public class CS_PlayerAmbushEffect : MonoBehaviour
         {
             _markModel.ClearTarget();
         }
+    }
+
+    // 当たったら寄せ、寄りきってから_closeUpHoldTime秒保ち、_closeUpReturnTime秒かけてカーブの形で元の距離へ戻す
+    private void UpdateChainCloseUp()
+    {
+        if (_closeUp <= 0f && !_isClosingIn) return;
+
+        float now = Time.unscaledTime;
+        bool isHolding = !_isClosingIn && now < _closeUpEndTime;
+        bool isNextStarted = _ambush.isWindingUp || _ambush.isLunging;
+
+        // 寄せている・保っている間に次の奇襲が始まった、または保つ時間が終わったら、戻り始める
+        if (!_isReturning && ((_isClosingIn || isHolding) ? isNextStarted : true)) BeginCloseUpReturn(now);
+
+        if (_isClosingIn || isHolding)
+        {
+            _closeUp = Mathf.Lerp(_closeUp, _closeUpTarget, 1f - Mathf.Exp(-_closeUpSpeed * Time.unscaledDeltaTime));
+
+            // 寄りきったら(目標の95%まで来たら)、保つ時間を数え始める
+            if (_isClosingIn && _closeUp >= _closeUpTarget * 0.95f)
+            {
+                _isClosingIn = false;
+                _closeUpEndTime = now + _closeUpHoldTime;
+            }
+        }
+        else if (_isReturning)
+        {
+            float t = _closeUpReturnTime > 0f ? Mathf.Clamp01((now - _returnStartTime) / _closeUpReturnTime) : 1f;
+            float rate = _closeUpReturnCurve != null && _closeUpReturnCurve.length > 0 ? _closeUpReturnCurve.Evaluate(t) : t;
+            _closeUp = Mathf.Max(0f, _returnFrom * (1f - rate));
+            if (t >= 1f)
+            {
+                _closeUp = 0f;
+                _isReturning = false;
+            }
+        }
+        _player.SetCameraCloseUp(_closeUp);
+    }
+
+    // 元の距離へ戻り始める(今の距離から、_closeUpReturnTime秒かけて戻す)
+    private void BeginCloseUpReturn(float now)
+    {
+        _isClosingIn = false;
+        _closeUpEndTime = float.NegativeInfinity;
+        _isReturning = true;
+        _returnStartTime = now;
+        _returnFrom = _closeUp;
     }
 
     // ========================================
@@ -300,6 +374,15 @@ public class CS_PlayerAmbushEffect : MonoBehaviour
 
         _markModel?.Burst();
         _screenEffect.Play(_hitScreenEffect);
+
+        // カメラを近づける(連続数が多いほど大きく。毎回、元の距離から寄せ直す)
+        if (_chainCloseUpPerHit > 0f)
+        {
+            _closeUpTarget = Mathf.Min(_chainMaxCloseUp, _chainCloseUpPerHit * Mathf.Max(1, _ambush.chainCount));
+            _isClosingIn = _closeUpTarget > 0f;
+            _isReturning = false;   // 戻っている途中なら、その位置から寄せ直す
+            _closeUpEndTime = float.NegativeInfinity;
+        }
 
         // 連続数が増えるほど、揺れを強くする
         bool isFinish = _finishCamera != null && _finishCamera.isFinishing;

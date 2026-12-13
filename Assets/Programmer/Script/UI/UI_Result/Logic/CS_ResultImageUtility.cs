@@ -13,7 +13,9 @@ using UnityEngine.UI;
 /// <summary>
 /// リザルトの画像表示用の小さな共通処理
 /// ・SetSprite       : Image に Sprite を設定する。Sprite が無い(null)時は、Image を非表示にする
-/// ・SetTitleSprites : 称号の画像を、複数の枠(Image)に順番に入れる。使わない枠は隠す
+/// ・SetMaterial     : 追加。Image にマテリアルを設定する。マテリアルが空(null)なら、何もしない(Image のマテリアルのまま)
+/// ・SetTitleSprites : 称号の画像を、複数の枠(Image)に順番に入れる。使わない枠は隠す。称号ごとのマテリアルも設定する
+///                      追加: 枠に CS_UIRankStamp(スタンプの動き)が付いていれば、登場まで見えない状態で待たせる
 /// ・SetRankSprite   : ランクの画像を設定する。CS_UIRankStamp が付いていれば、登場まで見えない状態で待たせる
 /// </summary>
 public static class CS_ResultImageUtility
@@ -29,6 +31,25 @@ public static class CS_ResultImageUtility
 
         image.sprite = sprite;
         image.enabled = sprite != null;
+    }
+
+    /// <summary>
+    /// 追加: Image にマテリアルを設定する(例: ランクごとに、光り方を変えたマテリアル)。
+    /// ・マテリアルが空(null)の時は、何もしない。Inspector で Image に設定してあるマテリアルが、そのまま使われる
+    /// ・すでに同じマテリアルなら、何もしない(無駄な再描画を避ける)
+    /// </summary>
+    public static void SetMaterial(
+        Image image,
+        Material material)
+    {
+        if (image == null ||
+            material == null ||
+            image.material == material)
+        {
+            return;
+        }
+
+        image.material = material;
     }
 
     /// <summary>
@@ -61,6 +82,7 @@ public static class CS_ResultImageUtility
     ///   (Layout Group を使っていれば、隠した枠の分は詰められる)
     /// ・画像が無い称号の枠も隠す
     /// ・枠が称号の数より少ない時は、入りきらない分を警告に出す
+    /// ・追加: 称号ごとのマテリアルが設定されていれば、その枠の Image に設定する
     /// </summary>
     public static void SetTitleSprites(
         Image[] slots,
@@ -95,16 +117,29 @@ public static class CS_ResultImageUtility
             }
 
             Sprite sprite = null;
+            Material material = null;
 
             if (i < titleCount &&
                 spriteTable != null)
             {
                 sprite = spriteTable.GetTitleSprite(titles[i]);
+                material = spriteTable.GetTitleMaterial(titles[i]);
             }
 
             slot.sprite = sprite;
             slot.enabled = true;
+
+            // 追加: 称号ごとのマテリアル(空なら、何もしない)
+            SetMaterial(slot, material);
+
             slot.gameObject.SetActive(sprite != null);
+
+            // 追加: スタンプの動き(CS_UIRankStamp)が付いていれば、登場まで、見えない状態で待たせる。
+            // 非表示(SetActive(false))の枠は、スタンプが動けないので、表示したあとで呼ぶ
+            if (sprite != null)
+            {
+                CS_UITitleEntrance.Find(slot).PrepareHidden();
+            }
         }
     }
 }

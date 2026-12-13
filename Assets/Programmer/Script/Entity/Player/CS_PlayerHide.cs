@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -68,6 +69,8 @@ public class CS_PlayerHide : NetworkBehaviour
 {
     [Header("飛べるハイドポイントを探す")]
     [SerializeField] private float _pointHeight = 1f;                   // ハイドポイントの立つ位置から、画面に映っているか・カメラの正面に近いかを調べる点の高さ(m)
+    [SerializeField][Min(0.02f)] private float _nearbyRefreshInterval = 0.25f;   // 近くのSAポイントを集め直す間隔(秒。軽くするため。毎フレームは調べない)
+    [SerializeField][Min(0f)] private float _nearbyMargin = 20f;                // 近くのSAポイントを集める時の余裕(m)。集め直すまでの間に動ける距離より大きくする
     [SerializeField][Range(1f, 90f)] private float _lookAngle = 20f;    // 見ている先とみなす、画面の真ん中(カメラの正面)からの角度(度)。これより外のSAポイントは候補にしない
     [SerializeField][Min(0f)] private float _lookDistance = 40f;        // 見ている先とみなす、プレイヤーからの距離(m)。これより遠いSAポイントは候補にしない
     [SerializeField][Range(0f, 1f)] private float _requiredVisibleRatio = 0.3f;   // 隠れられる箱がこの割合以上カメラから見えていれば飛べる
@@ -102,6 +105,9 @@ public class CS_PlayerHide : NetworkBehaviour
 
     private const int _sightHitBufferSize = 16;   // 視線の判定で一度に調べる当たりの上限
     private readonly RaycastHit[] _sightHits = new RaycastHit[_sightHitBufferSize];
+    private readonly List<CS_SAPoint> _nearbyPoints = new List<CS_SAPoint>();   // 足元の近くにSAできる範囲の箱があるSAポイント(候補探しはこの中だけ調べる)
+    private Vector3 _nearbyCenter;                                              // 最後に近くのSAポイントを集めた時の足元の位置
+    private float _nearbyRefreshTimer;                                          // 次に近くのSAポイントを集め直すまでの残り時間(秒)
 
     private CS_Player _player;
     private Rigidbody _rigidbody;
@@ -147,6 +153,7 @@ public class CS_PlayerHide : NetworkBehaviour
     public CS_SAPoint currentCandidate => _candidate;     // 今ダッシュボタンを押したら飛ぶSAポイント(本人の手元。アイコン表示用)
 
     private CS_SAPoint _openingPoint;   // ソロのオープニングで飛ぶ先に決めたSAポイント(nullなら普段どおり探す)
+    public bool isOpeningCandidate => _openingPoint != null && _candidate == _openingPoint;   // 今の飛ぶ先が、オープニングで決めたSAポイントか(目印を強調する)
 
     // 体の中心(当たり判定の中心)
     private Vector3 bodyCenter => _collider != null ? _collider.bounds.center : transform.position;
@@ -345,8 +352,11 @@ public class CS_PlayerHide : NetworkBehaviour
         Vector3 sightPosition = viewCamera.transform.position;
         CS_SAPoint best = null;
         float bestAngle = float.MaxValue;
-        foreach (CS_SAPoint point in CS_SAPoint.activePoints)
+        RefreshNearbyPoints(feet);
+        foreach (CS_SAPoint point in _nearbyPoints)
         {
+            if (point == null || !point.isActiveAndEnabled) continue;
+
             // SAできる範囲の箱はハイドポイントごと。足元が箱の中にある時だけ飛べる
             if (!point.IsInSAReachBox(feet)) continue;
 
@@ -377,6 +387,29 @@ public class CS_PlayerHide : NetworkBehaviour
             bestAngle = angle;
         }
         return best;
+    }
+
+    // 足元の近くにSAできる範囲の箱があるSAポイントを、_nearbyRefreshInterval秒ごとに集め直す
+    // (全SAポイント(ハイドポイントだけで約800個)を毎フレーム調べると重いため。箱を囲む球と足元の距離で大まかに選ぶ)
+    // 集め直すまでの間に動く分(プレイヤー・動くSAポイント)は_nearbyMargin(m)の余裕で吸収する
+    private void RefreshNearbyPoints(Vector3 feet)
+    {
+        // 時間が来た時か、前に集めた所から余裕の半分以上動いた時(復活・ワープなど)に集め直す
+        _nearbyRefreshTimer -= Time.unscaledDeltaTime;
+        float halfMargin = _nearbyMargin * 0.5f;
+        if (_nearbyRefreshTimer > 0f && (feet - _nearbyCenter).sqrMagnitude < halfMargin * halfMargin) return;
+        _nearbyRefreshTimer = _nearbyRefreshInterval;
+        _nearbyCenter = feet;
+
+        _nearbyPoints.Clear();
+        foreach (CS_SAPoint point in CS_SAPoint.activePoints)
+        {
+            Transform box = point != null ? point.reachBox : null;
+            if (box == null) continue;   // SAできる範囲の箱が無いSAポイントへは飛べない
+
+            float radius = box.lossyScale.magnitude * 0.5f + _nearbyMargin;   // 箱を囲む球の半径 + 余裕
+            if ((box.position - feet).sqrMagnitude <= radius * radius) _nearbyPoints.Add(point);
+        }
     }
 
     // fromから見て、pointの隠れられる箱が_requiredVisibleRatio以上見えているか(箱が空ならfallbackの1点で調べる)

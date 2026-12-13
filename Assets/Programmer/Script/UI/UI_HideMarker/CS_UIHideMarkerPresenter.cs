@@ -5,6 +5,7 @@
  * ------------------------------------------------
  * 2026-10-28 | 初回作成
  * 2026-11-02 | カメラの位置が確定した後に目印の位置を計算するようにした(目印が震える対策)
+ * 2026-12-13 | 強調の状態をViewへ渡すようにした
  * ================================================ */
 
 using R3;
@@ -123,15 +124,17 @@ public class CS_UIHideMarkerPresenter : CS_BasePresenter
         );
     }
 
-    //Modelの目印を購読する(目印が無くなったら隠す。位置はUpdateMarkerで追う)
+    //Modelの目印・強調を購読する(目印が無くなったら隠す。位置はUpdateMarkerで追う)
     private void BindModel(CS_UIHideMarkerModel model)
     {
         _model = model;
-        _modelSubscription.Disposable = model.target.Subscribe(target =>
-        {
-            if (target == null)
-                _view.SetVisible(false);
-        });
+        _modelSubscription.Disposable = Disposable.Combine(
+            model.target.Subscribe(target =>
+            {
+                if (target == null)
+                    _view.SetVisible(false);
+            }),
+            model.isEmphasized.Subscribe(_view.SetEmphasized));
     }
 
     //Modelの購読をやめて隠す
@@ -139,6 +142,7 @@ public class CS_UIHideMarkerPresenter : CS_BasePresenter
     {
         _model = null;
         _modelSubscription.Disposable = null;
+        _view.SetEmphasized(false);
         _view.SetVisible(false);
     }
 }

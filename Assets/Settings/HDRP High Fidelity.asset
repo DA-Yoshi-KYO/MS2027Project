@@ -477,7 +477,7 @@ MonoBehaviour:
       - 0.5
       - 0.65
       RTGIRayLength:
-      - 50
+      - 30
       - 50
       - 50
       RTGIFullResolution: 000001
@@ -488,17 +488,17 @@ MonoBehaviour:
       - 0.66
       - 0.66
       - 1
-      RTGISecondDenoise: 010101
+      RTGISecondDenoise: 000101
       RTRMinSmoothness:
-      - 0.6
+      - 0.75
       - 0.4
       - 0
       RTRSmoothnessFadeStart:
-      - 0.7
+      - 0.8
       - 0.5
       - 0
       RTRRayLength:
-      - 50
+      - 30
       - 50
       - 50
       RTRFullResolution: 000001
@@ -523,8 +523,8 @@ MonoBehaviour:
       - 0.5
     gpuResidentDrawerSettings:
       mode: 1
-      smallMeshScreenPercentage: 0
-      enableOcclusionCullingInCameras: 0
+      smallMeshScreenPercentage: 1
+      enableOcclusionCullingInCameras: 1
       useDepthPrepassForOccluders: 1
     m_ObsoleteLightLayerName0: Light LayerDefault
     m_ObsoleteLightLayerName1: InteriorOnly

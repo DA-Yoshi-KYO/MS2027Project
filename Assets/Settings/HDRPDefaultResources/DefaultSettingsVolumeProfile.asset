@@ -340,6 +340,76 @@ MonoBehaviour:
     castShadows:
       m_OverrideState: 1
       m_Value: 0
+--- !u!114 &-8697348806243739629
+MonoBehaviour:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 24c8a824b320c5b4f825b7034157e503, type: 3}
+  m_Name: CSV_HoloCamera
+  m_EditorClassIdentifier: Assembly-CSharp::CSV_HoloCamera
+  active: 1
+  intensity:
+    m_OverrideState: 1
+    m_Value: 0
+  tint:
+    m_OverrideState: 1
+    m_Value: {r: 0.35, g: 0.95, b: 1, a: 1}
+  tintAmount:
+    m_OverrideState: 1
+    m_Value: 0.6
+  scanlineCount:
+    m_OverrideState: 1
+    m_Value: 360
+  scanlineStrength:
+    m_OverrideState: 1
+    m_Value: 0.25
+  sweepSpeed:
+    m_OverrideState: 1
+    m_Value: 0.4
+  sweepWidth:
+    m_OverrideState: 1
+    m_Value: 0.04
+  sweepStrength:
+    m_OverrideState: 1
+    m_Value: 0.25
+  sweepDistortion:
+    m_OverrideState: 1
+    m_Value: 0.01
+  flickerRate:
+    m_OverrideState: 1
+    m_Value: 12
+  flickerStrength:
+    m_OverrideState: 1
+    m_Value: 0.25
+  gridSize:
+    m_OverrideState: 1
+    m_Value: 0.08
+  gridStrength:
+    m_OverrideState: 1
+    m_Value: 0.025
+  frameMargin:
+    m_OverrideState: 1
+    m_Value: {x: 0.06, y: 0.15}
+  frameLength:
+    m_OverrideState: 1
+    m_Value: 0.08
+  frameThickness:
+    m_OverrideState: 1
+    m_Value: 0.004
+  frameStrength:
+    m_OverrideState: 1
+    m_Value: 0.8
+  recColor:
+    m_OverrideState: 1
+    m_Value: {r: 1, g: 0.2, b: 0.25, a: 1}
+  recSize:
+    m_OverrideState: 1
+    m_Value: 0.012
 --- !u!114 &-8500501345142028434
 MonoBehaviour:
   m_ObjectHideFlags: 3
@@ -449,6 +519,49 @@ MonoBehaviour:
   directionalLightsOnly:
     m_OverrideState: 1
     m_Value: 0
+--- !u!114 &-7299471888714039436
+MonoBehaviour:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a517f819b1c51b6458cc87b5ca925671, type: 3}
+  m_Name: CSV_GlitchNoise
+  m_EditorClassIdentifier: Assembly-CSharp::CSV_GlitchNoise
+  active: 1
+  intensity:
+    m_OverrideState: 1
+    m_Value: 0
+  expand:
+    m_OverrideState: 1
+    m_Value: 0.01
+  fullScreen:
+    m_OverrideState: 1
+    m_Value: 0
+  blockSize:
+    m_OverrideState: 1
+    m_Value: 0.012
+  shift:
+    m_OverrideState: 1
+    m_Value: 0.02
+  rgbShift:
+    m_OverrideState: 1
+    m_Value: 0.006
+  dropout:
+    m_OverrideState: 1
+    m_Value: 0.15
+  staticNoise:
+    m_OverrideState: 1
+    m_Value: 0.3
+  noiseColor:
+    m_OverrideState: 1
+    m_Value: {r: 0.4, g: 1, b: 1, a: 1}
+  glitchRate:
+    m_OverrideState: 1
+    m_Value: 24
 --- !u!114 &-7089757308646879465
 MonoBehaviour:
   m_ObjectHideFlags: 3
@@ -1287,6 +1400,8 @@ MonoBehaviour:
   - {fileID: -3187100799325981341}
   - {fileID: -1268136327117847989}
   - {fileID: 8720631620714147469}
+  - {fileID: -7299471888714039436}
+  - {fileID: -8697348806243739629}
 --- !u!114 &448115243408767295
 MonoBehaviour:
   m_ObjectHideFlags: 3

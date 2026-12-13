@@ -4,7 +4,7 @@ using UnityEditor.SceneManagement;
 
 /*
  * ソロのオープニングの置き場所(CS_OpeningStage)を直しやすくする、インスペクター
- * オープニングの流れ(①〜⑦)の順に場面を並べ、場面ごとに、置いた物を選ぶ・見る、カメラをシーンビューの視点に合わせるボタンを出す
+ * オープニングの流れ(①〜⑥)の順に場面を並べ、場面ごとに、置いた物を選ぶ・見る、カメラをシーンビューの視点に合わせるボタンを出す
  *
  * 制作者：　吉田京志郎
  */
@@ -13,7 +13,7 @@ using UnityEditor.SceneManagement;
 /*
  * メモ
  * ・OpeningStage(Field.prefab > Field_Solo1 > OpeningStage)を選ぶと出る
- * ・映像の場面(①③⑤⑥⑦)は、OpeningStageの子に置いた映像(PF_Opening〜のプレハブ)を見る
+ * ・映像の場面(①③⑤⑥)は、OpeningStageの子に置いた映像(PF_Opening〜のプレハブ)を見る
  *   「今の視点に合わせる」は、PF_の本体(プレハブのファイル)の中の一番上のCameraを書き換える(Field.prefab側の上書きにしない)
  *   「開く」でPF_の本体を開く。MainSceneで選んでいる時は、街を背景に出したまま開く(In Context)
  *   本素材(CreateOpeningシーンから書き出したもの)に差し替えた後は、CreateOpeningシーンのTimelineで直すこと(書き出し直すと上書きされるため)
@@ -59,7 +59,6 @@ public class CSED_OpeningStageEditor : Editor
 
         DrawMovieStep("⑤ 奇襲ムービー", stage.ambushMovie);
         DrawMovieStep("⑥ 映像③", stage.movie3);
-        DrawMovieStep("⑦ 鎌", stage.slashMovie);
 
         BeginStep("共通");
         DrawObjectRow("防犯カメラ", stage.transform.Find("Common/SecurityCameras"));

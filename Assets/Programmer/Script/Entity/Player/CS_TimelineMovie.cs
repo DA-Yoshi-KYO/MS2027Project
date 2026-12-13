@@ -30,7 +30,7 @@ using UnityEngine.Playables;
 [RequireComponent(typeof(PlayableDirector))]
 public class CS_TimelineMovie : MonoBehaviour
 {
-    private const float _maxFrameStep = 1f / 30f;   // 1フレームで進める時間の上限(秒)
+    private const float _maxFrameStep = 0.1f;       // 1フレームで進める時間の上限(秒)。小さくすると、処理が重い時に映像がスローになる
     private const float _cameraDepth = 50f;         // ムービーのカメラの描く順番(いつものカメラより手前)
 
     private PlayableDirector _director;
@@ -40,6 +40,7 @@ public class CS_TimelineMovie : MonoBehaviour
     private float _holdTime;     // 止めている残りの秒数
 
     public bool isPlaying => _isPlaying;
+    public double time => _director != null ? _director.time : 0d;   // 今流している所(秒)
     public double duration => _director != null ? _director.duration : 0d;
 
     private void Awake()

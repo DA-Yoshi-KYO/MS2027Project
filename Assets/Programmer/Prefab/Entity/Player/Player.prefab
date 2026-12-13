@@ -428,6 +428,7 @@ MonoBehaviour:
   _ambushImpactTime: 1.0666667
   _minAmbushSpeed: 0.3
   _maxAmbushSpeed: 6
+  _ambushMotionTime: 2.2
 --- !u!114 &6914253087416032519
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -672,7 +673,10 @@ MonoBehaviour:
   _anglePriority: 0.5
   _targetPlayers: 1
   _stickThreshold: 0.3
+  _omniRange: 5
   _maxLungeDistance: 5
+  _blinkDistance: 1.2
+  _blinkSpeed: 25
   _lungeTimeRate: 0.8
   _facingHoldTime: 0.1
 --- !u!114 &5854182590809397507
@@ -706,7 +710,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerCameraFov
   _dashFovAdd: 15
-  _chainSlowZoom: 7
+  _chainSlowZoom: 0
   _zoomSpeed: 12
   _widenSpeed: 20
   _returnSpeed: 5
@@ -1004,6 +1008,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerHide
   ShowTopMostFoldoutHeaderGroup: 1
   _pointHeight: 1
+  _nearbyRefreshInterval: 0.25
+  _nearbyMargin: 20
   _lookAngle: 20
   _lookDistance: 40
   _requiredVisibleRatio: 0.3
@@ -1269,6 +1275,44 @@ MonoBehaviour:
   _comboSortingOrder: 100
   _chainShakeStep: 0.1
   _maxChainShakeScale: 2
+  _chainCloseUpPerHit: 0.6
+  _chainMaxCloseUp: 3
+  _closeUpHoldTime: 0
+  _closeUpSpeed: 100
+  _closeUpReturnTime: 1
+  _closeUpReturnCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.45302725
+      value: 0.7540027
+      inSlope: 1.5343626
+      outSlope: 1.5343626
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.18207201
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
   _useChainSlowVisuals: 1
   _chainSlowLookScale: 0.4
   _chainSlowLookSmoothTime: 0.12
@@ -1495,6 +1539,10 @@ MonoBehaviour:
   _minDuration: 1.5
   _maxDuration: 3
   _landOffset: 0.1
+  _useFade: 1
+  _fadeOutTime: 0.6
+  _blackHoldTime: 0.4
+  _fadeInTime: 0.6
 --- !u!114 &2612349614095301788
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1725,6 +1773,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerOpening
   _waitPitch: 10
+  _skipDoubleClickTime: 0.3
 --- !u!114 &5852335877281563690
 MonoBehaviour:
   m_ObjectHideFlags: 0

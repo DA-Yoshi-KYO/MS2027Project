@@ -4,6 +4,7 @@
  * 制作者：吉田京志郎
  * ------------------------------------------------
  * 2026-10-28 | 初回作成(CS_PlayerHideMarkerの仮の見た目をMVPに分けた)
+ * 2026-12-13 | 強調の状態を追加(ソロのオープニングのSA待ち)
  * ================================================ */
 
 using System;
@@ -61,12 +62,18 @@ public sealed class CS_UIHideMarkerModel : CS_BaseModel
     // ---------------- 状態 ----------------
 
     private readonly ReactiveProperty<Transform> _target = new(null);
+    private readonly ReactiveProperty<bool> _isEmphasized = new(false);
 
     /// <summary>
     /// 目印を出す位置(null = 目印なし)
     /// </summary>
     public ReadOnlyReactiveProperty<Transform> target => _target;
     public Transform currentTarget => _target.Value;
+
+    /// <summary>
+    /// 目印を強調するか(ソロのオープニングで、押すボタンを教える時)
+    /// </summary>
+    public ReadOnlyReactiveProperty<bool> isEmphasized => _isEmphasized;
 
     // ---------------- 公開 ----------------
 
@@ -109,9 +116,18 @@ public sealed class CS_UIHideMarkerModel : CS_BaseModel
         SetTarget(null);
     }
 
+    /// <summary>
+    /// 目印を強調する・やめる
+    /// </summary>
+    public void SetEmphasized(bool isEmphasized)
+    {
+        _isEmphasized.Value = isEmphasized;
+    }
+
     public override void Dispose()
     {
         Unbind();
         _target.Dispose();
+        _isEmphasized.Dispose();
     }
 }

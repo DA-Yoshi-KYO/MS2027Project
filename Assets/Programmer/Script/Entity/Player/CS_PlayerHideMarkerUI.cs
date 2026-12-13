@@ -16,6 +16,7 @@
  *   isLocalPlayerはスポーン後に決まるため、毎フレーム確かめて、自分のプレイヤーになった時にBindする
  * ・CS_PlayerHideのロジックはこのクラスを知らない(外してもハイドは動く)
  * ・オフライン(NetworkManagerが動いていない)のテストシーンでも単体で動く
+ * ・ソロのオープニングのSA待ち(CS_PlayerHide.isOpeningCandidate)の間は、目印を強調する
  */
 // ========================================
 
@@ -50,6 +51,7 @@ public class CS_PlayerHideMarkerUI : MonoBehaviour
 
         CS_SAPoint candidate = _hide.currentCandidate;
         _markerModel.SetTarget(candidate != null ? candidate.markerTransform : null);   // 強調UIはSAポイントが決めた位置に出す(既定は立つ位置。タワーからの降下は屋上の壁際)
+        _markerModel.SetEmphasized(_hide.isOpeningCandidate);   // ソロのオープニングのSA待ちでは、押すボタンを教えるため強調する
     }
 
     // ハイドマーカーのModelを作って公開する

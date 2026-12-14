@@ -8,6 +8,7 @@
  * 2026-12-06 | 防犯カメラの視線の動き(範囲を塗りつぶす・ルート)を選べるようにした
  * 2026-12-09 | 「調整」の道具を足した。「プレハブへ反映」の反映先を、Field.prefab にした
  * 2026-12-11 | 動くSAポイントで広告ドローンを選んだ時の説明を足した(秋野翔太)
+ * 2026-12-14 | 道具の並びを「オブジェクト」「エンティティ」に整理し、表示名を変えた。ハイドポイントだけ・信号機を削除した
  * ================================================ */
 
 using UnityEditor;
@@ -15,29 +16,27 @@ using UnityEngine;
 
 /// <summary>
 /// 配置ツールのウィンドウ。置く物(道具)を選び、置く物ごとの設定を変える
-/// Sceneビューをクリックして、SAObject・ハイドポイント・信号機・グラップル・動くSAポイント・敵(悪人の出現点)・警察・ドローン・レーザー・ライト・防犯カメラを置く(CSED_PlacementSceneGUI)
+/// Sceneビューをクリックして、SAオブジェクト・グラップル・広告ドローン・悪人・警察・巡回ドローン・防犯レーザー・セキュリティーライト・防犯カメラを置く(CSED_PlacementSceneGUI)
 /// 置いてある警察・ドローンの巡回ポイントは、「調整」で、動かす・足す・消す(CSED_PlacementRouteEdit)
 /// 開き方: Tools/配置/配置ツールを開く
 /// </summary>
 public class CSED_PlacementWindow : EditorWindow
 {
-    // 道具の並び(表示名と道具)。SAポイント系と、敵・警備系に分ける
-    private static readonly (string label, CSED_PlacementState.Tool tool)[] _saTools =
+    // 道具の並び(表示名と道具)。オブジェクトと、エンティティに分ける
+    private static readonly (string label, CSED_PlacementState.Tool tool)[] _objectTools =
     {
-        ("SAObject + ハイドポイント", CSED_PlacementState.Tool.SaObject),
-        ("ハイドポイントだけ", CSED_PlacementState.Tool.HidePoint),
-        ("信号機", CSED_PlacementState.Tool.TrafficLight),
+        ("SAオブジェクト", CSED_PlacementState.Tool.SaObject),
         ("グラップル", CSED_PlacementState.Tool.Grapple),
-        ("動くSAポイント", CSED_PlacementState.Tool.Moving),
+        ("広告ドローン", CSED_PlacementState.Tool.Moving),
     };
 
-    private static readonly (string label, CSED_PlacementState.Tool tool)[] _securityTools =
+    private static readonly (string label, CSED_PlacementState.Tool tool)[] _entityTools =
     {
-        ("敵(悪人の出現点)", CSED_PlacementState.Tool.Villain),
-        ("警察のグループ", CSED_PlacementState.Tool.Police),
+        ("悪人", CSED_PlacementState.Tool.Villain),
+        ("警察", CSED_PlacementState.Tool.Police),
         ("巡回ドローン", CSED_PlacementState.Tool.Drone),
         ("防犯レーザー", CSED_PlacementState.Tool.Laser),
-        ("ストリートライト", CSED_PlacementState.Tool.Light),
+        ("セキュリティーライト", CSED_PlacementState.Tool.Light),
         ("防犯カメラ", CSED_PlacementState.Tool.Camera),
     };
 
@@ -78,20 +77,20 @@ public class CSED_PlacementWindow : EditorWindow
         _scroll = EditorGUILayout.BeginScrollView(_scroll);
 
         EditorGUILayout.LabelField("置く物を選んで、Sceneビューをクリックします", EditorStyles.boldLabel);
-        EditorGUILayout.LabelField("SAポイント", EditorStyles.miniBoldLabel);
-        DrawToolGrid(_saTools);
-        EditorGUILayout.LabelField("敵・警備", EditorStyles.miniBoldLabel);
-        DrawToolGrid(_securityTools);
+        EditorGUILayout.LabelField("オブジェクト", EditorStyles.miniBoldLabel);
+        DrawToolGrid(_objectTools);
+        EditorGUILayout.LabelField("エンティティ", EditorStyles.miniBoldLabel);
+        DrawToolGrid(_entityTools);
 
         using (new EditorGUILayout.HorizontalScope())
         {
             bool isEdit = CSED_PlacementState.tool == CSED_PlacementState.Tool.EditRoute;
             if (GUILayout.Toggle(isEdit, new GUIContent("調整", "置いてある警察・ドローンの巡回ポイントを、動かす・足す・消す"), "Button") != isEdit) SelectTool(isEdit ? CSED_PlacementState.Tool.None : CSED_PlacementState.Tool.EditRoute);
             bool isDelete = CSED_PlacementState.tool == CSED_PlacementState.Tool.Delete;
-            if (GUILayout.Toggle(isDelete, "消す", "Button") != isDelete) SelectTool(isDelete ? CSED_PlacementState.Tool.None : CSED_PlacementState.Tool.Delete);
+            if (GUILayout.Toggle(isDelete, "削除", "Button") != isDelete) SelectTool(isDelete ? CSED_PlacementState.Tool.None : CSED_PlacementState.Tool.Delete);
             using (new EditorGUI.DisabledScope(CSED_PlacementState.tool == CSED_PlacementState.Tool.None))
             {
-                if (GUILayout.Button("道具を外す(Esc)")) SelectTool(CSED_PlacementState.Tool.None);
+                if (GUILayout.Button("道具を外す(ESC)")) SelectTool(CSED_PlacementState.Tool.None);
             }
         }
 
@@ -129,22 +128,15 @@ public class CSED_PlacementWindow : EditorWindow
         switch (CSED_PlacementState.tool)
         {
             case CSED_PlacementState.Tool.SaObject:
-                EditorGUILayout.HelpBox("クリックした面の上に、柱 + 頭の箱(SAObject)と、その頭の上へ飛ぶハイドポイントを、セットで置きます。壁(傾いた面)には置けません(赤く表示)", MessageType.Info);
-                DrawSaObjectSettings(true);
-                break;
-            case CSED_PlacementState.Tool.HidePoint:
-                EditorGUILayout.HelpBox("クリックした面の上に立って隠れる、ハイドポイントだけを置きます(建物の屋上・屋根など、すでにある物の上に置く時)", MessageType.Info);
-                DrawSaObjectSettings(false);
-                break;
-            case CSED_PlacementState.Tool.TrafficLight:
-                EditorGUILayout.HelpBox("クリックした面の上に、信号機(飛ぶだけのSAポイント。高さ8mの柱)を置きます", MessageType.Info);
+                EditorGUILayout.HelpBox("クリックした面の上に、柱 + 頭の箱(SAオブジェクト)と、その頭の上へ飛ぶハイドポイントを、セットで置きます。壁(傾いた面)には置けません(赤く表示)", MessageType.Info);
+                DrawSaObjectSettings();
                 break;
             case CSED_PlacementState.Tool.Grapple:
                 EditorGUILayout.HelpBox("クリックした場所に、グラップルの的を置きます。引っ張られる位置は、的の手前(Sceneビューのカメラ側)に向けて置きます", MessageType.Info);
                 DrawGrappleSettings();
                 break;
             case CSED_PlacementState.Tool.Moving:
-                EditorGUILayout.HelpBox("最初のクリックで、動くSAポイントを作り、クリックするたびに、制御点を足します。Enter または Esc で確定します(制御点は2つ以上必要)", MessageType.Info);
+                EditorGUILayout.HelpBox("最初のクリックで、広告ドローンを作り、クリックするたびに、制御点を足します。Enter または Esc で確定します(制御点は2つ以上必要)", MessageType.Info);
                 DrawMovingSettings();
                 break;
             case CSED_PlacementState.Tool.Villain:
@@ -184,7 +176,7 @@ public class CSED_PlacementWindow : EditorWindow
                 DrawRouteEditSettings();
                 break;
             case CSED_PlacementState.Tool.Delete:
-                EditorGUILayout.HelpBox("置いた物をクリックすると消します(Ctrl+Zで戻せます)。SAObjectを消すと、同じ根元のハイドポイントも、ハイドポイントを消すと、同じ根元のSAObjectも、一緒に消えます。警察のグループ・ドローン・悪人の出現点は、見えないので、マウスの近くの物(赤く光る)を消します", MessageType.Info);
+                EditorGUILayout.HelpBox("置いた物をクリックすると消します(Ctrl+Zで戻せます)。SAオブジェクトを消すと、同じ根元のハイドポイントも、ハイドポイントを消すと、同じ根元のSAオブジェクトも、一緒に消えます。警察のグループ・ドローン・悪人の出現点は、見えないので、マウスの近くの物(赤く光る)を消します", MessageType.Info);
                 break;
             default:
                 EditorGUILayout.HelpBox("上の道具を選ぶと、Sceneビューのクリックで置けます。Field.prefab のインスタンス(MainScene)の上に置くと、シーンの上書きとして残ります。「プレハブへ反映」で Field.prefab に入れてください。置いてある警察・ドローンの巡回ポイントを直す時は、「調整」を選びます", MessageType.None);
@@ -223,7 +215,7 @@ public class CSED_PlacementWindow : EditorWindow
             EditorGUILayout.LabelField(existing != null ? path : path + "  (まだ無い。置く時に作る)", EditorStyles.miniLabel);
         }
 
-        if (CSED_PlacementState.tool == CSED_PlacementState.Tool.Villain) EditorGUILayout.HelpBox("敵は、置いた場所の区画(区画分けの図から自動。手動にもできる)に合う欄の親に置きます", MessageType.None);
+        if (CSED_PlacementState.tool == CSED_PlacementState.Tool.Villain) EditorGUILayout.HelpBox("悪人は、置いた場所の区画(区画分けの図から自動。手動にもできる)に合う欄の親に置きます", MessageType.None);
     }
 
     /// <summary>
@@ -246,8 +238,6 @@ public class CSED_PlacementWindow : EditorWindow
         switch (tool)
         {
             case CSED_PlacementState.Tool.SaObject: return new[] { CSED_PlacementState.GroupKind.SaObject, CSED_PlacementState.GroupKind.HidePoint };
-            case CSED_PlacementState.Tool.HidePoint: return new[] { CSED_PlacementState.GroupKind.HidePoint };
-            case CSED_PlacementState.Tool.TrafficLight:
             case CSED_PlacementState.Tool.Grapple:
             case CSED_PlacementState.Tool.Moving: return new[] { CSED_PlacementState.GroupKind.Action };
             case CSED_PlacementState.Tool.Villain: return new[] { CSED_PlacementState.GroupKind.VillainArea1, CSED_PlacementState.GroupKind.VillainArea2, CSED_PlacementState.GroupKind.VillainArea3 };
@@ -264,31 +254,28 @@ public class CSED_PlacementWindow : EditorWindow
     {
         switch (kind)
         {
-            case CSED_PlacementState.GroupKind.SaObject: return "SAObject";
+            case CSED_PlacementState.GroupKind.SaObject: return "SAオブジェクト";
             case CSED_PlacementState.GroupKind.HidePoint: return "ハイドポイント";
             case CSED_PlacementState.GroupKind.Action: return "アクション";
-            case CSED_PlacementState.GroupKind.VillainArea1: return "敵 区画1";
-            case CSED_PlacementState.GroupKind.VillainArea2: return "敵 区画2";
-            case CSED_PlacementState.GroupKind.VillainArea3: return "敵 区画3";
+            case CSED_PlacementState.GroupKind.VillainArea1: return "悪人 区画1";
+            case CSED_PlacementState.GroupKind.VillainArea2: return "悪人 区画2";
+            case CSED_PlacementState.GroupKind.VillainArea3: return "悪人 区画3";
             case CSED_PlacementState.GroupKind.Police: return "警察";
             case CSED_PlacementState.GroupKind.Drone: return "ドローン";
             case CSED_PlacementState.GroupKind.Laser: return "レーザー";
-            case CSED_PlacementState.GroupKind.Light: return "ライト";
+            case CSED_PlacementState.GroupKind.Light: return "セキュリティーライト";
             default: return "カメラ";
         }
     }
 
-    private static void DrawSaObjectSettings(bool withPole)
+    private static void DrawSaObjectSettings()
     {
-        if (withPole)
+        CSED_PlacementState.autoPoleHeight = EditorGUILayout.Toggle(new GUIContent("柱の高さを自動", "地上(高さ3m未満)は8m、屋上は4m"), CSED_PlacementState.autoPoleHeight);
+        using (new EditorGUI.DisabledScope(CSED_PlacementState.autoPoleHeight))
         {
-            CSED_PlacementState.autoPoleHeight = EditorGUILayout.Toggle(new GUIContent("柱の高さを自動", "地上(高さ3m未満)は8m、屋上は4m"), CSED_PlacementState.autoPoleHeight);
-            using (new EditorGUI.DisabledScope(CSED_PlacementState.autoPoleHeight))
-            {
-                CSED_PlacementState.manualPoleHeight = Mathf.Max(0.5f, EditorGUILayout.FloatField("柱の高さ(m)", CSED_PlacementState.manualPoleHeight));
-            }
+            CSED_PlacementState.manualPoleHeight = Mathf.Max(0.5f, EditorGUILayout.FloatField("柱の高さ(m)", CSED_PlacementState.manualPoleHeight));
         }
-        CSED_PlacementState.reachDown = Mathf.Max(0.0f, EditorGUILayout.FloatField(new GUIContent("SAできる範囲を下へ(m)", "SAできる範囲の箱の下端を、置いた根元より何m下にするか。屋上のSAObjectに、下の道から飛んで来させたい時は大きくする(飛べる距離は22mまで)"), CSED_PlacementState.reachDown));
+        CSED_PlacementState.reachDown = Mathf.Max(0.0f, EditorGUILayout.FloatField(new GUIContent("SAできる範囲を下へ(m)", "SAできる範囲の箱の下端を、置いた根元より何m下にするか。屋上のSAオブジェクトに、下の道から飛んで来させたい時は大きくする(飛べる距離は22mまで)"), CSED_PlacementState.reachDown));
         CSED_PlacementState.keepLight = EditorGUILayout.Toggle(new GUIContent("ポイントライトを点ける", "ハイドポイントの目印の青い光"), CSED_PlacementState.keepLight);
     }
 
@@ -314,15 +301,11 @@ public class CSED_PlacementWindow : EditorWindow
 
     private static void DrawMovingSettings()
     {
-        CSED_PlacementState.movingKind = (CSED_PlacementState.MovingKind)EditorGUILayout.EnumPopup(new GUIContent("動かすSAポイント", "パスに沿って動かす、SAポイントの種類"), CSED_PlacementState.movingKind);
         CSED_PlacementState.movingMode = (CSE_PathFollowMode)EditorGUILayout.EnumPopup(new GUIContent("動き方(Mode)", "Once: 一方向 / Loop: 周回 / PingPong: 往復"), CSED_PlacementState.movingMode);
         CSED_PlacementState.movingSpeed = Mathf.Max(0.1f, EditorGUILayout.FloatField(new GUIContent("次の点までの速さ(m/秒)", "新しい制御点に入れる値"), CSED_PlacementState.movingSpeed));
         CSED_PlacementState.movingWait = Mathf.Max(0.0f, EditorGUILayout.FloatField(new GUIContent("待ち時間(秒)", "新しい制御点に入れる値"), CSED_PlacementState.movingWait));
         CSED_PlacementState.movingHeight = EditorGUILayout.FloatField(new GUIContent("制御点の高さ(m)", "クリックした面から何m上に制御点を置くか"), CSED_PlacementState.movingHeight);
-        if (CSED_PlacementState.movingKind == CSED_PlacementState.MovingKind.AdDrone)
-        {
-            EditorGUILayout.HelpBox("広告ドローン: 2つ目からの点は、最初の点と同じ高さになります。飛び乗れるのはプレイヤーから70m以内なので、高さは地面から15〜30m(速さは8〜12m/秒)がおすすめです。ドローンの下の SAReachBox(幅50m・高さ60m)の中にいる時に飛び乗れます", MessageType.Info);
-        }
+        EditorGUILayout.HelpBox("広告ドローン: 2つ目からの点は、最初の点と同じ高さになります。飛び乗れるのはプレイヤーから70m以内なので、高さは地面から15〜30m(速さは8〜12m/秒)がおすすめです。ドローンの下の SAReachBox(幅50m・高さ60m)の中にいる時に飛び乗れます", MessageType.Info);
 
         CS_PathFollower active = CSED_PlacementState.activeFollower;
         if (active != null)
@@ -443,7 +426,7 @@ public class CSED_PlacementWindow : EditorWindow
 
         EditorGUILayout.Space();
         EditorGUILayout.LabelField("視線(次に置くカメラから反映。置いた後は、Inspectorで変える)", EditorStyles.boldLabel);
-        CSED_PlacementState.cameraDiameter = Mathf.Max(0.5f, EditorGUILayout.FloatField(new GUIContent("大きさ(直径 m)", "視線の円の直径(ストリートライトの半分くらい)"), CSED_PlacementState.cameraDiameter));
+        CSED_PlacementState.cameraDiameter = Mathf.Max(0.5f, EditorGUILayout.FloatField(new GUIContent("大きさ(直径 m)", "視線の円の直径(セキュリティーライトの半分くらい)"), CSED_PlacementState.cameraDiameter));
         CSED_PlacementState.cameraGazeSpeed = Mathf.Max(0.1f, EditorGUILayout.FloatField("動く速さ(m/秒)", CSED_PlacementState.cameraGazeSpeed));
         CSED_PlacementState.cameraRangeRadius = Mathf.Max(1.0f, EditorGUILayout.FloatField(new GUIContent(isArea ? "範囲の距離(m)" : "動かせる距離(m)", "壁からの水平の距離の限界。この中にいるプレイヤーを追い続ける" + (isArea ? "。視線は、この範囲の中を塗りつぶすように動く" : "")), CSED_PlacementState.cameraRangeRadius));
         CSED_PlacementState.cameraRangeAngle = EditorGUILayout.Slider(new GUIContent(isArea ? "範囲の角度(度)" : "動かせる角度(度)", "正面を中心にした、左右の角度の限界" + (isArea ? "。視線は、この範囲の中を塗りつぶすように動く" : "")), CSED_PlacementState.cameraRangeAngle, 10.0f, 360.0f);

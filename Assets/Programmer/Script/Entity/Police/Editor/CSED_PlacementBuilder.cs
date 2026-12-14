@@ -6,6 +6,7 @@
  * 2026-11-16 | 初回作成
  * 2026-12-09 | 「プレハブへ反映」の反映先を、Field_Solo1.prefab から Field.prefab に変えた
  * 2026-12-11 | 動くSAポイントで、広告ドローンを置けるようにした(秋野翔太)
+ * 2026-12-14 | ハイドポイントだけ・信号機を置く処理を削除し、動くSAポイントは広告ドローンだけにした
  * ================================================ */
 
 using System.Collections.Generic;
@@ -15,7 +16,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// 配置ツールの、SAObject・ハイドポイント・信号機・グラップル・動くSAポイントを、作る・消す処理
+/// 配置ツールの、SAオブジェクト(ハイドポイント付き)・グラップル・広告ドローンを、作る・消す処理
 /// 置く場所(親)は、道具ごとに、シーンの一番上からのパス(例: Field/Field_Solo1/Police)で決める(CSED_PlacementState.GetParentPath)。無ければ、置く時に作る
 /// SAObjectとハイドポイントの作りは、配置ツール(CSED_FieldMultiLayoutGenerator)と同じ(ハイドポイントは、SAObjectの根元と同じ位置に置く)
 /// すべてUndoできる
@@ -25,7 +26,6 @@ public static partial class CSED_PlacementBuilder
     // ---- プレハブ・マテリアル ----
     private const string _prefabFolder = "Assets/Programmer/Prefab/Field/FieldElement/";
     public const string hidePointPrefabPath = _prefabFolder + "HidePoint/HidePoint.prefab";
-    public const string trafficLightPrefabPath = _prefabFolder + "TrafficLight/TrafficLight.prefab";
     public const string grapplePrefabPath = _prefabFolder + "GrapplePoint/GrapplePoint.prefab";
     public const string adDronePrefabPath = _prefabFolder + "AdDrone/AdDrone.prefab";
     private const string _headMaterialPath = "Assets/Programmer/Material/MT_SAPoint.mat";                       // SAObjectの頭のマテリアル
@@ -302,20 +302,6 @@ public static partial class CSED_PlacementBuilder
     }
 
     /// <summary>
-    /// ハイドポイントだけを、クリックした面の上に置くメソッド(その面の上に立って隠れる)
-    /// </summary>
-    /// <param name="standPosition">クリックした面の点(着く足元の位置)</param>
-    public static GameObject PlaceHidePointOnly(Vector3 standPosition)
-    {
-        Transform hideGroup = GetGroup(CSED_PlacementState.GroupKind.HidePoint);
-        GameObject hide = CreateHidePoint(hideGroup, standPosition, standPosition, standPosition.y - CSED_PlacementState.reachDown, CSED_PlacementState.keepLight);
-        if (hide == null) return null;
-
-        Finish(hide, "ハイドポイントを置く");
-        return hide;
-    }
-
-    /// <summary>
     /// ハイドポイントのプレハブを置いて、着く位置・隠れられる箱・SAできる範囲の箱・ライトを合わせるメソッド
     /// </summary>
     /// <param name="root">ハイドポイントの位置(SAObjectの根元)</param>
@@ -400,18 +386,8 @@ public static partial class CSED_PlacementBuilder
     }
 
     // =====================================================================
-    // 信号機・グラップル
+    // グラップル
     // =====================================================================
-
-    /// <summary>
-    /// 信号機(飛ぶだけのSAポイント)を置くメソッド
-    /// </summary>
-    public static GameObject PlaceTrafficLight(Vector3 basePosition)
-    {
-        GameObject instance = InstantiateAction(trafficLightPrefabPath, "TrafficLight", basePosition, Quaternion.identity);
-        if (instance != null) Finish(instance, "信号機を置く");
-        return instance;
-    }
 
     /// <summary>
     /// グラップル(的)を置くメソッド。引っ張られる位置(StandPoint)は、的の手前(プレハブの-Z側)にあるので、飛んで来る側(カメラ側)に向ける
@@ -477,7 +453,7 @@ public static partial class CSED_PlacementBuilder
     /// </summary>
     public static CS_PathFollower BeginMoving(Vector3 firstPoint)
     {
-        string saPath = GetMovingPrefabPath(CSED_PlacementState.movingKind);
+        string saPath = adDronePrefabPath;
         GameObject saPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(saPath);
         if (saPrefab == null)
         {
@@ -494,7 +470,6 @@ public static partial class CSED_PlacementBuilder
         GameObject sa = (GameObject)PrefabUtility.InstantiatePrefab(saPrefab, root.transform);
         sa.transform.localPosition = Vector3.zero;
         sa.transform.localRotation = Quaternion.identity;
-        if (CSED_PlacementState.movingKind == CSED_PlacementState.MovingKind.Grapple) ApplyGrappleValues(sa);
 
         GameObject pathPoints = new GameObject("PathPoints");
         pathPoints.transform.SetParent(root.transform, false);
@@ -504,8 +479,8 @@ public static partial class CSED_PlacementBuilder
         serialized.FindProperty("_mode").enumValueIndex = (int)CSED_PlacementState.movingMode;
         serialized.ApplyModifiedPropertiesWithoutUndo();
 
-        Undo.RegisterCreatedObjectUndo(root, "動くSAポイントを置く");
-        Undo.SetCurrentGroupName("動くSAポイントを置く");
+        Undo.RegisterCreatedObjectUndo(root, "広告ドローンを置く");
+        Undo.SetCurrentGroupName("広告ドローンを置く");
         CSED_PlacementState.RememberCreated(root);
         AddMovingPoint(follower, firstPoint);
         Selection.activeGameObject = root;
@@ -528,23 +503,9 @@ public static partial class CSED_PlacementBuilder
         serialized.FindProperty("_waitTime").floatValue = Mathf.Max(0.0f, CSED_PlacementState.movingWait);
         serialized.FindProperty("_speedToNext").floatValue = Mathf.Max(0.1f, CSED_PlacementState.movingSpeed);
         serialized.ApplyModifiedPropertiesWithoutUndo();
-        Undo.RegisterCreatedObjectUndo(point, "動くSAポイントの制御点を足す");
+        Undo.RegisterCreatedObjectUndo(point, "広告ドローンの制御点を足す");
         if (CountMovingPoints(follower) >= 2) follower.RefreshForEditor();     // 制御点が1つだけの時は、CS_PathFollowerが読み込めない(2つ以上必要)ので、呼ばない
         EditorUtility.SetDirty(follower);
-    }
-
-    /// <summary>
-    /// 動くSAポイントにする種類の、SAポイントのプレハブの場所を返すメソッド
-    /// </summary>
-    private static string GetMovingPrefabPath(CSED_PlacementState.MovingKind kind)
-    {
-        switch (kind)
-        {
-            case CSED_PlacementState.MovingKind.Grapple: return grapplePrefabPath;
-            case CSED_PlacementState.MovingKind.HidePoint: return hidePointPrefabPath;
-            case CSED_PlacementState.MovingKind.AdDrone: return adDronePrefabPath;
-            default: return trafficLightPrefabPath;
-        }
     }
 
     /// <summary>

@@ -42,7 +42,7 @@ public static class CSED_PlacementOverlay
     private const float _sparseRatio = 0.5f;             // 平均の密度のこの割合より少ない区画は、過疎とみなす
     private const float _maxOffset = 15.0f;              // 出現点が、地面から浮いている高さの上限(m。巡回パターンから求める値の範囲)
     private static readonly Color[] _sectorColors = { Color.white, new Color(0.3f, 1.0f, 0.4f), new Color(1.0f, 0.3f, 0.3f), new Color(1.0f, 0.9f, 0.2f) };
-    private static readonly string[] _kindNames = { "悪人", "警察のグループ", "巡回ドローン" };
+    private static readonly string[] _kindNames = { "悪人", "警察", "巡回ドローン" };
     private static readonly string[] _kindUnits = { "個", "グループ", "機" };
 
     /// <summary>

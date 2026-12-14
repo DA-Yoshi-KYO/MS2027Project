@@ -158,6 +158,7 @@ public class CS_Player : NetworkBehaviour
     [SerializeField] private Transform _cameraTransform;    // プレイヤーの子のカメラ(CinemachineBrainが付いている)
     [SerializeField] private Transform _virtualCameraTransform;  // CinemachineBrainが見るCinemachineCamera(空なら_cameraTransformを直接動かす)
     [SerializeField] private float _cameraDistance = 3.5f;
+    private const float _minCameraDistance = 0.5f;   // 演出でカメラを近づけても、これより近づけない(m)
     [SerializeField] private float _cameraPivotHeight = 1.3f;
     [SerializeField] private float _minPitch = -30f;
     [SerializeField] private float _maxPitch = 60f;
@@ -184,6 +185,7 @@ public class CS_Player : NetworkBehaviour
 
     // 視点を向ける先(演出用。連続奇襲のスローの間、CS_PlayerAmbushEffectがSetLookTargetで次の奇襲対象を指定する)
     private Transform _lookTarget;        // 向ける先(nullなら向けない)
+    private float _cameraCloseUp;         // 演出でカメラを近づけている距離(m。SetCameraCloseUp)
     private float _lookTargetSpeed;       // 向ける速さ(1秒あたりに近づく割合の目安)
     private float _lookTargetHeight;      // 向ける先の足元からの高さ(m)
     private float _lookTargetPitchOffset; // 向ける先より、これだけ見下ろす(度。自分のプレイヤーが画面から外れないように)
@@ -563,6 +565,12 @@ public class CS_Player : NetworkBehaviour
         Quaternion rotation = Quaternion.Euler(0f, yaw, 0f);
         _rigidbody.rotation = rotation;
         transform.rotation = rotation;
+    }
+
+    // カメラをいつもの距離からmeters(m)だけ近づける(演出用。0で元の距離。連続奇襲でCS_PlayerAmbushEffectが使う)
+    public void SetCameraCloseUp(float meters)
+    {
+        _cameraCloseUp = Mathf.Max(0f, meters);
     }
 
     // 視点の操作を重くする(演出用)。scale: 回転量の倍率 / smoothTime: 回転に付ける慣性の時間(秒)
@@ -1434,7 +1442,8 @@ public class CS_Player : NetworkBehaviour
         Quaternion rotation = Quaternion.Euler(_pitch, _yaw, 0f);
         Vector3 pivot = transform.position + Vector3.up * _cameraPivotHeight;
         pivot.y = SmoothCameraPivotY(pivot.y);
-        Vector3 position = pivot - rotation * Vector3.forward * _cameraDistance;
+        float distance = Mathf.Max(Mathf.Min(_minCameraDistance, _cameraDistance), _cameraDistance - _cameraCloseUp);   // 演出で近づけている分だけ短くする
+        Vector3 position = pivot - rotation * Vector3.forward * distance;
 
         target.SetPositionAndRotation(position, rotation);
     }

@@ -26,6 +26,17 @@ Shader "MS2027/Effect/SH_SpiralBand"
     {
         [Header(Texture)]
         _MainTex("Band Texture (RGB:色 A:形)", 2D) = "white" {}
+
+        [Header(Ramp)]
+        [ToggleUI] _UseRamp("Use Ramp (ON: テクスチャの明るさを熱さとして Ramp の色にする)", Float) = 0
+        _RampTex("Ramp (左 熱さ0 → 右 熱さ1 の色)", 2D) = "white" {}
+        _NoiseTex("Noise (流れるすじ。かすれと熱さのむら)", 2D) = "gray" {}
+        _NoiseScroll("Noise Scroll (すじが流れる速さ)", Float) = -4
+        _NoiseShape("Noise Shape (すじで形をかすれさせる強さ)", Range(0, 1)) = 0.5
+        _NoiseHeat("Noise Heat (すじで熱さをむらにする強さ)", Range(0, 1)) = 0.5
+        _RampGlowFrom("Ramp Glow From (Ramp の色がこの明るさを超えた所から光らせる。黒・赤黒は光らない)", Range(0, 1)) = 0.35
+        _RampGlowTo("Ramp Glow To (この明るさで光りきる)", Range(0, 1)) = 0.7
+        _Opacity("Opacity (形の濃さの倍率。上げるほど帯がべったり埋まる)", Range(0, 4)) = 1
         _ScrollSpeed("Scroll Speed (長さ方向に流れる速さ。1秒あたり)", Float) = 0.6
 
         [Header(Layer 2)]
@@ -36,6 +47,8 @@ Shader "MS2027/Effect/SH_SpiralBand"
         [Header(Color)]
         [HDR] _Tint("Tint (色)", Color) = (1, 1, 1, 1)
         _Fade("Fade (全体の濃さ。スクリプトから 1→0 にしてフェードアウト)", Range(0, 1)) = 1
+        _ShadowColor("Shadow Color (暗い所の色。黒にすると黒い煙になる)", Color) = (0, 0, 0, 1)
+        _ShadowThreshold("Shadow Threshold (この明るさより暗い所を Shadow Color にする。0 = 使わない)", Range(0, 1)) = 0
         [HDR] _CoreColor("Core Color (明るい筋の芯の色)", Color) = (1, 1, 1, 1)
         _Intensity("Intensity (明るさ)", Range(0, 20)) = 2
         _HotThreshold("Hot Threshold (光らせる明るさ)", Range(0, 1)) = 0.55
@@ -78,15 +91,27 @@ Shader "MS2027/Effect/SH_SpiralBand"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
 
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
+            TEXTURE2D(_RampTex); SAMPLER(sampler_RampTex);
+            TEXTURE2D(_NoiseTex); SAMPLER(sampler_NoiseTex);
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _MainTex_ST;
+                float4 _NoiseTex_ST;
+                float _UseRamp;
+                float _NoiseScroll;
+                float _NoiseShape;
+                float _NoiseHeat;
+                float _Opacity;
+                float _RampGlowFrom;
+                float _RampGlowTo;
                 float _ScrollSpeed;
                 float _Layer2Strength;
                 float _Layer2Tiling;
                 float _Layer2Speed;
                 float4 _Tint;
                 float4 _CoreColor;
+                float4 _ShadowColor;
+                float _ShadowThreshold;
                 float _Fade;
                 float _Intensity;
                 float _HotThreshold;
@@ -154,14 +179,37 @@ Shader "MS2027/Effect/SH_SpiralBand"
                 float fade = smoothstep(0.0, _TailFade, along) * smoothstep(0.0, _HeadFade, 1.0 - along);
                 float across = saturate(input.uv.y);
                 fade *= smoothstep(0.0, _EdgeFade, across) * smoothstep(0.0, _EdgeFade, 1.0 - across);
-                float alpha = saturate(tex.a * fade * vertexColor.a * _Tint.a) * _Fade;
+                float luma = dot(tex.rgb, float3(0.299, 0.587, 0.114));
+
+                // Ramp: 攻撃の軌跡と同じく、Noise でかすれさせ、熱さ(明るさ)を Ramp の色にする
+                float noise = 0.5;
+                if (_UseRamp > 0.5)
+                {
+                    float2 noiseUV = input.uv * _NoiseTex_ST.xy + _NoiseTex_ST.zw + float2(-time * _NoiseScroll, 0.0);
+                    noise = SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex, noiseUV).r;
+                    tex.a *= lerp(1.0, noise * 2.0, _NoiseShape);
+                }
+                float alpha = saturate(tex.a * _Opacity * fade * vertexColor.a * _Tint.a) * _Fade;
 
                 // 色: 明るい筋はさらに明るくして Bloom でにじませる
-                float luma = dot(tex.rgb, float3(0.299, 0.587, 0.114));
                 // テクスチャは白黒。暗い所は Tint、明るい筋ほど Core Color になる
                 float3 tint = lerp(_Tint.rgb, _CoreColor.rgb, smoothstep(_HotThreshold, 1.0, luma));
                 float3 color = tex.rgb * tint * vertexColor.rgb * _Intensity;
-                color *= lerp(1.0, _HotBoost, smoothstep(_HotThreshold, 1.0, luma));
+                // 暗い所は Shadow Color(黒)にする。Darken が高いと背景を隠すので、黒い煙として見える
+                if (_ShadowThreshold > 0.0)
+                    color = lerp(_ShadowColor.rgb, color, smoothstep(0.0, _ShadowThreshold, luma));
+                if (_UseRamp > 0.5)
+                {
+                    // 光らせるのは Ramp の色が明るい所(赤)だけ。黒・赤黒い所は Hot Boost をかけない
+                    float heat = saturate(luma * lerp(1.0, noise * 2.0, _NoiseHeat));
+                    float3 ramp = SAMPLE_TEXTURE2D(_RampTex, sampler_RampTex, float2(heat, 0.5)).rgb;
+                    float glow = smoothstep(_RampGlowFrom, max(_RampGlowTo, _RampGlowFrom + 1e-3), max(ramp.r, max(ramp.g, ramp.b)));
+                    color = ramp * _Tint.rgb * vertexColor.rgb * _Intensity * lerp(1.0, _HotBoost, glow);
+                }
+                else
+                {
+                    color *= lerp(1.0, _HotBoost, smoothstep(_HotThreshold, 1.0, luma));
+                }
 
                 // HDRPは露出をかけた後の色を描く。0 ならシーンの露出どおり、1 なら設定した色のまま見える
                 float exposure = lerp(GetCurrentExposureMultiplier(), 1.0, _ExposureCompensate);

@@ -17,12 +17,12 @@ using UnityEngine.Formats.Alembic.Importer;
 [RequireComponent(typeof(AlembicStreamPlayer))]
 public class CS_AlembicEffectPlayer : MonoBehaviour
 {
-    [SerializeField, CS_Label("再生速度", 0.1f, 5.0f), Tooltip("1 = Houdini と同じ速さ。2 = 2倍速")]
-    private float _speed = 2.0f;
-    [SerializeField, CS_Label("フェードイン終わり", 0.0f, 1.0f), Tooltip("再生の何割の所までで濃くなりきるか。0 = フェードインしない")]
-    private float _fadeInEnd = 0.2f;
-    [SerializeField, CS_Label("フェードアウト開始", 0.0f, 1.0f), Tooltip("再生の何割の所から薄くし始めるか。1 = フェードアウトしない")]
-    private float _fadeOutStart = 0.5f;
+    [SerializeField, CS_Label("再生速度", 0.1f, 10.0f), Tooltip("1 = Houdini と同じ速さ。2 = 2倍速")]
+    private float _speed = 5.0f;
+    [SerializeField, CS_Label("フェードイン(秒)", 0.0f, 1.0f), Tooltip("出始めに、この秒数で濃くなりきる。0 = フェードインしない")]
+    private float _fadeInTime = 0.03f;
+    [SerializeField, CS_Label("フェードアウト(秒)", 0.0f, 1.0f), Tooltip("終わりの、この秒数で薄くなって消える。0 = フェードアウトしない")]
+    private float _fadeOutTime = 0.12f;
 
     private static readonly int FadeId = Shader.PropertyToID("_Fade");
 
@@ -73,9 +73,13 @@ public class CS_AlembicEffectPlayer : MonoBehaviour
     {
         alembic.UpdateImmediately(t);
 
-        float rate = alembic.Duration > 0f ? t / alembic.Duration : 0f;
-        float fadeIn = _fadeInEnd <= 0f ? 1f : Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(rate / _fadeInEnd));
-        float fadeOut = _fadeOutStart >= 1f ? 1f : 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(_fadeOutStart, 1f, rate));
+        // 実際の秒(再生速度で割った時間)で、最初の フェードイン秒 で濃くなり、最後の フェードアウト秒 で消える
+        // その間はずっと濃いまま
+        float speed = Mathf.Max(_speed, 0.01f);
+        float elapsed = t / speed;                      // 再生してから実際に何秒たったか
+        float remain = (alembic.Duration - t) / speed;  // 終わりまで実際にあと何秒か
+        float fadeIn = _fadeInTime <= 0f ? 1f : Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / _fadeInTime));
+        float fadeOut = _fadeOutTime <= 0f ? 1f : Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(remain / _fadeOutTime));
 
         foreach (Renderer r in renderers)
         {

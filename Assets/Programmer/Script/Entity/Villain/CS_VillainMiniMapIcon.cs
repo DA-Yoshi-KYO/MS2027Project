@@ -14,7 +14,8 @@ using UnityEngine;
  * メモ
  * ・使い方はClaudeDocs/ミニマップの使い方.md参照。悪人は Enemy として登録する
  *   出現時 : RegisterEnemy(id, transform)
- *   消える時(撃退・犯罪完遂の逃走でDespawn / Destroyされた時) : UnregisterEnemy(id)
+ *   消える時(犯罪完遂の逃走でDespawn / Destroyされた時) : UnregisterEnemy(id)
+ *   撃退された時は、HPが0になった瞬間(isDefeated)に UnregisterEnemy(id)。倒れてから消えるまで、アイコンを残さない
  * ・悪人はサーバーが生成するが、全クライアントでOnNetworkSpawnが呼ばれるので、
  *   各クライアントがそれぞれ自分のミニマップに登録する(位置はNetworkTransformで同期済み)
  * ・idは種類をまたいで重複させない(プレイヤー・警察と混ざらないよう"Villain_"を付ける)
@@ -32,17 +33,27 @@ public class CS_VillainMiniMapIcon : NetworkBehaviour
 {
     private CS_MiniMapController _miniMap;
     private CS_VillainCrime _crime;
+    private CS_VillainHealth _health;
     private string _miniMapId;   // 登録した時のid(未登録ならnull)
     private float _sentProgress; // 最後にミニマップへ渡した犯罪完遂度(0〜1)
 
     private void Awake()
     {
         _crime = GetComponent<CS_VillainCrime>();
+        _health = GetComponent<CS_VillainHealth>();
     }
 
     // 犯罪完遂度が変わったら、ミニマップへ渡す
     private void Update()
     {
+        // HPが0になった瞬間に、ミニマップから消す(倒れてから消えるまでの間も、アイコンを残さない)
+        // HP・撃退済みかは全クライアントに同期されているので、各クライアントが自分のミニマップから消す
+        if (_miniMapId != null && IsDown())
+        {
+            Unregister();
+            return;
+        }
+
         if (_miniMapId == null || _crime == null) return;
         if (Mathf.Approximately(_crime.crimeProgress, _sentProgress)) return;
 
@@ -75,8 +86,18 @@ public class CS_VillainMiniMapIcon : NetworkBehaviour
         base.OnDestroy();
     }
 
+    // 撃退された(HPが0になった)か
+    // HPが0になった処理の中で撃退済み(isDefeated)になるので、これだけを見る
+    // (HPの値そのものは、出現直後の初期化前も0なので、判定に使わない)
+    private bool IsDown()
+    {
+        return _health != null && _health.isDefeated;
+    }
+
     private void Register(string id)
     {
+        if (IsDown()) return;   // 倒れている悪人は載せない
+
         _miniMap = FindAnyObjectByType<CS_MiniMapController>();
         if (_miniMap == null) return;
 

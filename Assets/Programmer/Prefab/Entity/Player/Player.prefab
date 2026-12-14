@@ -86,6 +86,7 @@ GameObject:
   - component: {fileID: 3447263824247158469}
   - component: {fileID: 8425183219256615090}
   - component: {fileID: 5852335877281563690}
+  - component: {fileID: 5317240968815392214}
   m_Layer: 31
   m_Name: Player
   m_TagString: PlayerNoTransformation
@@ -887,6 +888,23 @@ MonoBehaviour:
   _policeMaterial: {fileID: 2100000, guid: ac8eb32640ac47d1a96839dfe39bc370, type: 2}
   _droneMaterial: {fileID: 2100000, guid: 520d5d4aa2d549a38058aaf363f50beb, type: 2}
   _flashFrames: 10
+--- !u!114 &5317240968815392214
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1825699444668748530}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5cfd3798bd844838a5507a521e37d90c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerWeaponOverGround
+  _weaponMaterials:
+  - {fileID: 2100000, guid: ba8e20350aed9544ca1809028b13dffa, type: 2}
+  - {fileID: 2100000, guid: d79ea6a13ccf4cc47bb30110df5deea7, type: 2}
+  _overGroundShader: {fileID: 4800000, guid: 95d3b71c66ab4e9da166d59fd02ee0d4, type: 3}
+  _groundMargin: 0.1
 --- !u!114 &3846102957716629043
 MonoBehaviour:
   m_ObjectHideFlags: 0

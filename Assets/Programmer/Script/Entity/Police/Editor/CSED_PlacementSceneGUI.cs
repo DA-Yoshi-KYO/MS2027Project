@@ -9,6 +9,7 @@
  * 2026-12-09 | 置いてある警察・ドローンの巡回ポイントを直せるようにした(調整)
  * 2026-12-11 | 広告ドローンの次の点の表示を、広告ドローンの高さのそろえ方に合わせた(秋野翔太)
  * 2026-12-14 | 道具の整理に合わせて、表示名を変えた
+ * 2026-12-14 | 悪人の予告の区域を、今の区域分けに合わせた
  * ================================================ */
 
 using UnityEditor;
@@ -515,16 +516,17 @@ public static class CSED_PlacementSceneGUI
         Handles.DrawWireCube(center, size);
     }
 
-    // 悪人の出現点の予告(地面から浮かせる高さの線と、置かれる犯罪完遂エリア)を描く
+    // 悪人の出現点の予告(地面から浮かせる高さの線と、置かれる区域)を描く
     private static void DrawVillainPreview(Vector3 ground)
     {
         Vector3 top = ground + Vector3.up * CSED_PlacementState.villainHeight;
         Handles.DrawDottedLine(ground, top, 4.0f);
         Handles.DrawWireDisc(top, Vector3.up, 1.5f);
-        int area = CSED_PlacementState.villainAreaAuto ? CSED_FieldMultiLayoutGenerator.GetVillainSector(ground) : CSED_PlacementState.villainArea;
+        int area = CSED_PlacementState.villainAreaAuto ? CSED_PlacementVillainArea.GetArea(ground) : CSED_PlacementState.villainArea;
+        if (area == 0) area = CSED_PlacementState.villainArea;
         float nearest = CSED_PlacementOverlay.GetNearestDistance(CSED_PlacementOverlay.Kind.Villain, ground);
         string nearestText = nearest < 0.0f ? "-" : $"{nearest:F0}m";
-        Handles.Label(top + Vector3.up * 1.0f, $"CrimeArea_0{area}\n最寄りの悪人まで {nearestText}");
+        Handles.Label(top + Vector3.up * 1.0f, $"{CSED_PlacementVillainArea.GetName(area)}\n最寄りの悪人まで {nearestText}");
     }
 
     // 巡回ポイントの親の、最後のポイントから、次に置く点までの線(周回する物は、最初の点へ戻る線も)を描く

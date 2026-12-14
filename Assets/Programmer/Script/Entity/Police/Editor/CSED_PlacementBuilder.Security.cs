@@ -6,6 +6,7 @@
  * 2026-11-16 | 初回作成
  * 2026-12-04 | 防犯カメラを置けるようにした
  * 2026-12-06 | 防犯カメラの視線の動き(範囲を塗りつぶす・ルート)を選べるようにした
+ * 2026-12-14 | 悪人を置く区域を、ゲームと同じ区域分け(CS_CrimeAreaLayout)で決めるようにした
  * ================================================ */
 
 using System.Collections.Generic;
@@ -60,7 +61,7 @@ public static partial class CSED_PlacementBuilder
     // =====================================================================
 
     /// <summary>
-    /// 悪人の出現点を置くメソッド。置く先の犯罪完遂エリア(CrimeArea_01〜03)は、区画分けの図から自動で決める(設定で、手動にもできる)
+    /// 悪人の出現点を置くメソッド。置く先の区域(生活・エネルギー・インフラの親)は、置いた位置から自動で決める(設定で、手動にもできる)
     /// 出現点は、地面から villainHeight 浮かせて置き、巡回パターンと最初のルート(最初のポイント = クリックした地面)も作る
     /// 巡回ポイントを足す操作は、既存の巡回エディタ(スポーン位置を選ぶと出るツールバー)へ引き継ぐ
     /// </summary>
@@ -70,7 +71,12 @@ public static partial class CSED_PlacementBuilder
         GameObject prefab = LoadPrefab<GameObject>(_villainPrefabPath);
         if (prefab == null) return null;
 
-        int area = CSED_PlacementState.villainAreaAuto ? CSED_FieldMultiLayoutGenerator.GetVillainSector(ground) : CSED_PlacementState.villainArea;
+        int area = CSED_PlacementState.villainAreaAuto ? CSED_PlacementVillainArea.GetArea(ground) : CSED_PlacementState.villainArea;
+        if (area == 0)
+        {
+            area = CSED_PlacementState.villainArea;
+            Debug.LogWarning($"CSED_PlacementBuilder: 区域分け(CrimeAreaLayout)が見つからないため、{CSED_PlacementVillainArea.GetName(area)} の親に置きます");
+        }
         Transform parent = GetGroup(CSED_PlacementState.GetVillainKind(area));
         string spawnName = NextVillainName();
         GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);

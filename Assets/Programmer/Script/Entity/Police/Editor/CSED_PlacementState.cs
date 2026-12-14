@@ -9,6 +9,7 @@
  * 2026-12-09 | 「調整」の道具を足した
  * 2026-12-11 | 広告ドローンの種類に、広告ドローンを足した(秋野翔太)
  * 2026-12-14 | 道具の整理(ハイドポイントだけ・信号機を削除。動くSAポイントは広告ドローンだけにした)
+ * 2026-12-14 | 悪人の置き先を、今の区域分け(CrimeAreaLayout の下の、区域ごとの親)に合わせた。出現点の高さの初期値を6.4mにした
  * ================================================ */
 
 using System.Collections.Generic;
@@ -128,11 +129,11 @@ public static class CSED_PlacementState
     // 悪人の出現点を、地面から何m浮かせて置くか(犯罪完遂ゲージを見えるようにするため。巡回パターンの点は、そこから地面へ下りた位置に作る)
     public static float villainHeight
     {
-        get => EditorPrefs.GetFloat(_prefix + "VillainHeight", 6.2f);
-        set => EditorPrefs.SetFloat(_prefix + "VillainHeight", value);
+        get => EditorPrefs.GetFloat(_prefix + "VillainSpawnHeight", 6.4f);
+        set => EditorPrefs.SetFloat(_prefix + "VillainSpawnHeight", value);
     }
 
-    // 悪人の出現点を置く犯罪完遂エリアを、区画分けの図から自動で決めるか(falseなら villainArea)
+    // 悪人の出現点を置く犯罪完遂エリアを、位置の区域から自動で決めるか(falseなら villainArea)
     public static bool villainAreaAuto
     {
         get => EditorPrefs.GetBool(_prefix + "VillainAreaAuto", true);
@@ -367,9 +368,9 @@ public static class CSED_PlacementState
         SaObject,       // SAObject
         HidePoint,      // ハイドポイント
         Action,         // 信号機・グラップル・広告ドローン
-        VillainArea1,   // 敵(区画1。CrimeArea_01)
-        VillainArea2,   // 敵(区画2。CrimeArea_02)
-        VillainArea3,   // 敵(区画3。CrimeArea_03)
+        VillainDowntown,        // 悪人(生活区域)
+        VillainEnergy,          // 悪人(エネルギー区域)
+        VillainInfrastructure,  // 悪人(インフラ区域)
         Police,         // 警察のグループ
         Drone,          // 巡回ドローン
         Laser,          // 防犯レーザー
@@ -389,9 +390,9 @@ public static class CSED_PlacementState
             case GroupKind.SaObject: return _fieldPath + "SAObjects";
             case GroupKind.HidePoint: return _fieldPath + "HidePoints";
             case GroupKind.Action: return _fieldPath + "ActionObjects";
-            case GroupKind.VillainArea1: return _fieldPath + "Villain/VillainSpawnPoints/CrimeArea_01";
-            case GroupKind.VillainArea2: return _fieldPath + "Villain/VillainSpawnPoints/CrimeArea_02";
-            case GroupKind.VillainArea3: return _fieldPath + "Villain/VillainSpawnPoints/CrimeArea_03";
+            case GroupKind.VillainDowntown: return _fieldPath + "Villain/CrimeAreaLayout/CrimeArea_生活区域";
+            case GroupKind.VillainEnergy: return _fieldPath + "Villain/CrimeAreaLayout/CrimeArea_エネルギー区域";
+            case GroupKind.VillainInfrastructure: return _fieldPath + "Villain/CrimeAreaLayout/CrimeArea_インフラ区域";
             case GroupKind.Police: return _fieldPath + "Police";
             case GroupKind.Drone: return _fieldPath + "SecurityDrones";
             case GroupKind.Laser: return _fieldPath + "SecurityLasers";
@@ -401,11 +402,11 @@ public static class CSED_PlacementState
     }
 
     /// <summary>
-    /// 敵を置く区画(1〜3)から、置く先の親の種類を返すメソッド
+    /// 悪人を置く区域(1=生活 / 2=エネルギー / 3=インフラ)から、置く先の親の種類を返すメソッド
     /// </summary>
     public static GroupKind GetVillainKind(int area)
     {
-        return (GroupKind)((int)GroupKind.VillainArea1 + Mathf.Clamp(area, 1, 3) - 1);
+        return (GroupKind)((int)GroupKind.VillainDowntown + Mathf.Clamp(area, 1, 3) - 1);
     }
 
     /// <summary>

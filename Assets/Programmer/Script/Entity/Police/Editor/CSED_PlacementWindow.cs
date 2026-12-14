@@ -9,6 +9,7 @@
  * 2026-12-09 | 「調整」の道具を足した。「プレハブへ反映」の反映先を、Field.prefab にした
  * 2026-12-11 | 動くSAポイントで広告ドローンを選んだ時の説明を足した(秋野翔太)
  * 2026-12-14 | 道具の並びを「オブジェクト」「エンティティ」に整理し、表示名を変えた。ハイドポイントだけ・信号機を削除した
+ * 2026-12-14 | 悪人の区域の表示・選択を、今の区域分けに合わせた
  * ================================================ */
 
 using UnityEditor;
@@ -140,7 +141,7 @@ public class CSED_PlacementWindow : EditorWindow
                 DrawMovingSettings();
                 break;
             case CSED_PlacementState.Tool.Villain:
-                EditorGUILayout.HelpBox("クリックした地面に、悪人の出現点を置きます。置く先の犯罪完遂エリア(CrimeArea_01〜03)は、区画分けの図から自動で決まります。置くと、巡回パターンと最初のポイントができ、巡回エディタ(出現点を選ぶと出るツールバー)に引き継ぎます。続けてクリックすると、巡回ポイントが足せます", MessageType.Info);
+                EditorGUILayout.HelpBox("クリックした地面に、悪人の出現点を置きます。置く先の区域(生活・エネルギー・インフラ)は、置いた位置から自動で決まります。置くと、巡回パターンと最初のポイントができ、巡回エディタ(出現点を選ぶと出るツールバー)に引き継ぎます。続けてクリックすると、巡回ポイントが足せます", MessageType.Info);
                 DrawVillainSettings();
                 break;
             case CSED_PlacementState.Tool.Police:
@@ -215,7 +216,7 @@ public class CSED_PlacementWindow : EditorWindow
             EditorGUILayout.LabelField(existing != null ? path : path + "  (まだ無い。置く時に作る)", EditorStyles.miniLabel);
         }
 
-        if (CSED_PlacementState.tool == CSED_PlacementState.Tool.Villain) EditorGUILayout.HelpBox("悪人は、置いた場所の区画(区画分けの図から自動。手動にもできる)に合う欄の親に置きます", MessageType.None);
+        if (CSED_PlacementState.tool == CSED_PlacementState.Tool.Villain) EditorGUILayout.HelpBox("悪人は、置いた場所の区域(自動。手動にもできる)に合う欄の親に置きます", MessageType.None);
     }
 
     /// <summary>
@@ -240,7 +241,7 @@ public class CSED_PlacementWindow : EditorWindow
             case CSED_PlacementState.Tool.SaObject: return new[] { CSED_PlacementState.GroupKind.SaObject, CSED_PlacementState.GroupKind.HidePoint };
             case CSED_PlacementState.Tool.Grapple:
             case CSED_PlacementState.Tool.Moving: return new[] { CSED_PlacementState.GroupKind.Action };
-            case CSED_PlacementState.Tool.Villain: return new[] { CSED_PlacementState.GroupKind.VillainArea1, CSED_PlacementState.GroupKind.VillainArea2, CSED_PlacementState.GroupKind.VillainArea3 };
+            case CSED_PlacementState.Tool.Villain: return new[] { CSED_PlacementState.GroupKind.VillainDowntown, CSED_PlacementState.GroupKind.VillainEnergy, CSED_PlacementState.GroupKind.VillainInfrastructure };
             case CSED_PlacementState.Tool.Police: return new[] { CSED_PlacementState.GroupKind.Police };
             case CSED_PlacementState.Tool.Drone: return new[] { CSED_PlacementState.GroupKind.Drone };
             case CSED_PlacementState.Tool.Laser: return new[] { CSED_PlacementState.GroupKind.Laser };
@@ -257,9 +258,9 @@ public class CSED_PlacementWindow : EditorWindow
             case CSED_PlacementState.GroupKind.SaObject: return "SAオブジェクト";
             case CSED_PlacementState.GroupKind.HidePoint: return "ハイドポイント";
             case CSED_PlacementState.GroupKind.Action: return "アクション";
-            case CSED_PlacementState.GroupKind.VillainArea1: return "悪人 区画1";
-            case CSED_PlacementState.GroupKind.VillainArea2: return "悪人 区画2";
-            case CSED_PlacementState.GroupKind.VillainArea3: return "悪人 区画3";
+            case CSED_PlacementState.GroupKind.VillainDowntown: return "悪人 生活区域";
+            case CSED_PlacementState.GroupKind.VillainEnergy: return "悪人 エネルギー区域";
+            case CSED_PlacementState.GroupKind.VillainInfrastructure: return "悪人 インフラ区域";
             case CSED_PlacementState.GroupKind.Police: return "警察";
             case CSED_PlacementState.GroupKind.Drone: return "ドローン";
             case CSED_PlacementState.GroupKind.Laser: return "レーザー";
@@ -317,12 +318,12 @@ public class CSED_PlacementWindow : EditorWindow
 
     private static void DrawVillainSettings()
     {
-        CSED_PlacementState.villainAreaAuto = EditorGUILayout.Toggle(new GUIContent("犯罪完遂エリアを自動", "区画分けの図の、区画1 → CrimeArea_01 / 区画2 → CrimeArea_02 / 区画3 → CrimeArea_03"), CSED_PlacementState.villainAreaAuto);
+        CSED_PlacementState.villainAreaAuto = EditorGUILayout.Toggle(new GUIContent("区域を自動", "置いた位置が入る区域(ゲームと同じ扇形分け)の親に置く"), CSED_PlacementState.villainAreaAuto);
         using (new EditorGUI.DisabledScope(CSED_PlacementState.villainAreaAuto))
         {
-            CSED_PlacementState.villainArea = EditorGUILayout.IntSlider("置く先(CrimeArea_0N)", CSED_PlacementState.villainArea, 1, 3);
+            CSED_PlacementState.villainArea = EditorGUILayout.Popup("置く先の区域", CSED_PlacementState.villainArea - 1, CSED_PlacementVillainArea.GetChoiceNames()) + 1;
         }
-        CSED_PlacementState.villainHeight = Mathf.Max(0.0f, EditorGUILayout.FloatField(new GUIContent("出現点の高さ(m)", "出現点を、地面から何m浮かせて置くか(犯罪完遂ゲージを見えるように。既存の出現点は6.2m)。巡回ポイントは、そこから地面へ下りた位置に作られる"), CSED_PlacementState.villainHeight));
+        CSED_PlacementState.villainHeight = Mathf.Max(0.0f, EditorGUILayout.FloatField(new GUIContent("出現点の高さ(m)", "出現点を、地面から何m浮かせて置くか(犯罪完遂ゲージを見えるように。今の出現点は、ほとんどが6.4m)。巡回ポイントは、そこから地面へ下りた位置に作られる"), CSED_PlacementState.villainHeight));
 
         DrawOverlaySettings(CSED_PlacementOverlay.Kind.Villain);
     }
@@ -349,16 +350,15 @@ public class CSED_PlacementWindow : EditorWindow
         }
     }
 
-    // 区画ごとの、個数・密度・過疎を、一覧にする
+    // 区域ごとの、個数・密度・過疎を、一覧にする
     private static void DrawStats(CSED_PlacementOverlay.Kind kind)
     {
         CSED_PlacementOverlay.SectorStats[] stats = CSED_PlacementOverlay.GetStats(kind);
-        string[] names = { "", "区画1(緑) CrimeArea_01", "区画2(赤) CrimeArea_02", "区画3(黄) CrimeArea_03" };
-        string unit = kind == CSED_PlacementOverlay.Kind.Villain ? "個" : (kind == CSED_PlacementOverlay.Kind.Police ? "グループ" : "機");
+                string unit = kind == CSED_PlacementOverlay.Kind.Villain ? "個" : (kind == CSED_PlacementOverlay.Kind.Police ? "グループ" : "機");
         EditorGUILayout.LabelField($"{CSED_PlacementOverlay.GetKindName(kind)} {CSED_PlacementOverlay.GetCount(kind)}{unit}", EditorStyles.miniBoldLabel);
         for (int s = 1; s <= 3; s++)
         {
-            string line = $"{names[s]}: {stats[s].count}{unit} / 1万㎡あたり {stats[s].density:F1}{(stats[s].sparse ? "  ← 過疎" : "")}{(stats[s].mismatch > 0 ? $"  / 親が合わない {stats[s].mismatch}個" : "")}";
+            string line = $"{CSED_PlacementVillainArea.GetName(s)}: {stats[s].count}{unit} / 1万㎡あたり {stats[s].density:F1}{(stats[s].sparse ? "  ← 過疎" : "")}{(stats[s].mismatch > 0 ? $"  / 親の区域が違う {stats[s].mismatch}個" : "")}";
             EditorGUILayout.LabelField(line, stats[s].sparse ? EditorStyles.boldLabel : EditorStyles.label);
         }
     }

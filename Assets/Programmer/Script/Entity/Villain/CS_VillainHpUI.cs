@@ -19,6 +19,8 @@ using UnityEngine;
  * ・Modelは整数でHPを持つので、小数のHPは切り上げて表示する(HPが残っているのに0と表示されないように)
  * ・HPバーはWorld SpaceのCanvasなので、悪人と一緒に回らないよう毎フレームカメラと同じ向きにする
  * ・カメラから_visibleDistanceより遠い時・カメラの後ろにいる時は、Canvasを止めて描画しない(悪人の数だけCanvasがあり、重いため)
+ * ・HPが満タンの間(_hideWhenFull)と、HPが0の間(撃退されて倒れている間・出現直後の初期化前)も描画しない
+ *   → ダメージを受けて減った悪人にだけHPバーが出る
  */
 // ========================================
 
@@ -32,6 +34,10 @@ public class CS_VillainHpUI : MonoBehaviour
     [SerializeField][Min(1f)]
     [Tooltip("HPバーを描く距離(m)。カメラからこれより遠い悪人のHPバーは描かない")]
     private float _visibleDistance = 40f;
+
+    [SerializeField]
+    [Tooltip("HPが満タンの間は、HPバーを描かないか(ダメージを受けてから出す)")]
+    private bool _hideWhenFull = true;
 
     private Canvas _hpCanvas;       // HPバーのCanvas(遠い時・カメラの後ろにいる時は止める)
     private CS_VillainHealth _health;
@@ -93,9 +99,17 @@ public class CS_VillainHpUI : MonoBehaviour
         if (mainCamera == null) return;
 
         Transform view = mainCamera.transform;
-        bool isVisible = IsInView(view);
+        bool isVisible = IsInView(view) && HasHpToShow();
         if (_hpCanvas != null && _hpCanvas.enabled != isVisible) _hpCanvas.enabled = isVisible;
         if (isVisible) _hpBar.rotation = view.rotation;
+    }
+
+    // HPバーに出すべきHPか
+    // 満タンの時は出さない(_hideWhenFull)。HPが0の時も出さない(撃退されて倒れている間と、出現直後のHPの初期化前)
+    private bool HasHpToShow()
+    {
+        if (_shownHp <= 0) return false;
+        return !_hideWhenFull || _shownHp < _shownMaxHp;
     }
 
     // HPバーが、カメラの前の_visibleDistance以内にあるか

@@ -20,6 +20,8 @@
  *              ・読み込み中だけ、裏の読み込みの優先度を上げる
  *              ・前のシーンを重ねたまま来た時は、ここで前のシーンを消す(CS_LoadingScreenKeeper.LoadLoadingScene)
  *              ・切り替えた後も、次のシーンが落ち着くまでロード画面を出しておく(CS_LoadingScreenKeeper)
+ * 2026-12-14 | 秋野翔太: 街の地区(CityArea01 など)を、次のシーンより先に1つずつ読み込む(CS_CityAreaStore)
+ *              ・前のシーンの地区は、読み込み直さずに持ち越す
  * ================================================ */
 
 using System.Collections;
@@ -34,6 +36,7 @@ using UnityEngine.SceneManagement;
 /// ・次のシーンを裏で読み込む
 /// ・読み込み中に、次を先読みする(すべて任意)
 ///     シェーダーの準備 / Resources のアセット / 音声 / プレハブのプール
+/// ・次のシーンより先に、街の地区のシーンを1つずつ読み込む(止まる時間を地区ごとに分ける)
 /// ・次の4つがそろったら、シーンを切り替える
 ///     1. シーンの読み込みが終わった
 ///     2. シェーダーの準備が終わった
@@ -57,8 +60,9 @@ public class CS_LoadingController : MonoBehaviour
     // 切り替えを止めている間、読み込みの進み具合は 0.9 で止まる
     private const float loadedProgress = 0.9f;
 
-    // ゲージの中の割合(シーン / シェーダー / 先読み。合計 1)
-    private const float _sceneWeight = 0.7f;
+    // ゲージの中の割合(街の地区 / シーン / シェーダー / 先読み。合計 1)
+    private const float _areaWeight = 0.35f;
+    private const float _sceneWeight = 0.35f;
     private const float _shaderWeight = 0.2f;
     private const float _preloadWeight = 0.1f;
 
@@ -73,6 +77,11 @@ public class CS_LoadingController : MonoBehaviour
     [Header("読み込むシーン名(Build Settings への登録が必要)")]
     [SerializeField]
     private string _targetSceneName;
+
+    [Header("先に読み込む街の地区のシーン(Build Settings への登録が必要)")]
+    [Tooltip("次のシーンの CS_CityAreaSlot が使う地区。前のシーンから持ち越した地区は読み込まない")]
+    [SerializeField]
+    private string[] _cityAreaScenes = { "CityArea01", "CityArea02", "CityArea03" };
 
     [Header("ゲージの動き")]
     [Min(0.05f)]
@@ -143,6 +152,9 @@ public class CS_LoadingController : MonoBehaviour
 
     // 先読みが終わったか
     private bool _isPreloadDone;
+
+    // 街の地区の読み込みの進み具合(0〜1)
+    private float _areaProgress;
 
     // 先読みする物の数と、終わった数
     private int _preloadTotal;
@@ -430,6 +442,9 @@ public class CS_LoadingController : MonoBehaviour
 
         float startTime = Time.realtimeSinceStartup;
 
+        // 前のシーンの街の地区は、消さずに持ち越す
+        CS_CityAreaStore.KeepAll();
+
         // 前のシーンを重ねたまま来た時は、ここで消す
         yield return UnloadOtherScenesRoutine();
 
@@ -440,6 +455,9 @@ public class CS_LoadingController : MonoBehaviour
 
         // Resources だけは、シーンの読み込みより先に終わらせる
         yield return PreloadResourcesRoutine(holder);
+
+        // 街の地区を、1つずつ読み込む(その間も、ゲージと画面は動き続ける)
+        yield return LoadCityAreasRoutine(startTime);
 
         AsyncOperation operation = SceneManager.LoadSceneAsync(_targetSceneName);
 
@@ -494,6 +512,34 @@ public class CS_LoadingController : MonoBehaviour
         yield return CS_LoadingScreenKeeper.WaitAndDestroy(keptRoots, _keepAfterSwitchSeconds);
     }
 
+    // 街の地区を、次のシーンより先に読み込む(次のシーンを読み込み中だと、その後ろに並んで進まないため)
+    private IEnumerator LoadCityAreasRoutine(float startTime)
+    {
+        _areaProgress = 0f;
+
+        if (_cityAreaScenes == null || _cityAreaScenes.Length == 0)
+        {
+            _areaProgress = 1f;
+            yield break;
+        }
+
+        bool isDone = false;
+        StartCoroutine(RunCityAreas(() => isDone = true));
+
+        while (!isDone)
+        {
+            UpdateLoading(null, Time.realtimeSinceStartup - startTime);
+            yield return null;
+        }
+    }
+
+    private IEnumerator RunCityAreas(System.Action onDone)
+    {
+        yield return CS_CityAreaStore.PreloadRoutine(_cityAreaScenes, progress => _areaProgress = progress);
+        _areaProgress = 1f;
+        onDone();
+    }
+
     // ロード画面より前のシーンが残っていたら消す
     // (CS_LoadingScreenKeeper.LoadLoadingScene で重ねて読んだ時。消すだけで、使わなくなったアセットの片付けはしないので、止まる時間が短い)
     private IEnumerator UnloadOtherScenesRoutine()
@@ -521,10 +567,13 @@ public class CS_LoadingController : MonoBehaviour
 
     // 1フレーム分、読み込みを進めて、ゲージを動かす
     // 戻り値: 4つそろったか(シーン・シェーダー・先読み・ゲージ満タン)
+    // (operation が null の間は、街の地区を読み込んでいる)
     private bool UpdateLoading(AsyncOperation operation, float elapsed)
     {
+        float operationProgress = operation != null ? operation.progress : 0f;
+
         // シーンの読み込みが終わったか
-        bool isLoaded = operation.progress >= loadedProgress;
+        bool isLoaded = operationProgress >= loadedProgress;
 
         // シェーダーの準備が終わったか(未設定なら、終わった扱い)
         bool isShaderReady = UpdateShaderWarmUp();
@@ -536,8 +585,9 @@ public class CS_LoadingController : MonoBehaviour
 
         if (!isAllReady)
         {
-            float sceneProgress = Mathf.Clamp01(operation.progress / loadedProgress);
+            float sceneProgress = Mathf.Clamp01(operationProgress / loadedProgress);
             target = Mathf.Min(
+                _areaProgress * _areaWeight +
                 sceneProgress * _sceneWeight +
                 GetShaderProgress() * _shaderWeight +
                 GetPreloadProgress() * _preloadWeight,
@@ -548,12 +598,12 @@ public class CS_LoadingController : MonoBehaviour
         _model.SetTarget(target);
         _model.Advance(Mathf.Min(Time.unscaledDeltaTime, _maxStepSeconds));
 
-        LogProgress(operation, elapsed);
+        LogProgress(operationProgress, elapsed);
 
         return isAllReady && _model.isFull;
     }
 
-    private void LogProgress(AsyncOperation operation, float elapsed)
+    private void LogProgress(float operationProgress, float elapsed)
     {
         if (!_enableDebugLog)
         {
@@ -571,7 +621,7 @@ public class CS_LoadingController : MonoBehaviour
 
         Debug.Log(
             "[CS_LoadingController] " +
-            $"経過={elapsed:F1}s / 読み込み={operation.progress:F2} / ゲージ={_model.currentProgress:F2} / " +
+            $"経過={elapsed:F1}s / 地区={_areaProgress:F2} / 読み込み={operationProgress:F2} / ゲージ={_model.currentProgress:F2} / " +
             $"シェーダー={GetShaderProgress():F2} / 先読み={GetPreloadProgress():F2}"
         );
     }

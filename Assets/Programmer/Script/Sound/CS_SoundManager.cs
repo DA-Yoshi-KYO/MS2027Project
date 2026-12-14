@@ -53,6 +53,8 @@ public class CS_SoundManager : MonoBehaviour
     private CS_BgmMuffleFilter _bgmMuffleA;
     private CS_BgmMuffleFilter _bgmMuffleB;
     private bool _isBgmMuffled;
+    private float _bgmMuffleAmount;                 // 今のこもり具合(0〜1)
+    private const float _muffleAmountSmoothTime = 0.08f;   // こもり具合を少しずつ変える時の、1回ごとのなめらかさ(秒)
 
     private AudioSource _bgmSourceA;
     private AudioSource _bgmSourceB;
@@ -639,11 +641,33 @@ public class CS_SoundManager : MonoBehaviour
     /// </summary>
     public void SetBgmMuffled(bool muffled)
     {
-        if (_isBgmMuffled == muffled) return;
+        if (_isBgmMuffled == muffled && Mathf.Approximately(_bgmMuffleAmount, muffled ? 1f : 0f)) return;
 
         _isBgmMuffled = muffled;
+        _bgmMuffleAmount = muffled ? 1f : 0f;
         _bgmMuffleA?.SetMuffled(muffled, _muffledBgmCutoff, _muffledBgmResonance, _muffledBgmVolumeRate, _muffledBgmBlur, _muffledBgmFadeTime);
         _bgmMuffleB?.SetMuffled(muffled, _muffledBgmCutoff, _muffledBgmResonance, _muffledBgmVolumeRate, _muffledBgmBlur, _muffledBgmFadeTime);
+    }
+
+    /// <summary>
+    /// BGMのこもり具合を、0(元のまま)〜1(Inspectorの「BGMをこもらせる」の設定どおり)の間で指定する
+    /// 呼ぶ側が毎フレーム少しずつ値を変えれば、その分だけなめらかにこもる・戻る(隠れている時間に合わせて徐々にこもらせる時など)
+    /// </summary>
+    public void SetBgmMuffleAmount(float amount)
+    {
+        amount = Mathf.Clamp01(amount);
+        if (Mathf.Abs(amount - _bgmMuffleAmount) < 0.001f) return;
+
+        _bgmMuffleAmount = amount;
+        _isBgmMuffled = amount > 0f;
+
+        // こもり具合の割合で、それぞれの設定を元の値から間をとる(高さの上限は、耳の感じ方に合わせて対数で)
+        float cutoff = Mathf.Exp(Mathf.Lerp(Mathf.Log(20000f), Mathf.Log(Mathf.Max(50f, _muffledBgmCutoff)), amount));
+        float q = Mathf.Lerp(0.707f, _muffledBgmResonance, amount);
+        float gain = Mathf.Lerp(1f, _muffledBgmVolumeRate, amount);
+        float blur = Mathf.Lerp(0f, _muffledBgmBlur, amount);
+        _bgmMuffleA?.SetMuffled(amount > 0f, cutoff, q, gain, blur, _muffleAmountSmoothTime);
+        _bgmMuffleB?.SetMuffled(amount > 0f, cutoff, q, gain, blur, _muffleAmountSmoothTime);
     }
 
     private void StartBgmDuck(float volumeRate, float fadeTime)

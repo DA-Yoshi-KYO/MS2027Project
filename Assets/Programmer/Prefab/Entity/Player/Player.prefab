@@ -37,8 +37,6 @@ GameObject:
   - component: {fileID: 5839164027731649215}
   - component: {fileID: 5854182590809397507}
   - component: {fileID: 6182937450261938471}
-  - component: {fileID: 7728493016254819043}
-  - component: {fileID: 2641957380172645918}
   - component: {fileID: 8357102946618239417}
   - component: {fileID: 7419356021884736152}
   - component: {fileID: 5884805568190594611}
@@ -59,7 +57,6 @@ GameObject:
   - component: {fileID: 365371107231031251}
   - component: {fileID: 3130328960277820292}
   - component: {fileID: 738142572027155397}
-  - component: {fileID: 5246955127504645171}
   - component: {fileID: 1627482432968856487}
   - component: {fileID: 1000006798085298387}
   - component: {fileID: 1000004464205835075}
@@ -716,43 +713,6 @@ MonoBehaviour:
   _widenSpeed: 20
   _returnSpeed: 5
   _minSprintSpeed: 0.5
---- !u!114 &7728493016254819043
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1825699444668748530}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ccf4ccbd4e2d99ae9d72109012a0f323, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerParry
-  ShowTopMostFoldoutHeaderGroup: 1
-  _parryWindow: 1
-  _searchRadius: 4
-  _searchLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  _invincibleTime: 0.6
---- !u!114 &2641957380172645918
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1825699444668748530}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b75f233c4260da9936519a5d0257c1ef, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerParryEffect
-  _slowRate: 0.8
-  _slowDuration: 0.3
-  _useVignette: 1
-  _vignetteIntensity: 0.35
-  _darkenInTime: 0.05
-  _darkenOutTime: 0.3
 --- !u!114 &8357102946618239417
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1153,20 +1113,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f550d98ad61849419b199690151eed56, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerDamageEffect
-  _height: 1
-  _cameraOffset: 0.5
---- !u!114 &5246955127504645171
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1825699444668748530}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7423333c8e134a57a3bf276fd8ea605b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerParrySuccessEffect
   _height: 1
   _cameraOffset: 0.5
 --- !u!114 &1627482432968856487

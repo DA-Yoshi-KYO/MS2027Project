@@ -313,10 +313,10 @@ public class CS_PlayerOpening : MonoBehaviour
         _hide.SetOpeningPoint(_stage.saPoint);
     }
 
-    // ダッシュボタンで、決めたSAポイントへ本物のSAで飛ぶ(飛び始めたらHandleFlyBeginでSAFlyingへ)
+    // SAボタンで、決めたSAポイントへ本物のSAで飛ぶ(飛び始めたらHandleFlyBeginでSAFlyingへ)
     private void UpdateWaitSA()
     {
-        if (_player.dashAction == null || !_player.dashAction.WasPressedThisFrame()) return;
+        if (_player.saAction == null || !_player.saAction.WasPressedThisFrame()) return;
 
         _hide.TryBeginHide();
     }

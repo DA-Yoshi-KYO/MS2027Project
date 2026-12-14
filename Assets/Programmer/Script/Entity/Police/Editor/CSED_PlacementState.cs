@@ -7,7 +7,9 @@
  * 2026-12-04 | 防犯カメラを置けるようにした
  * 2026-12-06 | 防犯カメラの視線の動き(範囲を塗りつぶす・ルート)を選べるようにした
  * 2026-12-09 | 「調整」の道具を足した
- * 2026-12-11 | 動くSAポイントの種類に、広告ドローンを足した(秋野翔太)
+ * 2026-12-11 | 広告ドローンの種類に、広告ドローンを足した(秋野翔太)
+ * 2026-12-14 | 道具の整理(ハイドポイントだけ・信号機を削除。動くSAポイントは広告ドローンだけにした)
+ * 2026-12-14 | 悪人の置き先を、今の区域分け(CrimeAreaLayout の下の、区域ごとの親)に合わせた。出現点の高さの初期値を6.4mにした
  * ================================================ */
 
 using System.Collections.Generic;
@@ -26,30 +28,17 @@ public static class CSED_PlacementState
     public enum Tool
     {
         None,           // 何も置かない(Sceneビューは、ふつうの操作)
-        SaObject,       // SAObject(柱 + 頭の箱)とハイドポイントを、セットで置く
-        HidePoint,      // ハイドポイントだけを、クリックした面の上に置く
-        TrafficLight,   // 信号機(飛ぶだけのSAポイント)を置く
+        SaObject,       // SAオブジェクト(柱 + 頭の箱)とハイドポイントを、セットで置く
         Grapple,        // グラップル(的)を置く
-        Moving,         // パスに沿って動くSAポイントを置く(クリックで制御点を足す)
+        Moving,         // パスに沿って動く広告ドローンを置く(クリックで制御点を足す)
         Villain,        // 悪人の出現点を置く(巡回パターンは、巡回エディタで足す)
         Police,         // 警察のグループを置く(クリックで巡回ポイントを足す)
         Drone,          // 巡回ドローンを置く(クリックで巡回ポイントを足す)
         Laser,          // 防犯レーザーを置く(始点と終点の2クリック)
-        Light,          // ストリートライトを置く(クリックするたびに、経路の点を足す)
+        Light,          // セキュリティーライトを置く(クリックするたびに、経路の点を足す)
         Camera,         // 防犯カメラを置く(壁をクリック。続けて床をクリックすると、視線のルートの点を足す)
         EditRoute,      // 置いてある警察・ドローンの巡回ポイントを直す(点をドラッグで動かす・線の「+」で足す・Ctrl+クリックで消す)
         Delete,         // 置いた物を消す
-    }
-
-    /// <summary>
-    /// 動くSAポイントにする、SAポイントの種類
-    /// </summary>
-    public enum MovingKind
-    {
-        TrafficLight,   // 信号機
-        HidePoint,      // ハイドポイント
-        Grapple,        // グラップル
-        AdDrone,        // 広告ドローン(飛び乗ると運ばれる。パスの点は最初の点の高さにそろえる)
     }
 
     private const string _prefix = "CSED_Placement_";
@@ -108,12 +97,7 @@ public static class CSED_PlacementState
         set => EditorPrefs.SetBool(_prefix + "GrappleFaceCamera", value);
     }
 
-    // ---- 動くSAポイント ----
-    public static MovingKind movingKind
-    {
-        get => (MovingKind)EditorPrefs.GetInt(_prefix + "MovingKind", 0);
-        set => EditorPrefs.SetInt(_prefix + "MovingKind", (int)value);
-    }
+    // ---- 広告ドローン ----
 
     public static CSE_PathFollowMode movingMode
     {
@@ -145,11 +129,11 @@ public static class CSED_PlacementState
     // 悪人の出現点を、地面から何m浮かせて置くか(犯罪完遂ゲージを見えるようにするため。巡回パターンの点は、そこから地面へ下りた位置に作る)
     public static float villainHeight
     {
-        get => EditorPrefs.GetFloat(_prefix + "VillainHeight", 6.2f);
-        set => EditorPrefs.SetFloat(_prefix + "VillainHeight", value);
+        get => EditorPrefs.GetFloat(_prefix + "VillainSpawnHeight", 6.4f);
+        set => EditorPrefs.SetFloat(_prefix + "VillainSpawnHeight", value);
     }
 
-    // 悪人の出現点を置く犯罪完遂エリアを、区画分けの図から自動で決めるか(falseなら villainArea)
+    // 悪人の出現点を置く犯罪完遂エリアを、位置の区域から自動で決めるか(falseなら villainArea)
     public static bool villainAreaAuto
     {
         get => EditorPrefs.GetBool(_prefix + "VillainAreaAuto", true);
@@ -383,14 +367,14 @@ public static class CSED_PlacementState
     {
         SaObject,       // SAObject
         HidePoint,      // ハイドポイント
-        Action,         // 信号機・グラップル・動くSAポイント
-        VillainArea1,   // 敵(区画1。CrimeArea_01)
-        VillainArea2,   // 敵(区画2。CrimeArea_02)
-        VillainArea3,   // 敵(区画3。CrimeArea_03)
+        Action,         // 信号機・グラップル・広告ドローン
+        VillainDowntown,        // 悪人(生活区域)
+        VillainEnergy,          // 悪人(エネルギー区域)
+        VillainInfrastructure,  // 悪人(インフラ区域)
         Police,         // 警察のグループ
         Drone,          // 巡回ドローン
         Laser,          // 防犯レーザー
-        Light,          // ストリートライト
+        Light,          // セキュリティーライト
         Camera,         // 防犯カメラ
     }
 
@@ -406,9 +390,9 @@ public static class CSED_PlacementState
             case GroupKind.SaObject: return _fieldPath + "SAObjects";
             case GroupKind.HidePoint: return _fieldPath + "HidePoints";
             case GroupKind.Action: return _fieldPath + "ActionObjects";
-            case GroupKind.VillainArea1: return _fieldPath + "Villain/VillainSpawnPoints/CrimeArea_01";
-            case GroupKind.VillainArea2: return _fieldPath + "Villain/VillainSpawnPoints/CrimeArea_02";
-            case GroupKind.VillainArea3: return _fieldPath + "Villain/VillainSpawnPoints/CrimeArea_03";
+            case GroupKind.VillainDowntown: return _fieldPath + "Villain/CrimeAreaLayout/CrimeArea_生活区域";
+            case GroupKind.VillainEnergy: return _fieldPath + "Villain/CrimeAreaLayout/CrimeArea_エネルギー区域";
+            case GroupKind.VillainInfrastructure: return _fieldPath + "Villain/CrimeAreaLayout/CrimeArea_インフラ区域";
             case GroupKind.Police: return _fieldPath + "Police";
             case GroupKind.Drone: return _fieldPath + "SecurityDrones";
             case GroupKind.Laser: return _fieldPath + "SecurityLasers";
@@ -418,11 +402,11 @@ public static class CSED_PlacementState
     }
 
     /// <summary>
-    /// 敵を置く区画(1〜3)から、置く先の親の種類を返すメソッド
+    /// 悪人を置く区域(1=生活 / 2=エネルギー / 3=インフラ)から、置く先の親の種類を返すメソッド
     /// </summary>
     public static GroupKind GetVillainKind(int area)
     {
-        return (GroupKind)((int)GroupKind.VillainArea1 + Mathf.Clamp(area, 1, 3) - 1);
+        return (GroupKind)((int)GroupKind.VillainDowntown + Mathf.Clamp(area, 1, 3) - 1);
     }
 
     /// <summary>
@@ -459,14 +443,14 @@ public static class CSED_PlacementState
 
     // ---- 作業中の物 ----
 
-    // 今、制御点を足している(まだ確定していない)動くSAポイント
+    // 今、制御点を足している(まだ確定していない)広告ドローン
     public static CS_PathFollower activeFollower;
 
     // 今、巡回ポイントを足している(まだ確定していない)警察のグループ・巡回ドローン
     public static CS_PoliceSquad activeSquad;
     public static CS_SecurityDroneSpawner activeDrone;
 
-    // 今、経路の点を足している(まだ確定していない)ストリートライト
+    // 今、経路の点を足している(まだ確定していない)セキュリティーライト
     public static CS_SecurityLight activeLight;
 
     // 今、視線のルートの点を足している(まだ確定していない)防犯カメラ

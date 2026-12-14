@@ -24,7 +24,8 @@ public class CS_PlayerNpcInput
     public readonly CS_PlayerButton jump = new CS_PlayerButton();
     public readonly CS_PlayerButton attack = new CS_PlayerButton();
     public readonly CS_PlayerButton special = new CS_PlayerButton();
-    public readonly CS_PlayerButton dash = new CS_PlayerButton();
+    public readonly CS_PlayerButton sa = new CS_PlayerButton();
+    public readonly CS_PlayerButton walk = new CS_PlayerButton();   // 押している間は歩く(離していれば走る)
     public readonly CS_PlayerButton useItem = new CS_PlayerButton();
     public readonly CS_PlayerButton scan = new CS_PlayerButton();
 
@@ -35,7 +36,8 @@ public class CS_PlayerNpcInput
         jump.SetHeld(false);
         attack.SetHeld(false);
         special.SetHeld(false);
-        dash.SetHeld(false);
+        sa.SetHeld(false);
+        walk.SetHeld(false);
         useItem.SetHeld(false);
         scan.SetHeld(false);
     }

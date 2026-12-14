@@ -7,7 +7,9 @@
  * 2026-12-04 | 防犯カメラを置けるようにした
  * 2026-12-06 | 防犯カメラの視線の動き(範囲を塗りつぶす・ルート)を選べるようにした
  * 2026-12-09 | 置いてある警察・ドローンの巡回ポイントを直せるようにした(調整)
- * 2026-12-11 | 動くSAポイントの次の点の表示を、広告ドローンの高さのそろえ方に合わせた(秋野翔太)
+ * 2026-12-11 | 広告ドローンの次の点の表示を、広告ドローンの高さのそろえ方に合わせた(秋野翔太)
+ * 2026-12-14 | 道具の整理に合わせて、表示名を変えた
+ * 2026-12-14 | 悪人の予告の区域を、今の区域分けに合わせた
  * ================================================ */
 
 using UnityEditor;
@@ -17,14 +19,14 @@ using UnityEngine;
 /// 配置ツールの、Sceneビューでの表示と操作(マウスの位置の予告・クリックで置く・クリックで消す)
 /// 道具が選ばれている間だけ、何も無い所のクリックを、このツールが受け取る(Unityの選択操作にならない)
 /// 操作: 左クリック = 置く(消す) / Esc = 道具を外す(作業中は、取り消し・確定) / Enter = 巡回ポイントの確定
-/// 置き方の種類: 1クリック(SAObject・ハイドポイント・信号機・グラップル・悪人) / 続けてクリック(動くSAポイント・警察・ドローン。Enterで確定) / 2クリック(レーザー) / 壁をクリックしてから床を続けてクリック(防犯カメラ。Enterで確定)
+/// 置き方の種類: 1クリック(SAオブジェクト・グラップル・悪人) / 続けてクリック(広告ドローン・警察・ドローン。Enterで確定) / 2クリック(レーザー) / 壁をクリックしてから床を続けてクリック(防犯カメラ。Enterで確定)
 /// 調整: 置いてある巡回ポイントを、ドラッグで動かす・「+」で足す・Ctrl+クリックで消す(CSED_PlacementRouteEdit)
 /// </summary>
 [InitializeOnLoad]
 public static class CSED_PlacementSceneGUI
 {
     private static readonly int _controlHash = "Placement".GetHashCode();
-    private const float _minUpNormal = 0.5f;            // これより傾いた面(壁など)には、SAObject・ハイドポイント・信号機・ライトを置かない(法線の上向き成分)
+    private const float _minUpNormal = 0.5f;            // これより傾いた面(壁など)には、SAオブジェクト・セキュリティーライトなどを置かない(法線の上向き成分)
     private const float _pickPixels = 28.0f;            // 消す時に、見えない物を選べる、マウスからの距離(ピクセル)
     private static readonly Color _okColor = new Color(0.3f, 0.9f, 1.0f);
     private static readonly Color _ngColor = new Color(1.0f, 0.3f, 0.3f);
@@ -122,13 +124,13 @@ public static class CSED_PlacementSceneGUI
     }
 
     /// <summary>
-    /// 巡回ポイントを足すのを終える(確定する)メソッド(動くSAポイント・警察のグループ・巡回ドローン・ストリートライト・防犯カメラ)
+    /// 巡回ポイントを足すのを終える(確定する)メソッド(広告ドローン・警察のグループ・巡回ドローン・セキュリティーライト・防犯カメラ)
     /// </summary>
     public static void FinishPath()
     {
         if (CSED_PlacementState.activeFollower != null)
         {
-            if (CSED_PlacementBuilder.CountMovingPoints(CSED_PlacementState.activeFollower) < 2) Debug.LogWarning("CSED_PlacementSceneGUI: 動くSAポイントの制御点が1つだけです(2つ以上ないと動きません)");
+            if (CSED_PlacementBuilder.CountMovingPoints(CSED_PlacementState.activeFollower) < 2) Debug.LogWarning("CSED_PlacementSceneGUI: 広告ドローンの制御点が1つだけです(2つ以上ないと動きません)");
         }
         else if (CSED_PlacementState.activeSquad != null)
         {
@@ -163,8 +165,6 @@ public static class CSED_PlacementSceneGUI
         switch (tool)
         {
             case CSED_PlacementState.Tool.SaObject:
-            case CSED_PlacementState.Tool.HidePoint:
-            case CSED_PlacementState.Tool.TrafficLight:
             case CSED_PlacementState.Tool.Villain:
             case CSED_PlacementState.Tool.Laser:
             case CSED_PlacementState.Tool.Light:
@@ -184,12 +184,6 @@ public static class CSED_PlacementSceneGUI
         {
             case CSED_PlacementState.Tool.SaObject:
                 CSED_PlacementBuilder.PlaceSaObject(hit.point);
-                break;
-            case CSED_PlacementState.Tool.HidePoint:
-                CSED_PlacementBuilder.PlaceHidePointOnly(hit.point);
-                break;
-            case CSED_PlacementState.Tool.TrafficLight:
-                CSED_PlacementBuilder.PlaceTrafficLight(hit.point);
                 break;
             case CSED_PlacementState.Tool.Grapple:
                 CSED_PlacementBuilder.PlaceGrapple(hit.point, sceneView.camera.transform.position);
@@ -435,23 +429,21 @@ public static class CSED_PlacementSceneGUI
         string name;
         switch (tool)
         {
-            case CSED_PlacementState.Tool.SaObject: name = "SAObject + ハイドポイント"; break;
-            case CSED_PlacementState.Tool.HidePoint: name = "ハイドポイントだけ"; break;
-            case CSED_PlacementState.Tool.TrafficLight: name = "信号機"; break;
+            case CSED_PlacementState.Tool.SaObject: name = "SAオブジェクト"; break;
             case CSED_PlacementState.Tool.Grapple: name = "グラップル"; break;
-            case CSED_PlacementState.Tool.Moving: name = CSED_PlacementState.activeFollower != null ? "動くSAポイント(制御点を足している。Enter / Escで確定)" : "動くSAポイント(最初の点をクリック)"; break;
-            case CSED_PlacementState.Tool.Villain: name = "敵(悪人の出現点。置いた後は巡回エディタで、巡回ポイントを足す)"; break;
+            case CSED_PlacementState.Tool.Moving: name = CSED_PlacementState.activeFollower != null ? "広告ドローン(制御点を足している。Enter / Escで確定)" : "広告ドローン(最初の点をクリック)"; break;
+            case CSED_PlacementState.Tool.Villain: name = "悪人(置いた後は巡回エディタで、巡回ポイントを足す)"; break;
             case CSED_PlacementState.Tool.Police: name = CSED_PlacementState.activeSquad != null ? "警察(巡回ポイントを足している。Enter / Escで確定)" : "警察(最初の巡回ポイントをクリック)"; break;
             case CSED_PlacementState.Tool.Drone: name = CSED_PlacementState.activeDrone != null ? "ドローン(巡回ポイントを足している。Enter / Escで確定)" : "ドローン(最初の巡回ポイントをクリック)"; break;
             case CSED_PlacementState.Tool.Laser: name = CSED_PlacementState.activeLaser != null ? "レーザー(棒の向きを決める。クリックで確定 / Y・Zで回す軸を切り替え / Escで標準の向きに戻す)" : (CSED_PlacementState.hasPendingStart ? "レーザー(終点をクリック。Escで取り消し)" : "レーザー(始点をクリック)"); break;
-            case CSED_PlacementState.Tool.Light: name = CSED_PlacementState.activeLight != null ? "ライト(経路の点を足している。Enter / Escで確定)" : "ライト(最初の経路の点をクリック)"; break;
+            case CSED_PlacementState.Tool.Light: name = CSED_PlacementState.activeLight != null ? "セキュリティーライト(経路の点を足している。Enter / Escで確定)" : "セキュリティーライト(最初の経路の点をクリック)"; break;
             case CSED_PlacementState.Tool.Camera: name = CSED_PlacementState.activeCamera != null ? "カメラ(床をクリックして視線の点を足す。Enter / Escで確定)" : "カメラ(取り付ける壁をクリック)"; break;
             case CSED_PlacementState.Tool.EditRoute: name = "調整(点をドラッグ=動かす / 選んだルートの「+」をクリック=点を足す / Ctrl+クリック=点を消す。青=警察 / 紫=ドローン)"; break;
-            default: name = "消す(置いた物をクリック。青=警察 / 橙=悪人 / 紫=ドローン)"; break;
+            default: name = "削除(置いた物をクリック。青=警察 / 橙=悪人 / 紫=ドローン)"; break;
         }
 
         Handles.BeginGUI();
-        GUI.Label(new Rect(12.0f, 8.0f, 900.0f, 22.0f), $"配置: {name}  /  左クリック: {(tool == CSED_PlacementState.Tool.Delete ? "消す" : (tool == CSED_PlacementState.Tool.EditRoute ? "直す" : "置く"))}  /  Esc: 取り消し・道具を外す", EditorStyles.boldLabel);
+        GUI.Label(new Rect(12.0f, 8.0f, 900.0f, 22.0f), $"配置: {name}  /  左クリック: {(tool == CSED_PlacementState.Tool.Delete ? "削除" : (tool == CSED_PlacementState.Tool.EditRoute ? "直す" : "置く"))}  /  Esc: 取り消し・道具を外す", EditorStyles.boldLabel);
         Handles.EndGUI();
     }
 
@@ -467,12 +459,6 @@ public static class CSED_PlacementSceneGUI
         {
             case CSED_PlacementState.Tool.SaObject:
                 DrawSaObjectPreview(hit.point);
-                break;
-            case CSED_PlacementState.Tool.HidePoint:
-                DrawReachPreview(hit.point, hit.point, hit.point.y - CSED_PlacementState.reachDown);
-                break;
-            case CSED_PlacementState.Tool.TrafficLight:
-                Handles.DrawWireCube(hit.point + Vector3.up * 4.0f, new Vector3(0.4f, 8.0f, 0.4f));
                 break;
             case CSED_PlacementState.Tool.Grapple:
                 Handles.DrawWireDisc(hit.point, Vector3.up, 0.4f);
@@ -530,16 +516,17 @@ public static class CSED_PlacementSceneGUI
         Handles.DrawWireCube(center, size);
     }
 
-    // 悪人の出現点の予告(地面から浮かせる高さの線と、置かれる犯罪完遂エリア)を描く
+    // 悪人の出現点の予告(地面から浮かせる高さの線と、置かれる区域)を描く
     private static void DrawVillainPreview(Vector3 ground)
     {
         Vector3 top = ground + Vector3.up * CSED_PlacementState.villainHeight;
         Handles.DrawDottedLine(ground, top, 4.0f);
         Handles.DrawWireDisc(top, Vector3.up, 1.5f);
-        int area = CSED_PlacementState.villainAreaAuto ? CSED_FieldMultiLayoutGenerator.GetVillainSector(ground) : CSED_PlacementState.villainArea;
+        int area = CSED_PlacementState.villainAreaAuto ? CSED_PlacementVillainArea.GetArea(ground) : CSED_PlacementState.villainArea;
+        if (area == 0) area = CSED_PlacementState.villainArea;
         float nearest = CSED_PlacementOverlay.GetNearestDistance(CSED_PlacementOverlay.Kind.Villain, ground);
         string nearestText = nearest < 0.0f ? "-" : $"{nearest:F0}m";
-        Handles.Label(top + Vector3.up * 1.0f, $"CrimeArea_0{area}\n最寄りの悪人まで {nearestText}");
+        Handles.Label(top + Vector3.up * 1.0f, $"{CSED_PlacementVillainArea.GetName(area)}\n最寄りの悪人まで {nearestText}");
     }
 
     // 巡回ポイントの親の、最後のポイントから、次に置く点までの線(周回する物は、最初の点へ戻る線も)を描く

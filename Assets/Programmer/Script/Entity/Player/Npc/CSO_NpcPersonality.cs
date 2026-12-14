@@ -48,7 +48,7 @@ public class CSO_NpcPersonality : ScriptableObject
     [SerializeField][Range(0f, 1f)] private float _attackMissChance = 0f; // 攻撃の向きがずれる確率(弱さの表現)
     [SerializeField][Range(0f, 1f)] private float _fleeHpRatio = 0.3f;    // HPがこの割合以下なら、逃げるのを優先する
     [SerializeField] private bool _skipsLateCrimes = false;   // 向かっても犯罪の完遂に間に合わない悪人には向かわない
-    [SerializeField] private bool _usesSprint = true;         // 遠い目標へはダッシュ・スプリントで向かう
+    [SerializeField] private bool _usesSprint = true;         // 遠い目標へは走って向かう(falseなら常に歩く)
 
     [Header("必殺技")]
     [SerializeField][Min(1)] private int _specialMinTargets = 2;   // 範囲内にこの人数以上いたら必殺技を使う

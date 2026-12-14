@@ -28,7 +28,7 @@ using UnityEngine.InputSystem;
  * ・体の向き(仕様書「カメラについて」は「カメラを左右に回すとキャラの向きも変わる」だったが、手触りの調整で変更)
  *   カメラを回しただけでは体は回らない。移動キーを押している間だけ、進む方向(カメラから見た入力の方向)へ_rotationSpeedで回る
  *   移動は押した方向へすぐ始まり、体の向きは回りながら追いつく(以前のように「向き終わるまで動かない」ことはない)
- *   例外: エイムアシスト中は攻撃する相手の方、ダッシュ中はダッシュの方向、NPCは止まっている間も指定された向きへ回る
+ *   例外: エイムアシスト中は攻撃する相手の方、NPCは止まっている間も指定された向きへ回る
  *   体の向きとカメラの向きがずれるため、警戒UI(CS_PoliceDetectionController)の方向の基準には、プレイヤー本体ではなく
  *   「位置はプレイヤー、向きはカメラの左右の向き」の基準(_viewDirectionAnchor)を渡す(画面の上 = カメラの正面になる)
  *   3. LateUpdate   : カメラをプレイヤーの周りに配置する
@@ -39,7 +39,7 @@ using UnityEngine.InputSystem;
  * ・SAモーション(CS_PlayerHide): SAで飛んでいる間(isHiding)は、Fly/Lungeの残り時間とは別の、SA専用の速度(_saVelocity)をRigidbodyに入れて動く
  *   BeginSAMotion(始める)・SetSAVelocity(毎物理フレーム速度を決める)・EndSAMotion(終える。専用の速度をクリアして、終わった時の速度を渡す)
  *   終わった時の速度の水平は空中の勢い(_airMomentum)になる。勢いがある間は、水平の速度が入力の移動速度へ_airControlAccelで近づき、SAポイントごとの減速率(_airMomentumDrag。毎秒e^(-減速率)の割合)で弱まる
- *   勢いは着地・ダッシュ・踏み込み・倒れる・スタンで0になる。勢いが0の間・SAを使わない時の動きは今まで通り
+ *   勢いは着地・踏み込み・倒れる・スタンで0になる。勢いが0の間・SAを使わない時の動きは今まで通り
  * ・死亡中(CS_PlayerHealth.isDead)は移動・攻撃を行わない(canActで判定)
  * ・スタート時のカメラの演出(CS_PlayerIntroCamera。付いていなければ演出しない): 自分のプレイヤーとして操作を始めた時に流す
  *   演出中は動けず(canAct)、視点も操作できない。カメラの位置は演出が決める(UpdateCameraTransform)
@@ -66,15 +66,11 @@ using UnityEngine.InputSystem;
  *   入力はUpdateで拾って予約し、実際に飛ぶ処理はFixedUpdate側のMove()の後に行う
  *   (Move()は毎回、現在のY速度を保ったまま水平方向だけを書き換えるため、
  *    ジャンプの初速はMove()より後に適用しないと上書きされてしまう)
- * ・ダッシュ(ブリンク)
- *   クールタイム中でなければダッシュボタンで発動。移動入力があればその方向、
- *   無ければ現在向いている方向へ、CS_PlayerStats.dashSpeedで一定時間だけ直進する
- *   （「慣性は少なめできびきび動く」という要望に合わせ、通常のMove()は行わず
- *    速度を直接指定している）。攻撃・必殺技とは排他制御しておらず、いつでも出せる
- * ・スプリント(ZZZのような「ブリンク後、ボタンを押し続けている間だけ速くなる」挙動)
- *   ダッシュ(ブリンク)が終わった後、ダッシュボタンを押し続けている間はCS_PlayerStats.sprintSpeedで移動する
- *   (moveSpeedより速く、dashSpeedより遅い想定)。クールタイムとは無関係で、ボタンを離すと通常速度に戻る
+ * ・走り/歩き(仕様書「プレイヤー」の操作: 移動/ダッシュ。ダッシュ=走り)
+ *   普段は走り(CS_PlayerStats.sprintSpeed)。キーボードはCtrl(歩きボタン)を押している間だけ歩き(moveSpeed)
+ *   ゲームパッドはLスティックを倒した量が_walkStickThreshold未満の間は歩き
  *   移動そのものの仕組みはMove()を共用し、参照する速度だけが変わる
+ * ・SA(Shift/RT): 飛べるハイドポイントがあれば飛ぶ(CS_PlayerHide)。ブリンクは仕様から無くなったので削除した
  * ・playerNumber(0〜3)
  *   CS_PlayerSpawnerが、スポーンする直前にAssignPlayerNumber()で割り当てる(NetworkVariableなのでスポーン時に全員へ同期される)
  *   HP UI(CS_PlayerHpUI)など、「何番目のプレイヤーか」で表示先を決める仕組みが使う
@@ -91,11 +87,11 @@ using UnityEngine.InputSystem;
  * ・落下の保険(Issue #290): 操作しているプレイヤーがy = _fallResetHeightより下に落ちたら、スポーンした位置へ戻す
  *   (床の読み込みより先に落ち始めた時などに、落ち続けないようにする。位置はNetworkTransformのTeleportで全員へ反映する)
  * ・ハイド(CS_PlayerHide。付いていなければ使わない)
- *   飛べるハイドポイントがある時のダッシュボタンは、ダッシュの代わりにハイドポイントへ飛ぶ(TryBeginHide)
- *   SAで飛んでいる間は、ダッシュ・スプリント・通常の移動をしない。ジャンプボタンで飛ぶのをやめてジャンプする
+ *   飛べるハイドポイントがある時にSAボタンを押すと、ハイドポイントへ飛ぶ(TryBeginHide)
+ *   SAで飛んでいる間は、走り・通常の移動をしない。ジャンプボタンで飛ぶのをやめてジャンプする
  *   着いた後は普通の状態に戻る(歩ける・ジャンプできる。Issue #381)
  * ・通常攻撃の動けない時間(isAttackLocked。CS_PlayerAttackのメモに時間の図がある)は、
- *   移動の入力を0にし、ダッシュ・SA・スプリント・ジャンプを受け付けない(落下とエイムアシストの踏み込みはそのまま)
+ *   移動の入力を0にし、SA・ジャンプを受け付けない(落下とエイムアシストの踏み込みはそのまま)
  *   飛ぶ時は高さも含めてまっすぐ進む(Fly)。張り付いている間は速度を0にする(重力はCS_PlayerHideが切る)
  */
 // ========================================
@@ -134,16 +130,15 @@ public class CS_Player : NetworkBehaviour
     [SerializeField][Min(0f)] private float _maxFallSpeed = 55f;           // 終端速度(m/秒)。落ちるほど空気の抵抗で加速が弱まり、この速さに近づく(現実の人は約55m/秒)。0なら上限なし
     [SerializeField][Min(0f)] private float _continuousFallSpeed = 20f;    // これより速く落ちている間は、当たり判定を連続で調べる(速すぎて薄い床をすり抜けないように)
 
-    [Header("ダッシュ")]
-    [SerializeField] private float _dashDuration = 0.2f;    // ダッシュが続く時間(秒)
-    [SerializeField] private float _dashCooldown = 0.8f;    // 次に出せるようになるまでの時間(秒)
+    [Header("走り/歩き")]
+    [SerializeField][Range(0f, 1f)] private float _walkStickThreshold = 0.6f;   // スティックをこの量より浅く倒している間は歩く(キーボードの移動は常に1なので走る)
 
     [Header("SE")]
     [SerializeField][Min(0.1f)] private float _footstepDistance = 4.4f;   // 足音を鳴らす、歩いた距離の間隔(m)
     [SerializeField][Min(0.1f)] private float _runFootstepDistance = 3.8f;    // 走っている時の、足音を鳴らす距離の間隔(m)
     [SerializeField][Min(1f)] private float _runFootstepSpeedRate = 1.1f;    // 歩く速さのこの倍率より速く動いていたら、走っているとみなす
     [SerializeField][Min(0f)] private float _landingMinAirTime = 0.25f;   // これ以上空中にいてから着地した時だけ、着地音を鳴らす(秒)
-    [SerializeField] private bool _playSprintSe = false;   // スプリントに入った瞬間にダッシュのSE(PlayerDash)を鳴らすか(ブリンクの音と二重になるため既定オフ)
+    [SerializeField] private bool _playSprintSe = false;   // 歩きから走りに変わった瞬間にダッシュのSE(PlayerDash)を鳴らすか
     [SerializeField] private bool _playFallWindSe = true;                  // 落下して重力で加速している間、風切り音(PlayerFallWind)をループで鳴らすか
     [SerializeField][Min(0f)] private float _fallWindStartSpeed = 6f;      // この速さ(m/秒。下向き)を超えて落ちると、風切り音が鳴り始める
     [SerializeField][Min(0.1f)] private float _fallWindFullSpeed = 20f;    // この速さで落ちている時に、風切り音が最大の大きさ・高さになる
@@ -199,7 +194,7 @@ public class CS_Player : NetworkBehaviour
     private CapsuleCollider _collider;
     private CS_PlayerHealth _health;
     private CS_PlayerStats _stats;
-    private CS_PlayerStun _stun;    // スタン(パリーされた時など)。付いていなければスタンしない
+    private CS_PlayerStun _stun;    // スタン(テーザーが当たった時など)。付いていなければスタンしない
     private CS_PlayerHide _hide;    // SA(ハイドポイントへ飛ぶ)。付いていなければSAしない
     private CS_PlayerRideSAPoint _ride;   // 動く足場に乗る処理。付いていれば、足場が運んだ速度を加速の計算から除く
     private CS_PlayerIntroCamera _introCamera;    // スタート時のカメラの演出。付いていなければ演出しない
@@ -216,7 +211,8 @@ public class CS_Player : NetworkBehaviour
     private CS_PlayerButton _attackButton;
     private CS_PlayerButton _jumpButton;
     private CS_PlayerButton _specialButton;
-    private CS_PlayerButton _dashButton;        // ダッシュボタン
+    private CS_PlayerButton _saButton;          // SAボタン(Shift/RT)
+    private CS_PlayerButton _walkButton;        // 歩きボタン(Ctrl。押している間だけ歩く)
     private CS_PlayerButton _useItemButton;     // アイテム使用ボタン(CS_PlayerItemSlotが使う)
     private CS_PlayerButton _scanButton;        // スキャンボタン(CS_PlayerScanが使う)
 
@@ -239,10 +235,6 @@ public class CS_Player : NetworkBehaviour
     private float _yaw;
     private float _pitch = 11f;
 
-    private bool _isDashing;
-    private float _dashElapsed;
-    private float _dashCooldownRemaining;
-    private Vector3 _dashDirection;
     private bool _hasMovementSeBaseline;    // 足音・着地音の前の状態を覚えたか
     private Vector3 _lastSePosition;        // 足音の距離を数える、前のフレームの位置
     private bool _wasGroundedForSe;         // 前のフレームで接地していたか(着地音用)
@@ -254,7 +246,7 @@ public class CS_Player : NetworkBehaviour
     private float _fallWindBaseVolume = 1f;     // データベースの音量
     private float _fallWindLevel;               // 今の大きさの割合(0〜1)
     private AudioLowPassFilter _fallWindFilter; // 風切り音の明るさを変えるフィルター
-    private bool _isSprinting;      // ダッシュ後、ダッシュボタンを押し続けている間か
+    private bool _isSprinting;      // 走っているか(歩きボタン・スティックを浅く倒している間はfalse)
 
     private Transform _viewDirectionAnchor;     // 位置はプレイヤー、向きはカメラの左右の向き。警戒UIの方向の基準(自分のプレイヤーのみ)
 
@@ -264,17 +256,17 @@ public class CS_Player : NetworkBehaviour
     private float _lungeRemaining;  // 踏み込みの残り時間(秒)
     private bool _isLungeVertical;  // 踏み込みが高さも含めて進むか(Fly)。falseなら水平だけ進む(Lunge)
     private Vector3 _saVelocity;    // SAで飛んでいる間の専用の速度(CS_PlayerHideが毎物理フレーム決める。Fly/Lungeの残り時間は使わない)
-    private Vector3 _airMomentum;   // SAで放した後に残す水平の勢い(m/秒)。入力の速度へ近づく。着地・ダッシュ・踏み込み・倒れる・スタンで0になる(EndSAMotion)
+    private Vector3 _airMomentum;   // SAで放した後に残す水平の勢い(m/秒)。入力の速度へ近づく。着地・踏み込み・倒れる・スタンで0になる(EndSAMotion)
     private float _airMomentumDrag;    // 空中の勢いの減速率(毎秒e^(-減速率)の割合で弱める)。SAで放す時に渡され、勢いが0になれば0に戻る(EndSAMotion)
 
     public bool isControlled => _isControlled;          // このプレイヤーを自分(このマシン)が操作しているか(NPCはサーバーでtrue)
     public bool canAct => _isControlled && !_isCarried && !_health.isDead && !isStunned && !isPlayingIntro && !CS_PlayerIntroCamera.isMatchHeld && !CS_GameStartGate.isHeld;   // 移動・攻撃してよいか(CS_PlayerAttackも参照)
     public bool isPlayingIntro => _introCamera != null && _introCamera.isPlaying;   // スタート時のカメラの演出中か(自分のプレイヤーのみ。この間は動けない)
     public float viewPitch => _pitch;   // 視点の上下の角度(度)
-    public bool isStunned => _stun != null && _stun.isStunned;   // スタン中か(パリーされた時など。死亡中と同じく行動できない)
+    public bool isStunned => _stun != null && _stun.isStunned;   // スタン中か(テーザーが当たった時など。死亡中と同じく行動できない)
     public bool isHiding => _hide != null && _hide.isHiding;     // SAでハイドポイントへ飛んでいる最中か(操作しているマシンでだけ正しい)
-    public bool isAttackLocked => _attack != null && _attack.isActionLocked;   // 通常攻撃の動けない時間か(この間は移動・ダッシュ・SA・ジャンプをしない)
-    public bool isMovingByInput => _moveInput != Vector2.zero || _isDashing || isHiding;   // 移動・ダッシュ・SAで動こうとしているか(CS_PlayerAttackが、コンボを終えるのに使う)
+    public bool isAttackLocked => _attack != null && _attack.isActionLocked;   // 通常攻撃の動けない時間か(この間は移動・SA・ジャンプをしない)
+    public bool isMovingByInput => _moveInput != Vector2.zero || isHiding;   // 移動・SAで動こうとしているか(CS_PlayerAttackが、コンボを終えるのに使う)
     public bool isNpc => _isNpc.Value;                  // NPCか(全クライアントで分かる)
     // 自分の画面のプレイヤー(このマシンで人が操作しているプレイヤー)か。HUD・ミニマップの中心などに使う
     // NPCはホストではIsOwnerがtrueになるため、IsOwnerではなくこちらを使う
@@ -284,13 +276,11 @@ public class CS_Player : NetworkBehaviour
     public CS_PlayerButton specialAction => _specialButton; // 必殺技ボタン(CS_PlayerSpecialAttackが使う)
     // 必殺技コード(RT+LT)のLT側が押されているか(CS_PlayerAttackが、RT+LT同時押し時に攻撃を誤発動させないため参照する)
     public bool isSpecialModifierHeld => _specialModifierAction != null && _specialModifierAction.IsPressed();
-    public CS_PlayerButton dashAction => _dashButton;       // ダッシュボタン
-    public float dashDuration => _dashDuration;         // ダッシュが続く時間(秒、見た目のモーション速度合わせに使う)
+    public CS_PlayerButton saAction => _saButton;           // SAボタン(オープニングのSAの合図にも使う)
     public CS_PlayerButton useItemAction => _useItemButton; // アイテム使用ボタン(CS_PlayerItemSlotが使う)
     public CS_PlayerButton scanAction => _scanButton;       // スキャンボタン(CS_PlayerScanが使う)
     public bool isGrounded => IsGrounded();             // 接地しているか(全クライアントで判定できる。見た目用にも使う)
-    public bool isSprinting => _isSprinting;            // ダッシュ後、ボタンを押し続けて速くなっているか(見た目用)
-    public bool isDashing => _isDashing;                // ダッシュ(ブリンク)で高速移動している最中か(見た目用。操作しているマシンでだけ正しい)
+    public bool isSprinting => _isSprinting;            // 走っているか(見た目用。操作しているマシンでだけ正しい)
     public int playerNumber => _playerNumber.Value;     // 何番目のプレイヤーか(0〜3。HP UIなど画面上の表示先を決めるのに使う)
     public Camera playerCamera => _cameraTransform != null ? _cameraTransform.GetComponent<Camera>() : null;   // このプレイヤーのカメラ(他人のプレイヤーでは無効化されている)
     public float viewYaw => _yaw;                       // カメラの左右の向き(度)。エイムアシストが「狙っている方向」として使う
@@ -330,7 +320,6 @@ public class CS_Player : NetworkBehaviour
 
     // 操作しているクライアントでだけ発生する。見た目(CS_PlayerVisual)など、ゲームロジックの外から購読する
     public event Action onJumped;
-    public event Action onDashStarted;
 
     private void Awake()
     {
@@ -425,7 +414,7 @@ public class CS_Player : NetworkBehaviour
 
         ReadInput();
 
-        // 通常攻撃の動けない時間は、移動・ダッシュ・SA・スプリント・ジャンプをしない(その間に押した分は捨てる)
+        // 通常攻撃の動けない時間は、移動・SA・ジャンプをしない(その間に押した分は捨てる)
         // 移動の入力を0にするのは攻撃の間だけ(スタン中も0にすると、スタンのコマンド入力ができなくなるため)
         bool canMove = canAct && !isAttackLocked;
         if (isAttackLocked)
@@ -434,7 +423,7 @@ public class CS_Player : NetworkBehaviour
             _jumpRequested = false;   // 攻撃の直前に押したジャンプも、攻撃の間に出ないように捨てる
         }
 
-        // ジャンプ・ダッシュは死亡中に予約されても復帰後に発動しないよう、ここでもcanActを見る
+        // ジャンプ・SAは死亡中に予約されても復帰後に発動しないよう、ここでもcanActを見る
         if (canMove && _jumpButton.WasPressedThisFrame())
         {
             // SAで飛んでいる途中なら、飛ぶのをやめてからジャンプする
@@ -443,24 +432,18 @@ public class CS_Player : NetworkBehaviour
             _jumpRequestTime = Time.time;
         }
 
-        // 飛べるハイドポイントがあれば、ダッシュの代わりにそこへ飛ぶ(クールタイム中でも飛べる)
-        if (canMove && _dashButton.WasPressedThisFrame())
+        // 飛べるハイドポイントがあればそこへ飛ぶ。LT+RT(必殺技)のRTではSAしない
+        if (canMove && _saButton.WasPressedThisFrame() && !isSpecialModifierHeld && _hide != null)
         {
-            if (_hide != null && _hide.TryBeginHide())
-            {
-                _isDashing = false;
-            }
-            else if (!isHiding && !_isDashing && _dashCooldownRemaining <= 0f)
-            {
-                StartDash();
-            }
+            _hide.TryBeginHide();
         }
 
-        // ダッシュ中でない間にダッシュボタンを押し続けていればスプリント(ZZZのような挙動。クールタイムとは無関係)
+        // 普段は走り。歩きボタンを押している間・スティックを浅く倒している間は歩く
         bool wasSprinting = _isSprinting;
-        _isSprinting = canMove && !isHiding && !_isDashing && _dashButton.IsPressed();
+        bool isWalking = _walkButton.IsPressed() || (_moveInput != Vector2.zero && _moveInput.magnitude < _walkStickThreshold);
+        _isSprinting = canMove && !isHiding && !isWalking;
 
-        // スプリントに入った瞬間(ブリンクのあとも押し続けて、速く走り始めた時)
+        // 歩きから走りに変わった瞬間
         if (_playSprintSe && _isSprinting && !wasSprinting)
         {
             CS_NetworkSoundPlayer.instance?.PlaySeForEveryone(CSE_SeId.PlayerDash, transform.position);
@@ -478,7 +461,6 @@ public class CS_Player : NetworkBehaviour
         // 死亡中・スタン中は操作を受け付けず、その時の勢いで滑り続けないよう水平方向を止める(落下は残す)
         if (_health.isDead || isStunned)
         {
-            _isDashing = false;
             _jumpRequested = false;
             _lungeRemaining = 0f;
             _airMomentum = Vector3.zero;
@@ -486,21 +468,12 @@ public class CS_Player : NetworkBehaviour
             return;
         }
 
-        if (_dashCooldownRemaining > 0f)
-        {
-            _dashCooldownRemaining -= Time.fixedDeltaTime;
-        }
-
         UpdateGrounded();
 
         // 体の向きを更新する(移動している方向へ向く。カメラを回しただけでは回らない)
         UpdateFacing();
 
-        if (_isDashing)
-        {
-            UpdateDash();
-        }
-        else if (_lungeRemaining > 0f)
+        if (_lungeRemaining > 0f)
         {
             UpdateLunge();
         }
@@ -624,12 +597,11 @@ public class CS_Player : NetworkBehaviour
         _lookInputHoldRemaining = 0f;
     }
 
-    // 運ばれている状態にする・戻す(CS_PlayerTowerCarryが使う)。運ばれている間は移動・攻撃・ジャンプ・ダッシュをしない
-    // 戻した時は、ダッシュ・踏み込み・空中の勢い・ジャンプの予約を消し、速度0から動き出す
+    // 運ばれている状態にする・戻す(CS_PlayerTowerCarryが使う)。運ばれている間は移動・攻撃・ジャンプ・SAをしない
+    // 戻した時は、踏み込み・空中の勢い・ジャンプの予約を消し、速度0から動き出す
     public void SetCarried(bool carried)
     {
         _isCarried = carried;
-        _isDashing = false;
         _isSprinting = false;
         _lungeRemaining = 0f;
         _airMomentum = Vector3.zero;
@@ -637,7 +609,7 @@ public class CS_Player : NetworkBehaviour
         _hasCameraPivotY = false;   // カメラは今の位置からすぐ追う
     }
 
-    // 指定した方向へ短く踏み込む(攻撃が届く距離まで詰める)。ダッシュを始めると打ち切られる
+    // 指定した方向へ短く踏み込む(攻撃が届く距離まで詰める)
     public void Lunge(Vector3 direction, float distance, float duration)
     {
         direction.y = 0f;
@@ -649,7 +621,7 @@ public class CS_Player : NetworkBehaviour
         _airMomentum = Vector3.zero;
     }
 
-    // 指定した方向へ、高さも含めてまっすぐ進む(ハイドポイントへ飛ぶ時に使う)。ダッシュを始めると打ち切られる
+    // 指定した方向へ、高さも含めてまっすぐ進む(ハイドポイントへ飛ぶ時に使う)
     public void Fly(Vector3 direction, float distance, float duration)
     {
         if (direction.sqrMagnitude < 0.0001f || distance <= 0f || duration <= 0f) return;
@@ -868,7 +840,6 @@ public class CS_Player : NetworkBehaviour
     // 指定した位置・向きへその場で移す(勢いは消す)。オープニング(CS_PlayerOpening)・落ちた時の戻しで使う
     public void TeleportTo(Vector3 position, Quaternion rotation)
     {
-        _isDashing = false;
         _jumpRequested = false;
         _lungeRemaining = 0f;
         _rigidbody.linearVelocity = Vector3.zero;
@@ -922,7 +893,8 @@ public class CS_Player : NetworkBehaviour
         _attackButton = _npcInput.attack;
         _jumpButton = _npcInput.jump;
         _specialButton = _npcInput.special;
-        _dashButton = _npcInput.dash;
+        _saButton = _npcInput.sa;
+        _walkButton = _npcInput.walk;
         _useItemButton = _npcInput.useItem;
         _scanButton = _npcInput.scan;
 
@@ -980,8 +952,6 @@ public class CS_Player : NetworkBehaviour
         _isControlled = false;
         _moveInput = Vector2.zero;
         _jumpRequested = false;
-        _isDashing = false;
-        _dashCooldownRemaining = 0f;
         _isSprinting = false;
         _lungeRemaining = 0f;
         _hasAimFacing = false;
@@ -1038,7 +1008,8 @@ public class CS_Player : NetworkBehaviour
         _attackButton = new CS_PlayerButton(player.Attack);
         _jumpButton = new CS_PlayerButton(player.Jump);
         _specialButton = new CS_PlayerButton(player.Special);
-        _dashButton = new CS_PlayerButton(player.Dash);
+        _saButton = new CS_PlayerButton(player.SA);
+        _walkButton = new CS_PlayerButton(player.Walk);
         _useItemButton = new CS_PlayerButton(player.UseItem);
         _scanButton = new CS_PlayerButton(player.Scan);
     }
@@ -1053,7 +1024,8 @@ public class CS_Player : NetworkBehaviour
         _attackButton = null;
         _jumpButton = null;
         _specialButton = null;
-        _dashButton = null;
+        _saButton = null;
+        _walkButton = null;
         _useItemButton = null;
         _scanButton = null;
     }
@@ -1179,7 +1151,6 @@ public class CS_Player : NetworkBehaviour
 
     // 体の向きを更新する
     // ・エイムアシスト中(SetAimFacing): 攻撃する相手の方を向いたまま
-    // ・ダッシュ中: ダッシュの方向へ
     // ・移動入力がある間: 進む方向(カメラから見た入力の方向)へ徐々に回る
     // ・移動入力が無い間: 人はそのまま(カメラを回しても体は回らない)。NPCは指定された向き(yaw)へ回る
     //   (NPCは止まって相手の方を向く動きに、向きの指定を使っているため)
@@ -1192,11 +1163,7 @@ public class CS_Player : NetworkBehaviour
         }
 
         Vector3 direction;
-        if (_isDashing)
-        {
-            direction = _dashDirection;
-        }
-        else if (_moveInput != Vector2.zero)
+        if (_moveInput != Vector2.zero)
         {
             direction = GetMoveDirection();
         }
@@ -1370,46 +1337,6 @@ public class CS_Player : NetworkBehaviour
         // 着地している(跳び上がっている途中でない)間は、猶予の基準の時刻を更新し、また跳べるようにする
         _lastGroundedTime = Time.time;
         _hasJumpedSinceGrounded = false;
-    }
-
-    // ダッシュを開始する(方向をこの時点で決めて固定する)
-    private void StartDash()
-    {
-        _isDashing = true;
-        _airMomentum = Vector3.zero;
-        _lungeRemaining = 0f;   // ダッシュ(回避)を優先し、エイムアシストの踏み込みは打ち切る
-        _dashElapsed = 0f;
-        _dashCooldownRemaining = _dashCooldown;
-        _dashDirection = CalculateDashDirection();
-        onDashStarted?.Invoke();
-        CS_NetworkSoundPlayer.instance?.PlaySeForEveryone(CSE_SeId.PlayerBlink, transform.position);   // Shiftを押した瞬間のブリンク回避
-    }
-
-    // 移動入力があればその方向、無ければ現在向いている方向をダッシュ方向にする
-    private Vector3 CalculateDashDirection()
-    {
-        if (_moveInput != Vector2.zero)
-        {
-            Quaternion cameraYaw = Quaternion.Euler(0f, _yaw, 0f);
-            return (cameraYaw * new Vector3(_moveInput.x, 0f, _moveInput.y)).normalized;
-        }
-
-        return _rigidbody.rotation * Vector3.forward;
-    }
-
-    // ダッシュ方向へ一定時間だけ直進する(垂直速度はそのまま)
-    private void UpdateDash()
-    {
-        _dashElapsed += Time.fixedDeltaTime;
-
-        Vector3 velocity = _rigidbody.linearVelocity;
-        Vector3 horizontal = _dashDirection * _stats.dashSpeed;
-        _rigidbody.linearVelocity = new Vector3(horizontal.x, velocity.y, horizontal.z);
-
-        if (_dashElapsed >= _dashDuration)
-        {
-            _isDashing = false;
-        }
     }
 
     // カプセルの底から下方向にレイを飛ばして接地しているか調べる

@@ -29,8 +29,8 @@ using UnityEngine;
  *   3. Player.prefabのModelのAnimatorに、作り直したControllerを設定する
  * ・表で空(null)の動作
  *   待機は仮の立ちポーズ(Munnki_TPose.anim)を使う
- *   それ以外(ダッシュ・被弾・死亡など)は状態を作らない(その間は移動のアニメーションのまま)
- * ・攻撃・必殺技・ダッシュ・パリー・奇襲は、ゲーム側の時間(CSO_AttackDataのDurationなど)に収まるよう再生速度を決める
+ *   それ以外(被弾など)は状態を作らない(その間は移動のアニメーションのまま)
+ * ・攻撃・必殺技・奇襲は、ゲーム側の時間(CSO_AttackDataのDurationなど)に収まるよう再生速度を決める
  *   モーションの前後に余計な動きがある場合は、表のstart / end(0〜1)で使う範囲を切り出す
  * ・当たる瞬間を合わせる(表のimpact。モーションの中で当たる瞬間の位置、0〜1。負の値なら合わせない)
  *   通常攻撃・必殺技: 当たる瞬間が、ゲーム側の判定が出る時間(Hit Delay)ちょうどに来るよう、再生速度と使う範囲を計算し直す
@@ -93,8 +93,6 @@ public static class CSED_PlayerAnimatorBuilder
     private static readonly Motion _jumpAir = new Motion { file = "Jumping", clipName = "JumpAir", start = 22f / 57f, end = 31f / 57f };
     private static readonly Motion _jumpLand = new Motion { file = "Jumping", clipName = "JumpLand", start = 33f / 57f, end = 51f / 57f };
 
-    private static readonly Motion _dash = null;    // ダッシュ(まだ無い)
-
     // 通常攻撃の各段(5段コンボの4・5段目は先頭から使い回す。CS_PlayerVisualのAttack Motion Countもこの数に合わせる)
     // impactは当たる瞬間(Attack1: 27/69フレーム、Attack2: 37/89、Attack3: 53/98)
     private static readonly Motion[] _attacks =
@@ -105,13 +103,11 @@ public static class CSED_PlayerAnimatorBuilder
     };
 
     private static readonly Motion _special = new Motion { file = "SpecialAttack", clipName = "Special", impact = 33f / 95f };
-    private static readonly Motion _parry = new Motion { file = "parry", clipName = "Parry" };
     // 奇襲: 沈み込んで(〜25フレーム)から伸び上がってアッパー(32フレーム)、戻り(〜68フレーム)。その後の立ち止まりは使わない
     private static readonly Motion _ambush = new Motion { file = "Surprise Uppercut", clipName = "Ambush", end = 68f / 105f, impact = 32f / 105f };
     private static readonly Motion _hit = null;     // 被弾(まだ無い)
     private static readonly Motion _death = new Motion { file = "defense", clipName = "Death" };    // 死亡(最後の姿勢のまま、復活するまで止まる)
 
-    private const float _parryDuration = 0.6f;      // パリー(反撃)のモーションの長さ(秒。CS_PlayerParryの無敵時間と同じくらい)
     private const float _landInterruptSpeed = 0.3f; // 着地した時、Speedがこれより大きければ(移動していれば)すぐ移動のアニメーションへ戻る
 
     private static float _ambushImpactTime;         // 奇襲のクリップの頭から当たる瞬間までの秒数(CS_PlayerVisualへ書き込む)
@@ -141,7 +137,7 @@ public static class CSED_PlayerAnimatorBuilder
 
     private static List<Motion> CollectMotions()
     {
-        List<Motion> motions = new List<Motion> { _idle, _walk, _run, _jumpStart, _jumpAir, _jumpLand, _dash, _special, _parry, _ambush, _hit, _death };
+        List<Motion> motions = new List<Motion> { _idle, _walk, _run, _jumpStart, _jumpAir, _jumpLand, _special, _ambush, _hit, _death };
         motions.AddRange(_attacks);
         motions.RemoveAll(motion => motion == null);
         return motions;
@@ -318,7 +314,6 @@ public static class CSED_PlayerAnimatorBuilder
     private static AnimatorController CreateController()
     {
         GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(_prefabPath);
-        CS_Player player = prefab.GetComponent<CS_Player>();
         CS_PlayerAttack attack = prefab.GetComponent<CS_PlayerAttack>();
         CS_PlayerSpecialAttack special = prefab.GetComponent<CS_PlayerSpecialAttack>();
         IReadOnlyList<CSO_AttackData> steps = attack != null ? attack.attackSteps : null;
@@ -336,7 +331,6 @@ public static class CSED_PlayerAnimatorBuilder
         machine.defaultState = locomotion;
 
         AddJump(machine, locomotion, sprint);
-        AddAction(machine, locomotion, _dash, CS_PlayerAnimatorParams.dash, player != null ? player.dashDuration : 0f, null);
 
         for (int i = 0; i < _attacks.Length; i++)
         {
@@ -350,7 +344,6 @@ public static class CSED_PlayerAnimatorBuilder
         }
 
         AddAction(machine, locomotion, _special, CS_PlayerAnimatorParams.special, special != null && special.specialAttackData != null ? special.specialAttackData.duration : 0f, null);
-        AddAction(machine, locomotion, _parry, CS_PlayerAnimatorParams.parry, _parryDuration, null);
         AddAmbush(machine, locomotion);
         AddAction(machine, locomotion, _hit, CS_PlayerAnimatorParams.hit, 0f, null);
         AddDeath(machine, locomotion);
@@ -392,11 +385,9 @@ public static class CSED_PlayerAnimatorBuilder
         controller.AddParameter(CS_PlayerAnimatorParams.dead, AnimatorControllerParameterType.Bool);
         controller.AddParameter(CS_PlayerAnimatorParams.sprint, AnimatorControllerParameterType.Bool);
         controller.AddParameter(CS_PlayerAnimatorParams.jump, AnimatorControllerParameterType.Trigger);
-        controller.AddParameter(CS_PlayerAnimatorParams.dash, AnimatorControllerParameterType.Trigger);
         controller.AddParameter(CS_PlayerAnimatorParams.attack, AnimatorControllerParameterType.Trigger);
         controller.AddParameter(CS_PlayerAnimatorParams.special, AnimatorControllerParameterType.Trigger);
         controller.AddParameter(CS_PlayerAnimatorParams.hit, AnimatorControllerParameterType.Trigger);
-        controller.AddParameter(CS_PlayerAnimatorParams.parry, AnimatorControllerParameterType.Trigger);
         controller.AddParameter(CS_PlayerAnimatorParams.ambush, AnimatorControllerParameterType.Trigger);
         controller.AddParameter(CS_PlayerAnimatorParams.comboStep, AnimatorControllerParameterType.Int);
 

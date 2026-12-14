@@ -6,6 +6,7 @@
  * 2026-11-16 | 初回作成
  * 2026-12-04 | 防犯カメラを置けるようにした
  * 2026-12-06 | 防犯カメラの視線の動き(範囲を塗りつぶす・ルート)を選べるようにした
+ * 2026-12-14 | 悪人を置く区域を、ゲームと同じ区域分け(CS_CrimeAreaLayout)で決めるようにした
  * ================================================ */
 
 using System.Collections.Generic;
@@ -14,7 +15,7 @@ using UnityEngine;
 using UnityEngine.AI;
 
 /// <summary>
-/// 配置ツールの、敵(悪人の出現点)・警察のグループ・巡回ドローン・防犯レーザー・ストリートライト・防犯カメラを、作る・探す処理
+/// 配置ツールの、敵(悪人の出現点)・警察のグループ・巡回ドローン・防犯レーザー・セキュリティーライト・防犯カメラを、作る・探す処理
 /// 作りは、配置ツール(CSED_FieldMultiLayoutGenerator)が置く物と同じ
 /// </summary>
 public static partial class CSED_PlacementBuilder
@@ -31,8 +32,8 @@ public static partial class CSED_PlacementBuilder
     private const float _laserHeight = 1.0f;                 // レーザーの高さ(足元から。m)
     private const float _laserExtra = 0.6f;                  // レーザーの長さを、歩ける幅より足す長さ(m)
     private const float _laserMaxDistance = 50.0f;           // レーザーが往復する距離の上限(m)
-    private const float _lightHeightOffset = 0.25f;          // ストリートライトを、床から浮かせる高さ(m)
-    private const float _lightMaxDistance = 100.0f;          // ストリートライトが往復する距離の上限(m)
+    private const float _lightHeightOffset = 0.25f;          // セキュリティーライトを、床から浮かせる高さ(m)
+    private const float _lightMaxDistance = 100.0f;          // セキュリティーライトが往復する距離の上限(m)
     private const float _widthProbe = 30.0f;                 // 通路の幅を測る時に、左右へ光線を飛ばす距離(m)
     private const float _snapRadius = 3.0f;                  // 警察の巡回ポイントを、歩ける場所へ合わせる半径(m)
     private const float _wallProbe = 0.5f;                   // 防犯カメラの取り付け先を調べる時の、壁から離れる距離(m)
@@ -60,7 +61,7 @@ public static partial class CSED_PlacementBuilder
     // =====================================================================
 
     /// <summary>
-    /// 悪人の出現点を置くメソッド。置く先の犯罪完遂エリア(CrimeArea_01〜03)は、区画分けの図から自動で決める(設定で、手動にもできる)
+    /// 悪人の出現点を置くメソッド。置く先の区域(生活・エネルギー・インフラの親)は、置いた位置から自動で決める(設定で、手動にもできる)
     /// 出現点は、地面から villainHeight 浮かせて置き、巡回パターンと最初のルート(最初のポイント = クリックした地面)も作る
     /// 巡回ポイントを足す操作は、既存の巡回エディタ(スポーン位置を選ぶと出るツールバー)へ引き継ぐ
     /// </summary>
@@ -70,7 +71,12 @@ public static partial class CSED_PlacementBuilder
         GameObject prefab = LoadPrefab<GameObject>(_villainPrefabPath);
         if (prefab == null) return null;
 
-        int area = CSED_PlacementState.villainAreaAuto ? CSED_FieldMultiLayoutGenerator.GetVillainSector(ground) : CSED_PlacementState.villainArea;
+        int area = CSED_PlacementState.villainAreaAuto ? CSED_PlacementVillainArea.GetArea(ground) : CSED_PlacementState.villainArea;
+        if (area == 0)
+        {
+            area = CSED_PlacementState.villainArea;
+            Debug.LogWarning($"CSED_PlacementBuilder: 区域分け(CrimeAreaLayout)が見つからないため、{CSED_PlacementVillainArea.GetName(area)} の親に置きます");
+        }
         Transform parent = GetGroup(CSED_PlacementState.GetVillainKind(area));
         string spawnName = NextVillainName();
         GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
@@ -269,7 +275,7 @@ public static partial class CSED_PlacementBuilder
     }
 
     // =====================================================================
-    // 防犯レーザー・ストリートライト(始点と終点の2クリック)
+    // 防犯レーザー・セキュリティーライト(始点と終点の2クリック)
     // =====================================================================
 
     /// <summary>
@@ -398,7 +404,7 @@ public static partial class CSED_PlacementBuilder
     }
 
     /// <summary>
-    /// ストリートライトを作り、最初の経路の点を置くメソッド(プレハブに入っている経路の点は消す)
+    /// セキュリティーライトを作り、最初の経路の点を置くメソッド(プレハブに入っている経路の点は消す)
     /// 経路の点は、子の「RoutePoints」の、さらに子として並べる(クリックするたびに足す)
     /// </summary>
     public static CS_SecurityLight BeginLight(Vector3 first)
@@ -431,8 +437,8 @@ public static partial class CSED_PlacementBuilder
         serialized.FindProperty("_loopRoute").boolValue = CSED_PlacementState.lightLoop;
         serialized.ApplyModifiedProperties();
 
-        Undo.RegisterCreatedObjectUndo(instance, "ストリートライトを置く");
-        Undo.SetCurrentGroupName("ストリートライトを置く");
+        Undo.RegisterCreatedObjectUndo(instance, "セキュリティーライトを置く");
+        Undo.SetCurrentGroupName("セキュリティーライトを置く");
         CSED_PlacementState.RememberCreated(instance);
         AddLightPoint(light, first);
         Selection.activeGameObject = instance;
@@ -440,7 +446,7 @@ public static partial class CSED_PlacementBuilder
     }
 
     /// <summary>
-    /// ストリートライトに、経路の点を1つ足すメソッド(ライトと同じ高さ。足したあと、円の直径を測り直す)
+    /// セキュリティーライトに、経路の点を1つ足すメソッド(ライトと同じ高さ。足したあと、円の直径を測り直す)
     /// </summary>
     public static void AddLightPoint(CS_SecurityLight light, Vector3 position)
     {

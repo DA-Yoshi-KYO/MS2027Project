@@ -13,8 +13,8 @@
  * ・数値だけ変えたい場合は、右クリック → Create → Player → Player Stats でアセットを複製する
  * ・attackPower は CSO_AttackData.damage に掛ける倍率として使う(既定 1 = 等倍)
  * ・jumpPower は値の保持のみ。ジャンプ処理自体は未実装
- * ・dashSpeed はダッシュ中の速度。継続時間・クールタイムはCS_Player側の固定値で調整する
- * ・sprintSpeed はダッシュ後、ダッシュボタンを押し続けている間の速度(moveSpeedより速くdashSpeedより遅い想定)
+ * ・dashSpeed はプレイヤーの移動には使わない(ブリンクは削除済み)。警察のライトが追いかける速さの基準(CS_SecurityLight)
+ * ・moveSpeed は歩き、sprintSpeed は走り(普段の移動)の速度
  * ・maxGauge は必殺ゲージの上限。現在値はCS_PlayerSpecialGaugeが持つが、
  *   上限だけはこの基準値からCS_PlayerStatsが持つ(maxHpと同じ考え方)
  * ・specialAttackPower は必殺技のダメージに掛ける倍率(通常攻撃のattackPowerとは別枠)

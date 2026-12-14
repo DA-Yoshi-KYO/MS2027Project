@@ -4,9 +4,11 @@
  * 制作者：秋野翔太
  * ------------------------------------------------
  * 2026-12-13 | 初回作成
+ * 2026-12-14 | ロード画面を残す間は、次のシーンの UI を出さず、音も止める(消す時に一気に出す)
  * ================================================ */
 
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
@@ -29,6 +31,9 @@ using UnityEngine.SceneManagement;
  *   キャンバス: CS_UIKeepVisible を付けて、オープニング・ムービーが UI を隠す時に、ロード画面のゲージを隠さないようにする
  * ・インゲームのライトは、残している間のロード画面のモデルにも当たる(少し見え方が変わることがある)
  * ・残している間も、インゲームの処理は普通に進む(オープニングの最初の少しは、ロード画面の裏で進む)
+ *   ただし、次のシーンの UI(画面に直接描くキャンバス)は出さず、音も止めておき、ロード画面を消す時に一気に出す
+ *     UI: 描く画面(targetDisplay)を使っていない画面に替えておく(表示・非表示はほかの処理が切り替えるので触らない)
+ *     音: AudioListener.pause。止めている間に鳴らした音は、消した後に鳴り始める
  */
 // ========================================
 public static class CS_LoadingScreenKeeper
@@ -42,6 +47,16 @@ public static class CS_LoadingScreenKeeper
     // 次のシーンが「落ち着いた」とみなす条件
     private const float _stableFrameSeconds = 0.1f;     // この時間以下のフレームを、落ち着いたフレームとする
     private const int _stableFrameCount = 5;            // 落ち着いたフレームが何回続いたら消すか
+
+    // 残している間、次のシーンの UI を描く画面(使っていない画面)
+    private const int _hiddenDisplay = 7;
+
+    // 残す前の音の止め方(消す時に戻す)
+    private static bool _wasAudioPaused;
+
+    // 残しているロード画面の物と、隠した UI(元の画面)
+    private static readonly HashSet<GameObject> _keptRoots = new HashSet<GameObject>();
+    private static readonly Dictionary<Canvas, int> _hiddenCanvases = new Dictionary<Canvas, int>();
 
     /// <summary>
     /// 前のシーンの上に、ロード画面のシーンを重ねて読み込む(暗転はしない)。
@@ -82,6 +97,16 @@ public static class CS_LoadingScreenKeeper
             Object.DontDestroyOnLoad(root);
         }
 
+        // 次のシーンの音は、ロード画面を消すまで鳴らさない
+        _wasAudioPaused = AudioListener.pause;
+        AudioListener.pause = true;
+
+        // 次のシーンの UI は、読み込み終わった時(最初に描く前)から隠す
+        _keptRoots.Clear();
+        _keptRoots.UnionWith(roots);
+        _hiddenCanvases.Clear();
+        SceneManager.sceneLoaded += OnSceneLoaded;
+
         return roots;
     }
 
@@ -92,10 +117,14 @@ public static class CS_LoadingScreenKeeper
     {
         float waited = 0f;
         int stableFrames = 0;
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        HideNewCanvases();
 
         while (stableFrames < _stableFrameCount && waited < maxWaitSeconds)
         {
             yield return null;
+
+            HideNewCanvases();
 
             float deltaTime = Time.unscaledDeltaTime;
             stableFrames = deltaTime <= _stableFrameSeconds ? stableFrames + 1 : 0;
@@ -104,12 +133,46 @@ public static class CS_LoadingScreenKeeper
             waited += Mathf.Min(deltaTime, _stableFrameSeconds);
         }
 
+        // 次のシーンの UI と音を、ロード画面を消すのと同じフレームで一気に出す
+        foreach (KeyValuePair<Canvas, int> pair in _hiddenCanvases)
+        {
+            if (pair.Key != null)
+            {
+                pair.Key.targetDisplay = pair.Value;
+            }
+        }
+
+        _hiddenCanvases.Clear();
+        _keptRoots.Clear();
+        AudioListener.pause = _wasAudioPaused;
+
         foreach (GameObject root in roots)
         {
             if (root != null)
             {
                 Object.Destroy(root);
             }
+        }
+    }
+
+    // ロード画面の物以外の、画面に直接描くキャンバスを、使っていない画面に描くようにする(元の画面を覚えておく)
+    private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        HideNewCanvases();
+    }
+
+    private static void HideNewCanvases()
+    {
+        foreach (Canvas canvas in Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (!canvas.isRootCanvas || canvas.renderMode != RenderMode.ScreenSpaceOverlay ||
+                _hiddenCanvases.ContainsKey(canvas) || _keptRoots.Contains(canvas.transform.root.gameObject))
+            {
+                continue;
+            }
+
+            _hiddenCanvases.Add(canvas, canvas.targetDisplay);
+            canvas.targetDisplay = _hiddenDisplay;
         }
     }
 

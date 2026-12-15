@@ -47,6 +47,8 @@ using UnityEngine.Rendering;
           2026/12/10 Colour variations: one more material "<material>_<name>" per variation, base map
                      recoloured (variantOf). Written after the FBX (not used by it); the shown variation is
                      taken off while exporting, so the material itself is written as it is
+          2026/12/12 A material with mask layers is written whole (its picture, no cut; Uncut): the layers draw
+                     over it. Put on another mesh without the layers it had a hole where the layers were
 =====================================+
 */
 
@@ -794,8 +796,9 @@ public static class CS_MayaPreviewExport
     }
 
     // Mask layers (CS_MayaPreviewMaskLayers): a child "<name>_Mask<n>" per layer number with the parts of the
-    // mesh that have layer n, each with that layer's material. Every base map is cut to its own colour of the
-    // mask, so in the game the mesh and its layers draw like in the preview.
+    // mesh that have layer n, each with that layer's material. The layers' base maps are cut to their colour of
+    // the mask and drawn over the mesh, whose material is written whole (Uncut), so in the game they look like
+    // in the preview and the mesh's material alone has no hole.
     // A skinned Maya mesh: the bind pose, skinned to the same joints with the same weights (same vertices).
     private static void WriteMaskLayers(Writer w, int index, GameObject o)
     {
@@ -1142,6 +1145,7 @@ public static class CS_MayaPreviewExport
                     break;
             }
         }
+        if (maya && library.IsWrittenWhole(material)) Uncut(data, floats);
         data.floats = floats.ToArray();
         data.ints = ints.ToArray();
         data.colors = colors.ToArray();
@@ -1154,6 +1158,20 @@ public static class CS_MayaPreviewExport
         index = w.materials.Count - 1;
         w.materialIndex[material] = index;
         return index;
+    }
+
+    // A material with mask layers is written whole, not cut by its mask (AddTexture writes its whole picture):
+    // the layers ("<name>_Mask<n>", cut to their colour) draw over it. Used on another mesh without the layers,
+    // it has no hole. Its picture has no see-through texel (IsWrittenWhole), so it is not cut at all: its queue
+    // comes before the layers' (cut), so they are drawn last where both draw (the same depth: the later one stays).
+    private static void Uncut(CS_MayaPreviewExportMaterial data, List<CS_MayaPreviewExportFloat> floats)
+    {
+        string prop = CS_MayaPreviewMaterialLibrary.CutEnableProperty;
+        foreach (CS_MayaPreviewExportFloat number in floats)
+            if (number.prop == prop) number.value = 0f;
+        string keyword = CS_MayaPreviewMaterialLibrary.CutKeywordName;
+        if (data.keywords != null) data.keywords = Array.FindAll(data.keywords, k => k != keyword);
+        data.renderQueue = (int)RenderQueue.Geometry;
     }
 
     // Colour variations (CS_MayaPreviewMaterialLibrary.Variation) of the Maya materials written so far: one more
@@ -1245,6 +1263,16 @@ public static class CS_MayaPreviewExport
         if (texture == null) return null;
         var library = CS_MayaPreviewMaterialLibrary.Current;
         bool maya = mayaName != null && library != null;
+        Texture2D masked = null;
+        string maskedName = null;
+        bool cut = maya && library.MaskedTexture(material, prop, out masked, out maskedName);
+        if (maya && !cut)
+        {
+            // A material with mask layers that is cut in the preview only: its whole picture is written (see Uncut).
+            // No picture behind the cut (white): no texture.
+            texture = library.UnmaskedTexture(material, prop);
+            if (texture == null) return null;
+        }
         bool normal = maya ? library.IsNormalProp(mayaName, prop) : (shader.GetPropertyFlags(p) & ShaderPropertyFlags.Normal) != 0;
         bool linear = maya ? library.IsLinearProp(mayaName, prop) : normal;
         var entry = new CS_MayaPreviewExportTexture
@@ -1254,7 +1282,7 @@ public static class CS_MayaPreviewExport
             source = prop == CS_MayaPreviewClothSeams.MapProp ? CS_MayaPreviewClothSeams.FileOf(material)
                    : maya ? library.SourcePath(mayaName, prop) : CS_MayaPreviewOutline.TexturePathOf(material, prop) ?? TextureFileOf(texture), file = ""
         };
-        if (maya && library.MaskedTexture(material, prop, out Texture2D masked, out string maskedName))
+        if (cut)
         {
             // Cut to its colour of the mask: the pixels are written (the source name only keeps the file the same on every export).
             entry.masked = true;

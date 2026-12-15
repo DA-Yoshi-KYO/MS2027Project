@@ -21,8 +21,11 @@ using UnityEngine;
               ・レイヤーの名前は "<マテリアル>@mask1"。Mayaの色・テクスチャは親マテリアルの物を使い、
                 保存・Undo は親マテリアルのJSONにまとめる
               ・マスク画像・元の画像を描き直して保存すると、1秒以内に読み直す
+              ・書き出しでは、ベースは切り抜かずに元の画像で書き出す（IsWrittenWhole）。レイヤーだけ切り抜いて上に描く。
+                ベースのマテリアルだけを別のメッシュに付けても穴が開かない
  作者       : ヨシモト リョウ
  履歴       : 2026/12/09 新規作成
+              2026/12/12 書き出しのベースを切り抜かないように変更（別のメッシュに付けると穴になっていた）
 =====================================+
 */
 
@@ -365,18 +368,42 @@ public partial class CS_MayaPreviewMaterialLibrary
         return state.preview;
     }
 
-    // 書き出し用: 切り抜いたベースマップと、そのファイル名（拡張子なし）。切り抜いていなければ false
+    // 書き出し用: 切り抜いたベースマップと、そのファイル名（拡張子なし）。切り抜いた画像を書き出さないなら false。
+    // レイヤーは自分の部分だけに切り抜いた画像。ベースは元の画像のまま書き出す（IsWrittenWhole）。
+    // ただし元の画像に透明な所があり、ベースにも切り抜きが要るときは、前と同じくレイヤーの部分を抜いた画像
     public bool MaskedTexture(Material material, string prop, out Texture2D texture, out string fileName)
     {
         texture = null;
         fileName = null;
         if (material == null || !_byMaterial.TryGetValue(material, out Record r) || r.state == null || r.state.composite == null) return false;
         if (!material.HasProperty(prop) || material.GetTexture(prop) != r.state.composite) return false;
+        if (r.parent == null && WrittenWhole(r)) return false;
         texture = r.state.composite;
         string picture = string.IsNullOrEmpty(r.state.source) ? "Mask" : Path.GetFileNameWithoutExtension(r.state.source);
         fileName = picture + "_" + (r.parent == null ? r.name + "_MaskBase" : r.name.Replace(LayerMark, "_Mask"));
         return true;
     }
+
+    // 書き出し用: マスクで切り抜いているベース（親マテリアル）を、切り抜かずに書き出すか。
+    // ゲームではベースを元の画像のまま描き、切り抜いたレイヤーをその上に描く。ベースだけを別のメッシュに付けても穴が開かない。
+    // 同じ奥行きは後から描いた方が残るので、ベースは切り抜きをオフにしてレイヤー（切り抜き）より前のキューにする
+    public bool IsWrittenWhole(Material material) =>
+        material != null && _byMaterial.TryGetValue(material, out Record r) && r.parent == null && WrittenWhole(r);
+
+    // 元の画像に透明な所（アルファ 0.5 未満）が無ければ、切り抜きをオフにしても見た目が変わらない
+    private static bool WrittenWhole(Record owner)
+    {
+        if (!IsCut(owner)) return false;
+        Texture2D picture = owner.state.picture;
+        if (picture == null || !picture.isReadable) return true;   // 画像なし（白）: 合成と同じく不透明
+        Color32[] pixels = picture.GetPixels32();
+        for (int i = 0; i < pixels.Length; i++)
+            if (pixels[i].a < 128) return false;
+        return true;
+    }
+
+    public static string CutEnableProperty => CutEnableProp;
+    public static string CutKeywordName => CutKeyword;
 
 
     // =========================================================

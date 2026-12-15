@@ -19,6 +19,8 @@ using UnityEngine.InputSystem;
  * ・Time.timeScale を変えるだけなので、Time.deltaTime / Time.time で動く物はすべて遅く(止まる)なる
  * ・「エディターでだけ動かす」が ON なら、ビルドしたゲームでは何もしない(キャラクターのプレハブに付けたままでも安全)
  * ・無効にした時・シーンを抜けた時は時間の速さを元(1)に戻す
+ * ・時間の速さを書き換えるのは、スロー・止めるを使っている間と、やめた瞬間(1に戻す)だけ
+ *   (使っていない間も毎フレーム1を書き込むと、奇襲のスロー・ムービー中の停止など、ゲームの演出が時間を変えても打ち消してしまうため)
  */
 // ========================================
 
@@ -47,6 +49,7 @@ public class CS_TestTimeControl : MonoBehaviour
     private bool _paused;
     private float _stepHoldTime;   // 1コマ進めるキーを押している時間(実時間)
     private int _stepCount;
+    private bool _isControlling;   // 時間の速さを書き換えているか(スロー・止めるを使っている間)
 
     private void OnEnable()
     {
@@ -58,6 +61,9 @@ public class CS_TestTimeControl : MonoBehaviour
     {
         if (s_owner != this) return;
         s_owner = null;
+        if (!_isControlling) return;   // 使っていなければ、ゲームの演出が変えた時間の速さをそのままにする
+
+        _isControlling = false;
         Time.timeScale = 1.0f;
         Time.captureDeltaTime = 0.0f;
     }
@@ -86,6 +92,20 @@ public class CS_TestTimeControl : MonoBehaviour
                 _stepHoldTime = 0.0f;
             }
         }
+
+        // スロー・止めるを使っていない間は、時間の速さを書き換えない(やめた瞬間だけ1に戻す)
+        if (!_slow && !_paused)
+        {
+            if (_isControlling)
+            {
+                _isControlling = false;
+                Time.timeScale = 1.0f;
+                Time.captureDeltaTime = 0.0f;
+            }
+            _stepCount = 0;
+            return;
+        }
+        _isControlling = true;
 
         // Time.deltaTime はフレームの最初に決まるので、ここで入れた値は次のフレームから効く
         if (_paused && step)

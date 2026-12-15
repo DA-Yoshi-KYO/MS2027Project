@@ -13,8 +13,7 @@ using UnityEngine.Rendering;
 /*
  * メモ
  * ・かける条件はCS_PlayerCameraFov(ダッシュ中に画角を広げる)と同じ。次のどれかの時にかける
- *   ブリンク中(CS_Player.isDashing) または スプリント中(isSprinting)で実際に動いている時
- *   (止まってダッシュボタンを押しているだけの時はかけない)
+ *   走っている(CS_Player.isSprinting)状態で実際に動いている時(止まっている時はかけない)
  *   SAでハイドポイントへ飛んでいる時(CS_PlayerHide.isHiding。着いたら止める)
  *   CS_PlayerHideは付いていなければ見ない
  *   ※ タワーからの降下(CS_PlayerTowerDescentFlight)の間はかけない(降下の演出の邪魔になるため)
@@ -58,7 +57,7 @@ public class CS_PlayerDashScreenEffect : MonoBehaviour
 
     private void LateUpdate()
     {
-        bool isFast = _player.isDashing || (_player.isSprinting && IsMoving());
+        bool isFast = _player.isSprinting && IsMoving();
         _screenEffect.SetHeld(_dashEffect, isFast);
 
         // SAは短い(0.3〜0.6秒)ので、Fade In Timeを待たずに最大の強さで出す
@@ -72,7 +71,7 @@ public class CS_PlayerDashScreenEffect : MonoBehaviour
         _screenEffect.SetHeld(_dashEffect, false);
     }
 
-    // 水平方向に動いているか(止まってダッシュボタンを押しているだけの時はかけない)
+    // 水平方向に動いているか(止まっている時はかけない)
     private bool IsMoving()
     {
         Vector3 velocity = _rigidbody.linearVelocity;

@@ -4,6 +4,7 @@
  * 制作者：宇留野陸斗
  * ------------------------------------------------
  * 2026-11-16 | 初回作成
+ * 2026-12-14 | 区域の判定と境界線を、ゲームと同じ区域分け(CS_CrimeAreaLayout)にした
  * ================================================ */
 
 using System.Collections.Generic;
@@ -17,8 +18,8 @@ using UnityEngine.Rendering;
 /// ・地面の色: 一番近い物の影響範囲までの距離で、緑(足りている)〜赤(過疎)に塗り分ける
 ///   影響範囲は、巡回ルート(線)。悪人は、設定で、出現点からの円にもできる
 /// ・巡回ルート: 1つずつの色の線(悪人はパターンのルートの色、警察・ドローンは、グループごとに別の色)
-/// ・区画の境界線と、区画ごとの個数・密度(歩ける広さ1万㎡あたり)。平均の半分より少ない区画は「過疎」
-/// ・悪人の印: 区画の色の丸(地上)・ひし形(屋上)。親の犯罪完遂エリアが、区画と合わない物には「!」
+/// ・区域の境界線と、区域ごとの個数・密度(歩ける広さ1万㎡あたり)。平均の半分より少ない区画は「過疎」
+/// ・悪人の印: 区域の色の丸(地上)・ひし形(屋上)。親の犯罪完遂エリアが、区画と合わない物には「!」
 /// ・空いている場所: 近くに何も無い場所の候補(最大5か所)
 /// 地面の色は、悪人は地上の物だけ、警察は地上、ドローンは飛んでいる高さに関わらず、水平の距離で測る
 /// </summary>
@@ -42,7 +43,7 @@ public static class CSED_PlacementOverlay
     private const float _sparseRatio = 0.5f;             // 平均の密度のこの割合より少ない区画は、過疎とみなす
     private const float _maxOffset = 15.0f;              // 出現点が、地面から浮いている高さの上限(m。巡回パターンから求める値の範囲)
     private static readonly Color[] _sectorColors = { Color.white, new Color(0.3f, 1.0f, 0.4f), new Color(1.0f, 0.3f, 0.3f), new Color(1.0f, 0.9f, 0.2f) };
-    private static readonly string[] _kindNames = { "悪人", "警察のグループ", "巡回ドローン" };
+    private static readonly string[] _kindNames = { "悪人", "警察", "巡回ドローン" };
     private static readonly string[] _kindUnits = { "個", "グループ", "機" };
 
     /// <summary>
@@ -221,7 +222,7 @@ public static class CSED_PlacementOverlay
             name = unitName,
             ground = points[0],
             isRoof = false,
-            sector = CSED_FieldMultiLayoutGenerator.GetVillainSector(centroid),
+            sector = CSED_PlacementVillainArea.GetArea(centroid),
             parentArea = -1,
             routes = new List<Vector3[]> { route },
             routeColors = new List<Color> { color },
@@ -234,11 +235,10 @@ public static class CSED_PlacementOverlay
         {
             float offset = 0.0f;
             CS_VillainPatrolRoute route = spawn.GetComponent<CS_VillainPatrolRoute>();
-            if (route != null && route.hasPattern && route.pattern.routes[0].points.Count > 0) offset = Mathf.Clamp(-route.pattern.routes[0].points[0].localPosition.y, 0.0f, _maxOffset);
+            if (route != null && route.hasPattern && route.pattern.routes.Count > 0 && route.pattern.routes[0].points.Count > 0) offset = Mathf.Clamp(-route.pattern.routes[0].points[0].localPosition.y, 0.0f, _maxOffset);
 
             Vector3 ground = spawn.transform.position - Vector3.up * offset;
-            int parentArea = 0;
-            if (spawn.transform.parent != null && spawn.transform.parent.name.StartsWith("CrimeArea_0") && spawn.transform.parent.name.Length == 12) parentArea = spawn.transform.parent.name[11] - '0';
+            int parentArea = CSED_PlacementVillainArea.GetNumber(spawn.GetComponentInParent<CS_CrimeArea>(true));
 
             CollectRoutes(spawn, route, ground, out List<Vector3[]> routes, out List<Color> routeColors);
             layer.units.Add(new UnitInfo
@@ -248,7 +248,7 @@ public static class CSED_PlacementOverlay
                 name = spawn.name,
                 ground = ground,
                 isRoof = ground.y >= _groundHeight,
-                sector = CSED_FieldMultiLayoutGenerator.GetVillainSector(ground),
+                sector = CSED_PlacementVillainArea.GetArea(ground),
                 parentArea = parentArea,
             });
         }
@@ -361,7 +361,7 @@ public static class CSED_PlacementOverlay
         foreach (KeyValuePair<Vector2Int, (float sumY, int count)> pair in grid)
         {
             Vector3 center = new Vector3((pair.Key.x + 0.5f) * _cellSize, pair.Value.sumY / pair.Value.count, (pair.Key.y + 0.5f) * _cellSize);
-            _cells.Add(new Cell { center = center, sector = CSED_FieldMultiLayoutGenerator.GetVillainSector(center) });
+            _cells.Add(new Cell { center = center, sector = CSED_PlacementVillainArea.GetArea(center) });
         }
     }
 
@@ -492,30 +492,18 @@ public static class CSED_PlacementOverlay
         Handles.zTest = previous;
     }
 
-    // 区画の境界線(図の線)と、区画ごとの個数・密度の表示
+    // 区域の境界線(ゲームと同じ扇形分け)と、区域ごとの個数・密度の表示
     private static void DrawBorders(Kind kind, Layer layer)
     {
-        Vector2[][] polygons = CSED_FieldMultiLayoutGenerator.GetSectorPolygons();
-        for (int i = 0; i < polygons.Length; i++)
+        CSED_PlacementVillainArea.DrawBorders(_sectorColors, area =>
         {
-            Handles.color = _sectorColors[i + 1];
-            Vector3 centroid = Vector3.zero;
-            for (int k = 0; k < polygons[i].Length; k++)
-            {
-                Vector3 from = CSED_FieldMultiLayoutGenerator.SectorPixelToWorld(polygons[i][k], 2.0f);
-                Vector3 to = CSED_FieldMultiLayoutGenerator.SectorPixelToWorld(polygons[i][(k + 1) % polygons[i].Length], 2.0f);
-                Handles.DrawAAPolyLine(4.0f, from, to);
-                centroid += from;
-            }
-            centroid /= polygons[i].Length;
-
-            SectorStats stats = layer.stats[i + 1];
+            SectorStats stats = layer.stats[area];
             string status = stats.sparse ? "過疎" : "";
-            Handles.Label(centroid + Vector3.up * 12.0f, $"区画{i + 1}(CrimeArea_0{i + 1})" + System.Environment.NewLine + $"{stats.count}{_kindUnits[(int)kind]} / 1万㎡あたり {stats.density:F1} {status}", EditorStyles.boldLabel);
-        }
+            return CSED_PlacementVillainArea.GetName(area) + System.Environment.NewLine + $"{stats.count}{_kindUnits[(int)kind]} / 1万㎡あたり {stats.density:F1} {status}";
+        });
     }
 
-    // ルートの線・印を描く。悪人: 区画の色の丸(地上)・ひし形(屋上)・親のずれの「!」 / 警察・ドローン: グループごとの色のルートと、最初の点の丸
+    // ルートの線・印を描く。悪人: 区域の色の丸(地上)・ひし形(屋上)・親のずれの「!」 / 警察・ドローン: グループごとの色のルートと、最初の点の丸
     private static void DrawUnits(Kind kind, Layer layer)
     {
         foreach (UnitInfo unit in layer.units)
@@ -578,7 +566,7 @@ public static class CSED_PlacementOverlay
         string extra = kind == Kind.Villain ? $"(地上 {layer.units.FindAll(v => !v.isRoof).Count} / 屋上 {layer.units.FindAll(v => v.isRoof).Count})" : "";
         Handles.BeginGUI();
         string text = $"{_kindNames[(int)kind]} {layer.units.Count}{unit}{extra}"
-            + $"  /  区画1: {layer.stats[1].count}  区画2: {layer.stats[2].count}  区画3: {layer.stats[3].count}"
+            + $"  /  生活: {layer.stats[1].count}  エネルギー: {layer.stats[2].count}  インフラ: {layer.stats[3].count}"
             + $"  /  色: 緑 = 足りている(ルートから {CSED_PlacementState.GetCoverRadius(kind):F0}m 以内) → 赤 = 過疎  /  白い輪 = 空いている場所";
         GUI.Label(new Rect(12.0f, 28.0f, 1200.0f, 22.0f), text, EditorStyles.boldLabel);
         Handles.EndGUI();

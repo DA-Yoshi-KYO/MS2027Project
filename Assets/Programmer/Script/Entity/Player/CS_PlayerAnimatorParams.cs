@@ -25,16 +25,14 @@ public static class CS_PlayerAnimatorParams
     public const string moveZ = "MoveZ";           // float -1〜1 体から見た前後方向の移動(前が+)
     public const string grounded = "Grounded";     // bool   接地しているか
     public const string dead = "Dead";             // bool   死亡中か
-    public const string sprint = "Sprint";         // bool   通常の移動より速く動いているか(ダッシュ中・ダッシュボタンを押し続けている間)
+    public const string sprint = "Sprint";         // bool   通常の移動より速く動いているか(走っている間)
     public const string falling = "Falling";       // bool   タワーから降下している間か(CS_PlayerTowerDescentFlight。落下のモーション)
 
     // 単発の動作(トリガー)
     public const string jump = "Jump";
-    public const string dash = "Dash";
     public const string attack = "Attack";         // 発動時に comboStep を先にセットする
     public const string special = "Special";
     public const string hit = "Hit";
-    public const string parry = "Parry";           // パリー(反撃)が決まった時
     public const string ambush = "Ambush";         // 奇襲の飛び込みを始めた時
     public const string attackCancel = "AttackCancel"; // 通常攻撃のモーションの途中で動いた時(攻撃のモーションを止めて、移動のモーションへ移る)
 
@@ -50,11 +48,9 @@ public static class CS_PlayerAnimatorParams
     public static readonly int sprintHash = Animator.StringToHash(sprint);
     public static readonly int fallingHash = Animator.StringToHash(falling);
     public static readonly int jumpHash = Animator.StringToHash(jump);
-    public static readonly int dashHash = Animator.StringToHash(dash);
     public static readonly int attackHash = Animator.StringToHash(attack);
     public static readonly int specialHash = Animator.StringToHash(special);
     public static readonly int hitHash = Animator.StringToHash(hit);
-    public static readonly int parryHash = Animator.StringToHash(parry);
     public static readonly int ambushHash = Animator.StringToHash(ambush);
     public static readonly int attackCancelHash = Animator.StringToHash(attackCancel);
     public static readonly int comboStepHash = Animator.StringToHash(comboStep);

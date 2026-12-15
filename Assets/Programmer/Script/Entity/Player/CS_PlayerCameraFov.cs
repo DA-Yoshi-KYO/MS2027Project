@@ -3,7 +3,7 @@ using UnityEngine;
 
 /*
  * ダッシュ中にカメラの画角(FOV)を広げ、スピード感を出すクラス
- * ブリンク(ダッシュボタンを押した瞬間の高速移動)とスプリント(押し続けている間の速い移動)は同じ広さにする
+ * ダッシュ=走り(歩きボタンを押していない時の移動。仕様書「プレイヤー」のダッシュ)
  * (ゲームロジック側はこのクラスの存在を知らない。外しても移動は動く)
  *
  * 制作者：　秋野翔太
@@ -13,18 +13,17 @@ using UnityEngine;
 /*
  * メモ
  * ・広さは「元のFOV(CinemachineCameraのLensに設定されている値) + 足す量」
- *   ブリンク中・スプリント中: _dashFovAdd(既定+15°)。ブリンクは短い間(0.2秒)なので、_widenSpeedで素早く広げる
+ *   走っている間: _dashFovAdd(既定+15°)。_widenSpeedで素早く広げる
  *                            スプリントは動いている時だけ(止まってボタンを押しているだけでは広げない)
  *   それ以外               : 元のFOVへ_returnSpeedでゆっくり戻す
- *   ブリンク → スプリントと続けると、広がったままボタンを離すまで保つ
- *   SAでハイドポイントへ飛んでいる時(CS_PlayerHide)・奇襲の飛び込み〜当たる瞬間(CS_PlayerAmbush.isLunging)も、ブリンクと同じ広さにする
+ *   SAでハイドポイントへ飛んでいる時(CS_PlayerHide)・奇襲の飛び込み〜当たる瞬間(CS_PlayerAmbush.isLunging)も、走りと同じ広さにする
  *   (CS_PlayerHide・CS_PlayerAmbushは付いていなければ見ない)
  * ・連続奇襲のスロー中(CS_PlayerAmbushEffect.isChainSlowing)は、元のFOVから_chainSlowZoom(既定7°)狭めてズームする
  *   狭める量は、待機時間が減るのに合わせて弱まる(CS_PlayerAmbushEffect.chainSlowStrength)
  *   スロー中はゲームの時間が遅いので、ズームの変化はTime.timeScaleの影響を受けない時間で動かす(付いていなければ見ない)
  * ・変化は指数的になめらかにする(速さは「1秒あたりに目標へ近づく割合」の目安。大きいほど速い)
  * ・自分の画面のプレイヤー(CS_Player.isLocalPlayer)のカメラだけを変える
- *   (他人のプレイヤー・NPCのカメラは無効化されている。ブリンク中かどうかも操作しているマシンでしか分からない)
+ *   (他人のプレイヤー・NPCのカメラは無効化されている。走っているかも操作しているマシンでしか分からない)
  * ・見た目の演出用なので通信はしない
  */
 // ========================================
@@ -34,7 +33,7 @@ using UnityEngine;
 public class CS_PlayerCameraFov : MonoBehaviour
 {
     [Header("広げる量(度)")]
-    [SerializeField] private float _dashFovAdd = 15f;      // ブリンク中・スプリント中に足す量(同じ広さ)
+    [SerializeField] private float _dashFovAdd = 15f;      // 走っている間に足す量
 
     [Header("連続奇襲のスロー中のズーム(度)")]
     [SerializeField][Min(0f)] private float _chainSlowZoom = 7f;     // スロー中に狭める量(0でズームしない)
@@ -78,8 +77,8 @@ public class CS_PlayerCameraFov : MonoBehaviour
         float target = _baseFov;
         float speed = _returnSpeed;
 
-        // ブリンク中・スプリント中(動いている時)・SAで飛んでいる時・奇襲で飛び込んでいる時は同じ広さにする
-        if (_player.isDashing || (_player.isSprinting && IsMoving()) || IsHideFlying() || IsAmbushLunging())
+        // 走っている時(動いている時)・SAで飛んでいる時・奇襲で飛び込んでいる時は同じ広さにする
+        if ((_player.isSprinting && IsMoving()) || IsHideFlying() || IsAmbushLunging())
         {
             target += _dashFovAdd;
             speed = _widenSpeed;

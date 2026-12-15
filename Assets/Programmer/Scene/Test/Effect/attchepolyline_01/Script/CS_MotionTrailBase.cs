@@ -98,7 +98,7 @@ public abstract class CS_MotionTrailBase : MonoBehaviour
     [SerializeField, CS_Label("1フレームの分割数", 1, 12), Tooltip("形を作る時に、1フレームをいくつに分けて調べるか。多いほどなめらか")]
     private int _subdivisions = 4;
     [SerializeField, CS_Label("状態を画面に出す")]
-    private bool _showGui = true;
+    private bool _showGui = false;
     [SerializeField, CS_Label("プレハブの変更を実行中に反映"), Tooltip("エディターで実行中に、Prefab Mode で開いているプレハブの同じポイントの値をすぐ反映する")]
     private bool _livePrefabSync = true;
 

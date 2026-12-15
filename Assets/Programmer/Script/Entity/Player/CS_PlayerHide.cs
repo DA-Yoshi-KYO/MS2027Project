@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -68,6 +69,8 @@ public class CS_PlayerHide : NetworkBehaviour
 {
     [Header("飛べるハイドポイントを探す")]
     [SerializeField] private float _pointHeight = 1f;                   // ハイドポイントの立つ位置から、画面に映っているか・カメラの正面に近いかを調べる点の高さ(m)
+    [SerializeField][Min(0.02f)] private float _nearbyRefreshInterval = 0.25f;   // 近くのSAポイントを集め直す間隔(秒。軽くするため。毎フレームは調べない)
+    [SerializeField][Min(0f)] private float _nearbyMargin = 20f;                // 近くのSAポイントを集める時の余裕(m)。集め直すまでの間に動ける距離より大きくする
     [SerializeField][Range(1f, 90f)] private float _lookAngle = 20f;    // 見ている先とみなす、画面の真ん中(カメラの正面)からの角度(度)。これより外のSAポイントは候補にしない
     [SerializeField][Min(0f)] private float _lookDistance = 40f;        // 見ている先とみなす、プレイヤーからの距離(m)。これより遠いSAポイントは候補にしない
     [SerializeField][Range(0f, 1f)] private float _requiredVisibleRatio = 0.3f;   // 隠れられる箱がこの割合以上カメラから見えていれば飛べる
@@ -93,15 +96,23 @@ public class CS_PlayerHide : NetworkBehaviour
 
     [Header("BGM")]
     [SerializeField] private bool _muffleBgmWhileHidden = true;   // 自分のプレイヤーが隠れている間、BGMをこもらせて小さくするか(こもり具合はCS_SoundManagerで調整)
+    [SerializeField][Min(0.1f)] private float _muffleBgmTime = 2.5f;      // 隠れてから、BGMがこもりきるまでの時間(秒)
+    [SerializeField] private AnimationCurve _muffleBgmCurve = new AnimationCurve(   // 隠れている時間(0〜1)に対する、こもり具合(0〜1)
+        new Keyframe(0f, 0f, 0f, 0f), new Keyframe(.35f, .06f, .45f, .45f), new Keyframe(1f, 1f, 2.2f, 0f));   // はじめはほとんど変えず、だんだん深くこもる
+    [SerializeField][Min(0.1f)] private float _unmuffleBgmSpeed = 3f;     // 隠れるのをやめた時に、カーブを逆にたどって戻る速さ(こもる時の何倍か)
 
     // 隠れているか(書き込みはサーバー、またはオフラインのみ。全員で分かる)
     private readonly NetworkVariable<bool> _isHidden = new NetworkVariable<bool>();
     private bool _hasHiddenSeBaseline;      // 隠れ始め・隠れ終わりのSEの前の状態を覚えたか
     private bool _wasHiddenForSe;           // 前のフレームで隠れていたか(SE用)
     private bool _isMufflingBgm;            // 自分が隠れていて、BGMをこもらせているか(消える時に戻すため)
+    private float _muffleBgmProgress;       // BGMのこもりの進み具合(0〜1。隠れている間は増え、やめると減る。カーブの横軸)
 
     private const int _sightHitBufferSize = 16;   // 視線の判定で一度に調べる当たりの上限
     private readonly RaycastHit[] _sightHits = new RaycastHit[_sightHitBufferSize];
+    private readonly List<CS_SAPoint> _nearbyPoints = new List<CS_SAPoint>();   // 足元の近くにSAできる範囲の箱があるSAポイント(候補探しはこの中だけ調べる)
+    private Vector3 _nearbyCenter;                                              // 最後に近くのSAポイントを集めた時の足元の位置
+    private float _nearbyRefreshTimer;                                          // 次に近くのSAポイントを集め直すまでの残り時間(秒)
 
     private CS_Player _player;
     private Rigidbody _rigidbody;
@@ -147,6 +158,7 @@ public class CS_PlayerHide : NetworkBehaviour
     public CS_SAPoint currentCandidate => _candidate;     // 今ダッシュボタンを押したら飛ぶSAポイント(本人の手元。アイコン表示用)
 
     private CS_SAPoint _openingPoint;   // ソロのオープニングで飛ぶ先に決めたSAポイント(nullなら普段どおり探す)
+    public bool isOpeningCandidate => _openingPoint != null && _candidate == _openingPoint;   // 今の飛ぶ先が、オープニングで決めたSAポイントか(目印を強調する)
 
     // 体の中心(当たり判定の中心)
     private Vector3 bodyCenter => _collider != null ? _collider.bounds.center : transform.position;
@@ -174,6 +186,7 @@ public class CS_PlayerHide : NetworkBehaviour
         SetHidden(false);
 
         // 隠れたまま消えた・無効になった時は、こもらせたBGMを元に戻す
+        _muffleBgmProgress = 0f;
         if (_isMufflingBgm)
         {
             _isMufflingBgm = false;
@@ -184,6 +197,7 @@ public class CS_PlayerHide : NetworkBehaviour
     private void Update()
     {
         UpdateHiddenSe();
+        UpdateBgmMuffle();
         UpdateHidden();
         UpdateGhost();
 
@@ -291,6 +305,25 @@ public class CS_PlayerHide : NetworkBehaviour
         SetHidden(!isDead && isInHideBox);
     }
 
+    // 自分のプレイヤーが隠れている間は、BGMをこもらせて小さくする(自分のPCだけ。他の人のプレイヤーでは変えない)
+    // 隠れている時間に合わせて、カーブ(_muffleBgmCurve)のとおり少しずつこもらせる。_muffleBgmTime秒でこもりきる
+    // 隠れるのをやめたら、同じカーブを_unmuffleBgmSpeed倍の速さで逆にたどって戻す
+    // 進み具合を0に戻さずに増減させるので、SAポイントを次々に移る間も、こもる・戻るがなめらかにつながる(やかましくならない)
+    // 奇襲のスローなどでゲームの速さが変わっても同じ速さになるよう、実時間で進める
+    private void UpdateBgmMuffle()
+    {
+        if (!_muffleBgmWhileHidden || _player == null || !_player.isLocalPlayer || CS_SoundManager.instance == null) return;
+
+        float step = Time.unscaledDeltaTime / _muffleBgmTime;
+        _muffleBgmProgress = Mathf.Clamp01(_muffleBgmProgress + (_isHidden.Value ? step : -step * _unmuffleBgmSpeed));
+
+        float amount = _muffleBgmProgress <= 0f ? 0f : Mathf.Clamp01(_muffleBgmCurve.Evaluate(_muffleBgmProgress));
+        if (amount <= 0f && !_isMufflingBgm) return;
+
+        _isMufflingBgm = amount > 0f;
+        CS_SoundManager.instance.SetBgmMuffleAmount(amount);
+    }
+
     // 隠れ始め・隠れ終わりのSE。隠れている状態は全員に同期されるので、各クライアントが自分のPCで鳴らす(通信しない)
     private void UpdateHiddenSe()
     {
@@ -300,13 +333,6 @@ public class CS_PlayerHide : NetworkBehaviour
         _hasHiddenSeBaseline = true;
 
         if (!isChanged || CS_SoundManager.instance == null) return;
-
-        // 自分のプレイヤーが隠れている間は、BGMをこもらせて小さくする(自分のPCだけ。他の人のプレイヤーでは変えない)
-        if (_muffleBgmWhileHidden && _player != null && _player.isLocalPlayer)
-        {
-            CS_SoundManager.instance.SetBgmMuffled(hidden);
-            _isMufflingBgm = hidden;
-        }
 
         if (hidden)
         {
@@ -345,8 +371,11 @@ public class CS_PlayerHide : NetworkBehaviour
         Vector3 sightPosition = viewCamera.transform.position;
         CS_SAPoint best = null;
         float bestAngle = float.MaxValue;
-        foreach (CS_SAPoint point in CS_SAPoint.activePoints)
+        RefreshNearbyPoints(feet);
+        foreach (CS_SAPoint point in _nearbyPoints)
         {
+            if (point == null || !point.isActiveAndEnabled) continue;
+
             // SAできる範囲の箱はハイドポイントごと。足元が箱の中にある時だけ飛べる
             if (!point.IsInSAReachBox(feet)) continue;
 
@@ -377,6 +406,29 @@ public class CS_PlayerHide : NetworkBehaviour
             bestAngle = angle;
         }
         return best;
+    }
+
+    // 足元の近くにSAできる範囲の箱があるSAポイントを、_nearbyRefreshInterval秒ごとに集め直す
+    // (全SAポイント(ハイドポイントだけで約800個)を毎フレーム調べると重いため。箱を囲む球と足元の距離で大まかに選ぶ)
+    // 集め直すまでの間に動く分(プレイヤー・動くSAポイント)は_nearbyMargin(m)の余裕で吸収する
+    private void RefreshNearbyPoints(Vector3 feet)
+    {
+        // 時間が来た時か、前に集めた所から余裕の半分以上動いた時(復活・ワープなど)に集め直す
+        _nearbyRefreshTimer -= Time.unscaledDeltaTime;
+        float halfMargin = _nearbyMargin * 0.5f;
+        if (_nearbyRefreshTimer > 0f && (feet - _nearbyCenter).sqrMagnitude < halfMargin * halfMargin) return;
+        _nearbyRefreshTimer = _nearbyRefreshInterval;
+        _nearbyCenter = feet;
+
+        _nearbyPoints.Clear();
+        foreach (CS_SAPoint point in CS_SAPoint.activePoints)
+        {
+            Transform box = point != null ? point.reachBox : null;
+            if (box == null) continue;   // SAできる範囲の箱が無いSAポイントへは飛べない
+
+            float radius = box.lossyScale.magnitude * 0.5f + _nearbyMargin;   // 箱を囲む球の半径 + 余裕
+            if ((box.position - feet).sqrMagnitude <= radius * radius) _nearbyPoints.Add(point);
+        }
     }
 
     // fromから見て、pointの隠れられる箱が_requiredVisibleRatio以上見えているか(箱が空ならfallbackの1点で調べる)

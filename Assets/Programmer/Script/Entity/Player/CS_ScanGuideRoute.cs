@@ -36,6 +36,20 @@ public class CS_ScanGuideRoute
     private readonly List<Vector3> _line = new List<Vector3>();   // 道の折れ線(地面の高さ)
     private int _airStartIndex;                                   // この番号の点から先は空中をまっすぐ(無ければ-1)
 
+    // SAポイント経由の探索結果の使い回し(TryFindFirstLegCached)
+    private const float _legReuseDistance = 4f;         // NavMeshの外にいる時、自分がこれ以上動いたら探し直す(m)
+    private const float _legTargetReuseDistance = 8f;   // 行き先(悪人)がこれ以上動いたら探し直す(m)
+    private const float _legCacheTime = 3f;       // これ以上たったら探し直す(秒)
+    private bool _hasLegCache;
+    private bool _legFound;
+    private int _legStartRegion;
+    private int _legTargetRegion;
+    private Vector3 _legFrom;
+    private Vector3 _legTarget;
+    private Vector3 _legEntry;
+    private Vector3 _legStand;
+    private float _legTime;
+
     public CS_ScanGuideRoute(CS_ScanGuideNavRegions regions, CS_ScanGuideSAGraph graph)
     {
         _regions = regions;
@@ -87,7 +101,7 @@ public class CS_ScanGuideRoute
         int startRegion = hasStart ? _regions.Find(start.position, 0.5f) : -1;
         int targetRegion = hasEnd ? _regions.Find(end.position, 0.5f) : -1;
         Vector3 from = hasStart ? start.position : feet;
-        if (_graph.TryFindFirstLeg(from, startRegion, target, targetRegion, out Vector3 entry, out Vector3 stand))
+        if (TryFindFirstLegCached(from, startRegion, target, targetRegion, out Vector3 entry, out Vector3 stand))
         {
             AddSALeg(from, entry, stand);
             return true;
@@ -100,6 +114,34 @@ public class CS_ScanGuideRoute
 
         AddCorners();
         return _line.Count > 1;
+    }
+
+    // SAポイント経由の探索(CS_ScanGuideSAGraph.TryFindFirstLeg)は、SAポイントが多いと1回で数十msかかる
+    // 経路は0.5秒ごとに引き直すので、自分のいる地域・行き先の地域が同じで、行き先があまり動いていない間は、前の結果を使い回す(_legCacheTime秒までは)
+    // 自分が同じ地域の中を動いても、最初に飛ぶSAポイントはまず変わらないので、走っていても使い回す
+    // (自分がNavMeshの外(地域なし)にいる時だけは、位置で選び方が変わるので、_legReuseDistance以上動いたら探し直す)
+    private bool TryFindFirstLegCached(Vector3 from, int startRegion, Vector3 target, int targetRegion, out Vector3 entry, out Vector3 stand)
+    {
+        bool fromMoved = startRegion < 0 && (from - _legFrom).sqrMagnitude >= _legReuseDistance * _legReuseDistance;
+        bool canReuse = _hasLegCache
+            && startRegion == _legStartRegion && targetRegion == _legTargetRegion
+            && !fromMoved
+            && (target - _legTarget).sqrMagnitude < _legTargetReuseDistance * _legTargetReuseDistance
+            && Time.unscaledTime - _legTime < _legCacheTime;
+        if (!canReuse)
+        {
+            _legFound = _graph.TryFindFirstLeg(from, startRegion, target, targetRegion, out _legEntry, out _legStand);
+            _hasLegCache = true;
+            _legStartRegion = startRegion;
+            _legTargetRegion = targetRegion;
+            _legFrom = from;
+            _legTarget = target;
+            _legTime = Time.unscaledTime;
+        }
+
+        entry = _legEntry;
+        stand = _legStand;
+        return _legFound;
     }
 
     // 乗れる場所まで歩き、そこからSAポイントの立つ位置まで空中をまっすぐ

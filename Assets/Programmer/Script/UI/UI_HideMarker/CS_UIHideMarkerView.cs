@@ -4,6 +4,7 @@
  * 制作者：吉田京志郎
  * ------------------------------------------------
  * 2026-10-28 | 初回作成
+ * 2026-12-13 | 強調の受け口(SetEmphasized)を追加。拡縮は元のKeyの拡縮のまま
  * ================================================ */
 
 using UnityEngine;
@@ -83,6 +84,8 @@ public class CS_UIHideMarkerView :
     // =========================================================
     // 内部フィールド
     // =========================================================
+
+    private bool _isEmphasized;
 
     private float _animationElapsed;
     private bool _isVisible;
@@ -190,6 +193,18 @@ public class CS_UIHideMarkerView :
         }
 
         UpdateScaleAnimation();
+    }
+
+    // =========================================================
+    // 強調
+    // =========================================================
+
+    /// <summary>
+    /// 目印を強調する・やめる(今は状態を持つだけ。拡縮は元のKeyの拡縮だけにする)。
+    /// </summary>
+    public void SetEmphasized(bool isEmphasized)
+    {
+        _isEmphasized = isEmphasized;
     }
 
     // =========================================================

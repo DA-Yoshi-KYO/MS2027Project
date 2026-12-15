@@ -18,7 +18,7 @@ using UnityEngine.Timeline;
  * ・タブは3つ
  *   キャラクター: プレイアブルキャラクター(CSO_PlayableCharacter)ごとの見た目(モデル・モーション・マテリアル)・基礎数値・必殺技・必殺技の効果。
  *                 テストで使うキャラクターもここで選ぶ。見た目はゲーム中にCS_PlayerCharacterVisualが差し替える
- *   共通の数値  : Player.prefabに付いているコンポーネントの数値(必殺ゲージ・スキャン・ブリンク・奇襲・SAなど)。全キャラクター共通
+ *   共通の数値  : Player.prefabに付いているコンポーネントの数値(必殺ゲージ・スキャン・走り/歩き・奇襲・SAなど)。全キャラクター共通
  *                 一番上で、ゲームのスタート時に流すオープニングのムービーも選ぶ
  * ・ムービー(オープニング・キャラクターの必殺技): CreateOpeningシーンのTimelineを選ぶと、ゲームで流せるプレハブに書き出して設定する
  *   (CSED_TimelineMovieExporter。シーンを直した時は「書き出し直す」を押す)
@@ -72,10 +72,10 @@ public class CSED_PlayerTuningWindow : EditorWindow
     {
         new FieldDef("_maxHp", "最大HP", "HPの最大値"),
         new FieldDef("_attackPower", "攻撃力(倍率)", "通常攻撃のダメージに掛ける倍率。1で等倍"),
-        new FieldDef("_moveSpeed", "移動速度", "歩く速さ(m/秒)"),
+        new FieldDef("_moveSpeed", "歩きの速さ", "歩く速さ(m/秒)。Ctrlを押している間・スティックを浅く倒している間"),
         new FieldDef("_jumpPower", "ジャンプ力", "ジャンプの強さ"),
-        new FieldDef("_dashSpeed", "ブリンクの速さ", "ブリンク(ダッシュボタン)中の速さ(m/秒)。距離 = 速さ × ブリンクの時間(共通の数値)"),
-        new FieldDef("_sprintSpeed", "スプリントの速さ", "ブリンクの後、ダッシュボタンを押し続けている間の速さ(m/秒)"),
+        new FieldDef("_dashSpeed", "ダッシュ速度(警察用)", "プレイヤーは使わない。警察のライトが追いかける速さの基準(CS_SecurityLight)"),
+        new FieldDef("_sprintSpeed", "走りの速さ", "普段の移動(走り)の速さ(m/秒)"),
         new FieldDef("_maxGauge", "必殺ゲージの最大", "必殺技を使うのに必要なゲージの量"),
         new FieldDef("_specialAttackPower", "必殺技の威力(倍率)", "必殺技のダメージに掛ける倍率。1で等倍"),
     };
@@ -154,16 +154,9 @@ public class CSED_PlayerTuningWindow : EditorWindow
             new FieldDef("_minDuration", "運ぶ時間の最短(秒)", ""),
             new FieldDef("_maxDuration", "運ぶ時間の最長(秒)", ""),
         }),
-        new Section("ブリンク(ダッシュボタン)", typeof(CS_Player), new[]
+        new Section("走り/歩き", typeof(CS_Player), new[]
         {
-            new FieldDef("_dashDuration", "ブリンクの時間(秒)", "ブリンクが続く時間。速さはキャラクターの基礎数値"),
-            new FieldDef("_dashCooldown", "クールタイム(秒)", "次のブリンクができるまでの時間"),
-        }, BlinkInfo),
-        new Section("ブリンクで攻撃をかわす(パリー)", typeof(CS_PlayerParry), new[]
-        {
-            new FieldDef("_parryWindow", "受付時間(秒)", "攻撃が当たる何秒前までにブリンクを押していれば成功か"),
-            new FieldDef("_invincibleTime", "成功時の無敵(秒)", "成功すると、この時間だけ無敵になって攻撃をかわす(反撃はしない)"),
-            new FieldDef("_searchRadius", "攻撃してきた悪人を探す範囲(m)", "演出(相手の攻撃モーションを遅くする)の相手を探す範囲"),
+            new FieldDef("_walkStickThreshold", "歩きになるスティックの量(0〜1)", "Lスティックをこれより浅く倒している間は歩く"),
         }),
         new Section("奇襲", typeof(CS_PlayerAmbush), new[]
         {
@@ -609,7 +602,7 @@ public class CSED_PlayerTuningWindow : EditorWindow
             ? new SerializedObject(_playerPrefab.GetComponent<CS_PlayerStats>()).FindProperty("_baseStats").objectReferenceValue as CSO_PlayerStats
             : null;
 
-        string[] headers = { "キャラ", "HP", "攻撃", "移動", "ジャンプ", "ブリンク", "ゲージ", "必殺技の威力", "効果", "効果時間" };
+        string[] headers = { "キャラ", "HP", "攻撃", "移動", "ジャンプ", "ゲージ", "必殺技の威力", "効果", "効果時間" };
         using (new EditorGUILayout.HorizontalScope())
         {
             foreach (string header in headers) GUILayout.Label(header, EditorStyles.miniBoldLabel, GUILayout.Width(header == "効果" ? 110f : 60f));
@@ -627,7 +620,6 @@ public class CSED_PlayerTuningWindow : EditorWindow
                 GUILayout.Label(stats != null ? stats.attackPower.ToString("0.##") : "-", GUILayout.Width(60f));
                 GUILayout.Label(stats != null ? stats.moveSpeed.ToString("0.##") : "-", GUILayout.Width(60f));
                 GUILayout.Label(stats != null ? stats.jumpPower.ToString("0.##") : "-", GUILayout.Width(60f));
-                GUILayout.Label(stats != null ? stats.dashSpeed.ToString("0.##") : "-", GUILayout.Width(60f));
                 GUILayout.Label(stats != null ? stats.maxGauge.ToString("0.##") : "-", GUILayout.Width(60f));
                 GUILayout.Label(stats != null ? stats.specialAttackPower.ToString("0.##") : "-", GUILayout.Width(60f));
                 GUILayout.Label(GetEffectName(character.specialEffect), GUILayout.Width(110f));
@@ -688,20 +680,6 @@ public class CSED_PlayerTuningWindow : EditorWindow
 
         float seconds = baseStats.maxGauge / perSecond;
         return $"共通の基礎数値(ゲージの最大 {baseStats.maxGauge:0.#})だと、時間経過だけで満タンになるまで {seconds:0.#}秒({seconds / 60f:0.#}分)。キャラクターごとの最大はキャラクタータブで決める";
-    }
-
-    // ブリンクの距離
-    private static string BlinkInfo(GameObject prefab)
-    {
-        CS_Player player = prefab.GetComponent<CS_Player>();
-        CS_PlayerStats stats = prefab.GetComponent<CS_PlayerStats>();
-        if (player == null || stats == null) return null;
-
-        float duration = new SerializedObject(player).FindProperty("_dashDuration").floatValue;
-        CSO_PlayerStats baseStats = new SerializedObject(stats).FindProperty("_baseStats").objectReferenceValue as CSO_PlayerStats;
-        if (baseStats == null) return null;
-
-        return $"共通の基礎数値だと、ブリンクの距離は {baseStats.dashSpeed:0.#} × {duration:0.##} = {baseStats.dashSpeed * duration:0.##}m(ブリンクの速さはキャラクターごと)";
     }
 
     // ========================================

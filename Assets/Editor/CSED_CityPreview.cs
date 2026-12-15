@@ -16,6 +16,8 @@ using UnityEngine.SceneManagement;
 /// ・編集用の街は保存しない一時的な物で、選べない。当たり判定も無い
 /// ・結合したメッシュはPCごとに作る(CSED_CityPreviewCache、Library に保存)。メニュー「Tools/建物/編集用の街を作り直す」
 /// ・部品を直接触りたい時は、メニュー「Tools/建物/ゲーム用の部品を表示する」。保存する時は、自動で非アクティブに戻してから保存する
+/// ・地区を別のシーンに分けた所(CS_CityAreaSlot)にも、編集用の街を出す(2026-12-14 秋野翔太)
+///   作り直す時は、地区のシーンを一時的に開いて作る
 /// </summary>
 [InitializeOnLoad]
 public static class CSED_CityPreview
@@ -34,7 +36,9 @@ public static class CSED_CityPreview
 
     static CSED_CityPreview()
     {
-        EditorSceneManager.sceneOpened += (scene, mode) => RefreshScene(scene);
+        // 地区のシーンを開いた・閉じた時は、置く場所の編集用の街も出し直す(二重に出さないため)
+        EditorSceneManager.sceneOpened += (scene, mode) => RefreshAll();
+        EditorSceneManager.sceneClosed += scene => EditorApplication.delayCall += RefreshAll;
         PrefabStage.prefabStageOpened += stage => RefreshScene(stage.scene);
         EditorSceneManager.sceneSaving += (scene, path) => HidePartsBeforeSave(scene);
         PrefabStage.prefabSaving += root => HidePartsBeforeSave(root.scene);
@@ -56,6 +60,68 @@ public static class CSED_CityPreview
 
     [MenuItem(menuRebuild)]
     private static void Rebuild()
+    {
+        // 地区を別のシーンに分けた所は、地区のシーンを一時的に開く
+        List<Scene> openedAreaScenes = OpenAreaScenes();
+        try
+        {
+            RebuildOpened();
+        }
+        finally
+        {
+            foreach (Scene scene in openedAreaScenes)
+            {
+                EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+        RefreshAll();
+    }
+
+    /// <summary>
+    /// 開いているシーンの置く場所(CS_CityAreaSlot)の地区のシーンを、まだ開いていなければ開く。開いたシーンを返す。
+    /// </summary>
+    private static List<Scene> OpenAreaScenes()
+    {
+        var opened = new List<Scene>();
+        if (PrefabStageUtility.GetCurrentPrefabStage() != null) return opened;
+
+        var sceneNames = new HashSet<string>();
+        for (int i = 0; i < SceneManager.sceneCount; i++)
+        {
+            foreach (CS_CityAreaSlot slot in FindSlots(SceneManager.GetSceneAt(i)))
+            {
+                if (!string.IsNullOrEmpty(slot.sceneName)) sceneNames.Add(slot.sceneName);
+            }
+        }
+        foreach (string sceneName in sceneNames)
+        {
+            if (SceneManager.GetSceneByName(sceneName).isLoaded) continue;
+
+            string path = FindScenePath(sceneName);
+            if (path == null)
+            {
+                Debug.LogWarning($"[CityPreview] 地区のシーン {sceneName} が見つかりません。");
+                continue;
+            }
+            opened.Add(EditorSceneManager.OpenScene(path, OpenSceneMode.Additive));
+        }
+        return opened;
+    }
+
+    /// <summary>
+    /// シーン名から、シーンのパスを返す(見つからなければ null)。
+    /// </summary>
+    public static string FindScenePath(string sceneName)
+    {
+        foreach (string guid in AssetDatabase.FindAssets($"{sceneName} t:Scene"))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            if (Path.GetFileNameWithoutExtension(path) == sceneName) return path;
+        }
+        return null;
+    }
+
+    private static void RebuildOpened()
     {
         List<CS_BuildingPartsRoot> roots = FindPartsRoots();
         if (roots.Count == 0)
@@ -81,7 +147,6 @@ public static class CSED_CityPreview
         {
             EditorUtility.ClearProgressBar();
         }
-        RefreshAll();
         double seconds = EditorApplication.timeSinceStartup - startTime;
         Debug.Log($"[CityPreview] 編集用の街を作り直しました({done.Count}か所、部品 {partCount} 個、{seconds:F1}秒)。");
     }
@@ -146,7 +211,23 @@ public static class CSED_CityPreview
                 missing.Add(root.name);
                 continue;
             }
-            CreatePreview(root, area, scene);
+            CreatePreview(root.transform, root.name, PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(root.gameObject), area, scene);
+            createdCount++;
+        }
+
+        // 地区を別のシーンに分けた所(地区がまだ付いていない置く場所)
+        foreach (CS_CityAreaSlot slot in FindSlots(scene))
+        {
+            if (slot.area != null || string.IsNullOrEmpty(slot.areaName)) continue;
+            if (SceneManager.GetSceneByName(slot.sceneName).isLoaded) continue;     // 地区のシーンを開いているなら、そちらに出る
+
+            CSED_CityPreviewCache.Area area = CSED_CityPreviewCache.Load(slot.areaName);
+            if (area == null)
+            {
+                missing.Add(slot.areaName);
+                continue;
+            }
+            CreatePreview(slot.transform, slot.areaName, FindPrefabPath(slot.areaName), area, scene);
             createdCount++;
         }
 
@@ -164,25 +245,34 @@ public static class CSED_CityPreview
     /// <summary>
     /// 部品の代わりに、結合したメッシュを描く物を出す(保存しない・選べない)。
     /// </summary>
-    private static void CreatePreview(CS_BuildingPartsRoot root, CSED_CityPreviewCache.Area area, Scene scene)
+    private static void CreatePreview(Transform root, string rootName, string sourcePath, CSED_CityPreviewCache.Area area, Scene scene)
     {
-        string sourcePath = PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(root.gameObject);
         if (!string.IsNullOrEmpty(sourcePath) && area.sourceHash != AssetDatabase.GetAssetDependencyHash(sourcePath).ToString())
         {
-            Debug.LogWarning($"[CityPreview] {root.name} の建物が、編集用の街を作った後に変わっています。メニュー「{menuRebuild}」を押すと反映されます。");
+            Debug.LogWarning($"[CityPreview] {rootName} の建物が、編集用の街を作った後に変わっています。メニュー「{menuRebuild}」を押すと反映されます。");
         }
 
-        var preview = new GameObject(previewPrefix + root.name) { hideFlags = HideFlags.DontSave | HideFlags.NotEditable };
+        var preview = new GameObject(previewPrefix + rootName) { hideFlags = HideFlags.DontSave | HideFlags.NotEditable };
         SceneManager.MoveGameObjectToScene(preview, scene);
-        preview.transform.SetPositionAndRotation(root.transform.position, root.transform.rotation);
-        preview.transform.localScale = root.transform.lossyScale;
+        preview.transform.SetPositionAndRotation(root.position, root.rotation);
+        preview.transform.localScale = root.lossyScale;
+        CreateRenderers(preview.transform, area, HideFlags.DontSave | HideFlags.NotEditable);
 
+        // クリックで選べると、間違えて触ろうとするので選べなくする
+        SceneVisibilityManager.instance.DisablePicking(preview, true);
+    }
+
+    /// <summary>
+    /// 結合したメッシュを描く物を、parent の子に作る(Play用の軽い地区でも使う)。
+    /// </summary>
+    public static void CreateRenderers(Transform parent, CSED_CityPreviewCache.Area area, HideFlags hideFlags)
+    {
         foreach (CSED_CityPreviewCache.Part entry in area.parts)
         {
             if (entry.mesh == null) continue;
 
-            var child = new GameObject(entry.mesh.name) { hideFlags = HideFlags.DontSave | HideFlags.NotEditable, layer = entry.layer };
-            child.transform.SetParent(preview.transform, false);
+            var child = new GameObject(entry.mesh.name) { hideFlags = hideFlags, layer = entry.layer };
+            child.transform.SetParent(parent, false);
             child.AddComponent<MeshFilter>().sharedMesh = entry.mesh;
 
             MeshRenderer renderer = child.AddComponent<MeshRenderer>();
@@ -194,9 +284,19 @@ public static class CSED_CityPreview
             renderer.renderingLayerMask = entry.renderingLayerMask;
             renderer.rayTracingMode = RayTracingMode.Static;
         }
+    }
 
-        // クリックで選べると、間違えて触ろうとするので選べなくする
-        SceneVisibilityManager.instance.DisablePicking(preview, true);
+    /// <summary>
+    /// 地区のプレハブ名から、プレハブのパスを返す(見つからなければ null)。
+    /// </summary>
+    public static string FindPrefabPath(string prefabName)
+    {
+        foreach (string guid in AssetDatabase.FindAssets($"{prefabName} t:Prefab"))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            if (Path.GetFileNameWithoutExtension(path) == prefabName) return path;
+        }
+        return null;
     }
 
     /// <summary>
@@ -284,7 +384,7 @@ public static class CSED_CityPreview
     /// <summary>
     /// 部品を結合して、このPC用のファイルに保存する。結合した部品の数を返す。
     /// </summary>
-    private static int BuildData(CS_BuildingPartsRoot root, string key)
+    public static int BuildData(CS_BuildingPartsRoot root, string key)
     {
         // 部品の中で非アクティブな物は除く(部品の一番上は非アクティブで保存しているので、そこは見ない)
         var renderers = new List<MeshRenderer>();
@@ -343,10 +443,22 @@ public static class CSED_CityPreview
         return result;
     }
 
+    private static List<CS_CityAreaSlot> FindSlots(Scene scene)
+    {
+        var result = new List<CS_CityAreaSlot>();
+        if (!scene.IsValid() || !scene.isLoaded) return result;
+
+        foreach (GameObject rootObject in scene.GetRootGameObjects())
+        {
+            result.AddRange(rootObject.GetComponentsInChildren<CS_CityAreaSlot>(true));
+        }
+        return result;
+    }
+
     /// <summary>
     /// 部品ごとのファイル名。元のPrefab(Area01など)で分ける。
     /// </summary>
-    private static string GetKey(CS_BuildingPartsRoot root)
+    public static string GetKey(CS_BuildingPartsRoot root)
     {
         string sourcePath = PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(root.gameObject);
         return string.IsNullOrEmpty(sourcePath) ? root.name : Path.GetFileNameWithoutExtension(sourcePath);

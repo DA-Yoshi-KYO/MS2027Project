@@ -77,9 +77,19 @@
                     "priority": 0
                 },
                 {
-                    "name": "Dash",
+                    "name": "SA",
                     "type": "Button",
                     "id": "9f1b3d5e-7a2c-4f6d-8e1a-3c5b7d9f1a20",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false,
+                    "priority": 0
+                },
+                {
+                    "name": "Walk",
+                    "type": "Button",
+                    "id": "c3e5a7b9-1d2f-4a6c-8e0b-2d4f6a8c0e51",
                     "expectedControlType": "",
                     "processors": "",
                     "interactions": "",
@@ -302,7 +312,7 @@
                     "interactions": "",
                     "processors": "",
                     "groups": "",
-                    "action": "Dash",
+                    "action": "SA",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },
@@ -313,7 +323,18 @@
                     "interactions": "",
                     "processors": "",
                     "groups": "",
-                    "action": "Dash",
+                    "action": "SA",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "d4f6b8c0-2e3a-4b7d-9f1c-3e5a7b9d1f62",
+                    "path": "<Keyboard>/ctrl",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "Walk",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

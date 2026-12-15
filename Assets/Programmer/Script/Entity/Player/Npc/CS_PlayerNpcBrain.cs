@@ -88,7 +88,7 @@ public class CS_PlayerNpcBrain : NetworkBehaviour
     private bool _isMoving;
 
     // このフレームで押すボタン(毎フレーム決め直し、最後にまとめて反映する)
-    private bool _wantAttack, _wantSpecial, _wantDash, _wantUseItem, _wantJump;
+    private bool _wantAttack, _wantSpecial, _wantRun, _wantUseItem, _wantJump;
 
     public CSO_NpcPersonality personality => _personality;
 
@@ -544,7 +544,7 @@ public class CS_PlayerNpcBrain : NetworkBehaviour
 
         if (sprint && _personality.usesSprint)
         {
-            _wantDash = true;   // ダッシュ(ブリンク)の後、押し続けてスプリント
+            _wantRun = true;   // 走る(走らない時は歩きボタンを押して歩く)
         }
         return true;
     }
@@ -594,7 +594,7 @@ public class CS_PlayerNpcBrain : NetworkBehaviour
 
     private void ClearWants()
     {
-        _wantAttack = _wantSpecial = _wantDash = _wantUseItem = _wantJump = false;
+        _wantAttack = _wantSpecial = _wantRun = _wantUseItem = _wantJump = false;
     }
 
     // このフレームで押すボタンを反映する
@@ -606,7 +606,7 @@ public class CS_PlayerNpcBrain : NetworkBehaviour
         if (!_wantAttack) _isHoldingInteract = false;
 
         input.attack.SetHeld(_wantAttack);
-        input.dash.SetHeld(_wantDash);
+        input.walk.SetHeld(!_wantRun);
         Tap(input.special, _wantSpecial);
         Tap(input.useItem, _wantUseItem);
         Tap(input.jump, _wantJump);

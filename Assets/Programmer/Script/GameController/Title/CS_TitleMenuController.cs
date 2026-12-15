@@ -4,6 +4,7 @@
  * 制作者：元浪梨緒
  * ------------------------------------------------
  * 2026-11-20 | 初回作成
+ * 2026-12-13 | 秋野翔太: シーンの読み込みを非同期にした。ソロはロード画面を重ねて読み込む(CS_LoadingScreenKeeper)
  * ================================================ */
 
 using UnityEngine;
@@ -43,6 +44,9 @@ public class CS_TitleMenuController : MonoBehaviour
 
     private CS_UITitleMenuModel _model;
 
+    // シーンの読み込みを始めたか
+    private bool _isLoading;
+
     // =========================================================
     // 初期化
     // =========================================================
@@ -75,11 +79,11 @@ public class CS_TitleMenuController : MonoBehaviour
         switch (item)
         {
             case CSE_TitleMenuItem.SoloMode:
-                LoadScene(_soloSceneName);
+                LoadScene(_soloSceneName, true);
                 break;
 
             case CSE_TitleMenuItem.MultiMode:
-                LoadScene(_multiSceneName);
+                LoadScene(_multiSceneName, false);
                 break;
 
             case CSE_TitleMenuItem.End:
@@ -88,7 +92,8 @@ public class CS_TitleMenuController : MonoBehaviour
         }
     }
 
-    private void LoadScene(string sceneName)
+    // isLoadingScene: ロード画面へ行くか(重ねて読み込み、前のシーンはロード画面が消す)
+    private void LoadScene(string sceneName, bool isLoadingScene)
     {
         if (string.IsNullOrEmpty(sceneName))
         {
@@ -108,7 +113,23 @@ public class CS_TitleMenuController : MonoBehaviour
             return;
         }
 
-        SceneManager.LoadScene(sceneName);
+        // 2回決定されても、読み込みは1回だけにする
+        if (_isLoading)
+        {
+            return;
+        }
+
+        _isLoading = true;
+
+        if (isLoadingScene)
+        {
+            // ロード画面を重ねて読み込む(このシーンを消す時の、アセットの片付けで止まらないように)
+            CS_LoadingScreenKeeper.LoadLoadingScene(sceneName);
+            return;
+        }
+
+        // 裏で読み込む(同期で読むと、次のシーンが使う音声などを読み終わるまで、画面が止まる)
+        SceneManager.LoadSceneAsync(sceneName);
     }
 
     private void QuitGame()

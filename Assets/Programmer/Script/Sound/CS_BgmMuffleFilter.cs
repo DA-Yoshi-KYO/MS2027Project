@@ -2,7 +2,7 @@ using UnityEngine;
 
 /*
  * BGMをこもらせて小さくするフィルター(BGMのAudioSourceと同じGameObjectに付ける)
- * ハイドポイントに隠れている間などに、CS_SoundManager.SetBgmMuffledから切り替える
+ * ハイドポイントに隠れている間などに、CS_SoundManager.SetBgmMuffled(オン・オフ) / SetBgmMuffleAmount(0〜1)から切り替える
  *
  * 制作者：　中出峻輔
  */

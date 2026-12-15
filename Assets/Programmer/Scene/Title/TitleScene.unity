@@ -760,9 +760,9 @@ MonoBehaviour:
   - image: {fileID: 506075225}
     delay: 0.1
   - image: {fileID: 1850779416}
-    delay: 0.25
+    delay: 0.15
   - image: {fileID: 1223390677}
-    delay: 0.5
+    delay: 0.2
   _notSelectRoot: {fileID: 59001161}
   _notSelectLayers:
   - image: {fileID: 825873}
@@ -770,9 +770,9 @@ MonoBehaviour:
   - image: {fileID: 383087424}
     delay: 0.1
   - image: {fileID: 1775568207}
-    delay: 0.25
+    delay: 0.15
   - image: {fileID: 1699394080}
-    delay: 0.5
+    delay: 0.2
   _selectedOffset: {x: -300, y: 0}
   _duration: 0.25
   _easePower: 4
@@ -962,7 +962,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -150, y: -10}
+  m_AnchoredPosition: {x: -175, y: -10}
   m_SizeDelta: {x: 360, y: 102}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &629197117
@@ -1703,7 +1703,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -150, y: -10}
+  m_AnchoredPosition: {x: -175, y: -10}
   m_SizeDelta: {x: 360, y: 102}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &1166118547 stripped
@@ -1824,6 +1824,7 @@ GameObject:
   - component: {fileID: 1228499781}
   - component: {fileID: 1228499780}
   - component: {fileID: 1228499779}
+  - component: {fileID: 1228499782}
   m_Layer: 0
   m_Name: TitlePlayer
   m_TagString: Untagged
@@ -1881,6 +1882,23 @@ CapsuleCollider:
   m_Height: 1
   m_Direction: 1
   m_Center: {x: 0, y: 0.5, z: 0.5}
+--- !u!114 &1228499782
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1228499778}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5cfd3798bd844838a5507a521e37d90c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerWeaponOverGround
+  _weaponMaterials:
+  - {fileID: 2100000, guid: ba8e20350aed9544ca1809028b13dffa, type: 2}
+  - {fileID: 2100000, guid: d79ea6a13ccf4cc47bb30110df5deea7, type: 2}
+  _overGroundShader: {fileID: 4800000, guid: 95d3b71c66ab4e9da166d59fd02ee0d4, type: 3}
+  _groundMargin: 0.1
 --- !u!4 &1228499781
 Transform:
   m_ObjectHideFlags: 0
@@ -2982,9 +3000,9 @@ MonoBehaviour:
   - image: {fileID: 1316519903}
     delay: 0.1
   - image: {fileID: 1797895840}
-    delay: 0.25
+    delay: 0.15
   - image: {fileID: 1961308675}
-    delay: 0.5
+    delay: 0.2
   _notSelectRoot: {fileID: 1510682639}
   _notSelectLayers:
   - image: {fileID: 1587775735}
@@ -2992,9 +3010,9 @@ MonoBehaviour:
   - image: {fileID: 572704905}
     delay: 0.1
   - image: {fileID: 97597524}
-    delay: 0.25
+    delay: 0.15
   - image: {fileID: 1906266573}
-    delay: 0.5
+    delay: 0.2
   _selectedOffset: {x: -300, y: 0}
   _duration: 0.25
   _easePower: 4
@@ -3157,9 +3175,9 @@ MonoBehaviour:
   - image: {fileID: 1155974400}
     delay: 0.1
   - image: {fileID: 1124834138}
-    delay: 0.25
+    delay: 0.15
   - image: {fileID: 187734327}
-    delay: 0.5
+    delay: 0.2
   _notSelectRoot: {fileID: 135366561}
   _notSelectLayers:
   - image: {fileID: 754177287}
@@ -3167,9 +3185,9 @@ MonoBehaviour:
   - image: {fileID: 629197117}
     delay: 0.1
   - image: {fileID: 2064774505}
-    delay: 0.25
+    delay: 0.15
   - image: {fileID: 1100707576}
-    delay: 0.5
+    delay: 0.2
   _selectedOffset: {x: -300, y: 0}
   _duration: 0.25
   _easePower: 4

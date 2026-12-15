@@ -97,6 +97,19 @@ public class CSED_BuildingMeshCombiner : IProcessSceneWithReport
     }
 
     /// <summary>
+    /// 結合の対象の部品か(有効・Bld_ のメッシュ・地区の中)を返す。
+    /// </summary>
+    public static bool IsPart(MeshRenderer renderer, bool requireActive)
+    {
+        if (!renderer.enabled) return false;
+        if (requireActive && !IsActive(renderer.transform)) return false;
+
+        MeshFilter meshFilter = renderer.GetComponent<MeshFilter>();
+        if (meshFilter == null || meshFilter.sharedMesh == null || !meshFilter.sharedMesh.name.StartsWith(meshPrefix)) return false;
+        return FindDistrict(renderer.transform) != null;
+    }
+
+    /// <summary>
     /// 結合の対象なら、地区とマテリアルのまとまりに追加して true を返す。
     /// </summary>
     private static bool TryAddPart(MeshRenderer renderer, bool requireActive, Transform space, Dictionary<(Transform district, Material material), CombineGroup> groups, Dictionary<Mesh, Mesh> readableMeshes)
@@ -132,8 +145,9 @@ public class CSED_BuildingMeshCombiner : IProcessSceneWithReport
     /// <summary>
     /// 結合が終わった部品を消す。1個ずつ消すと遅いので、部品しか入っていない親は、親ごとまとめて消す。
     /// ほかのコンポーネントや子がある部品は、描画用のコンポーネントだけを消す。
+    /// (Play用の軽い地区 CSED_CityAreaLite でも使う)
     /// </summary>
-    private static void RemoveSources(List<MeshRenderer> sources)
+    public static void RemoveSources(List<MeshRenderer> sources)
     {
         // オブジェクトごと消せるもの(Transform・MeshFilter・MeshRendererだけで、子がない部品)
         var removable = new HashSet<Transform>();

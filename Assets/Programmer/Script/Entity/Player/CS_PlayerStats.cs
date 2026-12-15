@@ -24,7 +24,7 @@ using UnityEngine;
  * ・attackPowerはCSO_AttackData.damageに掛ける倍率としてCS_PlayerAttackが使う
  * ・specialAttackPowerは必殺技のダメージに掛ける倍率としてCS_PlayerSpecialAttackが使う(attackPowerとは別枠)
  * ・moveSpeedはCS_Playerの移動速度として使う
- * ・sprintSpeedはCS_Playerの「ダッシュ後、ダッシュボタンを押し続けている間」の移動速度として使う
+ * ・sprintSpeedはCS_Playerの走り(普段の移動。歩きボタン・スティックを浅く倒している間はmoveSpeed)の速度として使う
  * ・maxHpが変化した際、現在HPの上限クランプはCS_PlayerHealth側が行う
  * ・maxGaugeが変化した際、現在ゲージの上限クランプはCS_PlayerSpecialGauge側が行う
  * ・currentGaugeは実体をCS_PlayerSpecialGaugeが持っており、ここでは読み取りを中継しているだけ

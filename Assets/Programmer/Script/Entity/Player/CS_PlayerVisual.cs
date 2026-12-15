@@ -22,17 +22,17 @@ using UnityEngine;
  *     落ちている(上がっていない)間は足元から_stepHeight以内に地面があれば接地とみなす(見た目だけ。ゲームの接地判定は変えない)
  *     さらに、接地していない状態が_airborneDelay秒(既定0.15秒)続くまでは接地のままにする(段差の角で一瞬浮いた時に、空中のモーションへ切り替わらないように)
  *     ジャンプした時は待たずに空中にする(ジャンプのモーションは今まで通り)
- *     (CS_Player.isSprinting / isDashingは操作している本人の手元にしか無いため)
+ *     (CS_Player.isSprintingは操作している本人の手元にしか無いため)
  *   ・被弾           : 同期済みのHPが減ったのを各クライアントが検知して再生する(通信なし)
- *   ・ジャンプ、ダッシュ、攻撃、必殺技、奇襲 : 操作している本人が再生し、同時にRPCで他クライアントへ通知する
+ *   ・ジャンプ、攻撃、必殺技、奇襲 : 操作している本人が再生し、同時にRPCで他クライアントへ通知する
  *     奇襲は、通常攻撃の3段のモーション(Controllerのステート AmbushAttack1→2→3。クリップは通常攻撃の各段と同じ)を等倍で順に流す
- *     奇襲が終わった後(動けるようになった後)に動き出したら、AttackCancelで3段のモーションを止めて移動のモーションへ移る
- *     (本人が判定して他クライアントへ通知する。奇襲を始めてから_ambushMotionTime秒たったら、もう止めない)
+ *     奇襲を当て終わったら(CS_PlayerAmbush.onAmbushFinished)、AttackCancelで3段のモーションを止めて移動のモーションへ戻す
+ *     (残りの2・3段目の振りが、奇襲の後に勝手に出た攻撃に見えるため。連続奇襲では次の奇襲のモーションがすぐ始まる)
+ *     当て終わる前でも、動き出したらAttackCancelで止める(本人が判定して他クライアントへ通知する。奇襲を始めてから_ambushMotionTime秒たったら、もう止めない)
  *     当たるまでの時間(CS_PlayerAmbush.EstimateTimeToHit、ミリ秒)を一緒に送り、AmbushSpeedも渡している(今のControllerでは使っていない。
  *     奇襲のステートのSpeed MultiplierにAmbushSpeedを使えば、当たる瞬間(Ambush Impact Time)に打撃が来る速さで再生できる)
  *     通常攻撃の各段に使うモーションはAttack Motion For Step(ツールが、段ごとのタイミングに合うモーションを選んで書き込む)
  *     通常攻撃のモーションの途中で動いてコンボが終わった時(CS_PlayerAttack.onCanceled)は、AttackCancelで攻撃のモーションを止める
- *   ・パリー(反撃) : CS_PlayerParry.onParriedが全クライアントで発生するので、各クライアントが再生する(通信なし)
  *   後から参加したクライアントには単発の動作は再生されないが、死亡は状態から判定するので反映される
  *   ・復活直後の無敵の点滅 : 同期済みの無敵終了時刻(CS_PlayerRespawn.isRespawnInvincible)から全クライアントで判定する
  *
@@ -60,10 +60,8 @@ public class CS_PlayerVisual : NetworkBehaviour
     private enum ActionType : byte
     {
         Jump,
-        Dash,
         Attack,
         Special,
-        Parry,
         Ambush,
         AttackCancel,
     }
@@ -99,7 +97,6 @@ public class CS_PlayerVisual : NetworkBehaviour
     private CS_PlayerSpecialAttack _special;
     private CS_PlayerRespawn _respawn;
     private Collider _collider;
-    private CS_PlayerParry _parry;
     private CS_PlayerAmbush _ambush;
     private CS_PlayerRideSAPoint _ride;     // 動く足場に乗っているか(付いていなければ何もしない)
     private Renderer[] _renderers;
@@ -119,7 +116,6 @@ public class CS_PlayerVisual : NetworkBehaviour
         _special = GetComponent<CS_PlayerSpecialAttack>();
         _respawn = GetComponent<CS_PlayerRespawn>();
         _collider = GetComponent<Collider>();
-        _parry = GetComponent<CS_PlayerParry>();
         _ambush = GetComponent<CS_PlayerAmbush>();
         _ride = GetComponent<CS_PlayerRideSAPoint>();
         _renderers = GetComponentsInChildren<Renderer>(true);
@@ -141,27 +137,25 @@ public class CS_PlayerVisual : NetworkBehaviour
     private void OnEnable()
     {
         _player.onJumped += HandleJumped;
-        _player.onDashStarted += HandleDashStarted;
         _health.onHpChanged += HandleHpChanged;
 
         if (_attack != null) _attack.onStepStarted += HandleAttackStepStarted;
         if (_attack != null) _attack.onCanceled += HandleAttackCanceled;
         if (_special != null) _special.onSpecialStarted += HandleSpecialStarted;
-        if (_parry != null) _parry.onParried += HandleParried;
         if (_ambush != null) _ambush.onAmbushStarted += HandleAmbushStarted;
+        if (_ambush != null) _ambush.onAmbushFinished += HandleAmbushFinished;
     }
 
     private void OnDisable()
     {
         _player.onJumped -= HandleJumped;
-        _player.onDashStarted -= HandleDashStarted;
         _health.onHpChanged -= HandleHpChanged;
 
         if (_attack != null) _attack.onStepStarted -= HandleAttackStepStarted;
         if (_attack != null) _attack.onCanceled -= HandleAttackCanceled;
         if (_special != null) _special.onSpecialStarted -= HandleSpecialStarted;
-        if (_parry != null) _parry.onParried -= HandleParried;
         if (_ambush != null) _ambush.onAmbushStarted -= HandleAmbushStarted;
+        if (_ambush != null) _ambush.onAmbushFinished -= HandleAmbushFinished;
     }
 
     private void LateUpdate()
@@ -293,7 +287,6 @@ public class CS_PlayerVisual : NetworkBehaviour
     }
 
     private void HandleJumped() => PerformOwnerAction(ActionType.Jump, 0);
-    private void HandleDashStarted() => PerformOwnerAction(ActionType.Dash, 0);
     private void HandleAttackStepStarted(int step)
     {
         _ambushMotionEndTime = -1f;   // 通常攻撃のモーションに切り替わるので、奇襲のモーションはもう止めない
@@ -309,7 +302,16 @@ public class CS_PlayerVisual : NetworkBehaviour
         PerformOwnerAction(ActionType.Ambush, Mathf.RoundToInt(_ambush.EstimateTimeToHit(villain) * 1000f));
     }
 
-    // 奇襲が終わった後も3段のモーションは続くので、その途中で動き出したら(移動・ダッシュ・SA)モーションを止めて移動のモーションへ移る
+    // 奇襲を当て終わったら、3段のモーションの残りを止めて移動のモーションへ戻す
+    private void HandleAmbushFinished()
+    {
+        if (_ambushMotionEndTime < 0f) return;
+
+        _ambushMotionEndTime = -1f;
+        PerformOwnerAction(ActionType.AttackCancel, 0);
+    }
+
+    // 奇襲の3段のモーションの途中(中止した時など、当て終わりで止まらなかった時)に動き出したら(移動・SA)、モーションを止めて移動のモーションへ移る
     // (通常攻撃の途中で動いた時と同じAttackCancelを使う。本人の手元で判定し、他クライアントへも通知する)
     private void UpdateAmbushMotionCancel()
     {
@@ -326,9 +328,6 @@ public class CS_PlayerVisual : NetworkBehaviour
         _ambushMotionEndTime = -1f;
         PerformOwnerAction(ActionType.AttackCancel, 0);
     }
-
-    // パリー(反撃)は全クライアントで発生するので、通知せずにそれぞれで再生する
-    private void HandleParried(GameObject target) => PlayAction(ActionType.Parry, 0);
 
     // HPが減ったら被弾。全クライアントで同期済みのHPの変化から検知する
     private void HandleHpChanged(float current, float max)
@@ -368,9 +367,6 @@ public class CS_PlayerVisual : NetworkBehaviour
                 SetTrigger(CS_PlayerAnimatorParams.jumpHash);
                 _notGroundedTime = _airborneDelay;   // ジャンプした時は待たずに空中にする(着地のモーションへすぐ戻らないように)
                 break;
-            case ActionType.Dash:
-                SetTrigger(CS_PlayerAnimatorParams.dashHash);
-                break;
             case ActionType.Attack:
                 SetInteger(CS_PlayerAnimatorParams.comboStepHash, GetAttackMotion(parameter));
                 ResetTrigger(CS_PlayerAnimatorParams.attackCancelHash);   // 前に止めた合図が残っていて、始めたばかりの攻撃が止まらないように
@@ -381,9 +377,6 @@ public class CS_PlayerVisual : NetworkBehaviour
                 break;
             case ActionType.Special:
                 SetTrigger(CS_PlayerAnimatorParams.specialHash);
-                break;
-            case ActionType.Parry:
-                SetTrigger(CS_PlayerAnimatorParams.parryHash);
                 break;
             case ActionType.Ambush:
                 SetFloat(CS_PlayerAnimatorParams.ambushSpeedHash, GetAmbushSpeed(parameter));

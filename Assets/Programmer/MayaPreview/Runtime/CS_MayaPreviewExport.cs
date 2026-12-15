@@ -49,6 +49,10 @@ using UnityEngine.Rendering;
                      taken off while exporting, so the material itself is written as it is
           2026/12/12 A material with mask layers is written whole (its picture, no cut; Uncut): the layers draw
                      over it. Put on another mesh without the layers it had a hole where the layers were
+          2026/12/15 Outlines of meshes with blend shapes have them too, with the weights now: the outline of
+                     a mesh without a skin kept the expression of the export (no blend shapes), the outline of a
+                     skinned mesh had weight 0. In Unity CS_MayaPreviewBlendFollow copies the mesh's weights to
+                     its outline and mask layers (CSE_MayaPreviewExportImporter puts it on the prefab)
 =====================================+
 */
 
@@ -792,6 +796,7 @@ public static class CS_MayaPreviewExport
                             live ? Turned(t.localPosition * MayaUnitsToMetres) : t.localPosition,
                             live ? Turned(t.localRotation) : t.localRotation, t.localScale);
         if (live && WriteSkinnedOutline(w, child, o, outline)) return;
+        if (live && WriteBlendOutline(w, child, o, outline)) return;
         WriteMesh(w, child, outline.OutlineRenderer, false);
     }
 
@@ -901,18 +906,9 @@ public static class CS_MayaPreviewExport
                     hullWeights[v * 4 + k] = weights[from[v] * 4 + k];
                 }
 
-            CS_MayaPreviewExportNode node = w.nodes[index];
-            CS_MayaPreviewFbxMesh data = CS_MayaPreviewFbxMesh.From(hull, MayaToNode, node.name);
-            Material[] shared = outline.OutlineRenderer.sharedMaterials;
-            var indices = new int[Mathf.Max(1, hull.subMeshCount)];
-            for (int i = 0; i < indices.Length; i++)
-                indices[i] = AddMaterial(w, shared.Length > 0 ? shared[Mathf.Min(i, shared.Length - 1)] : null);
-            data.materials = indices;
-            w.fbx[index].mesh = data;
+            // The bind mesh has the blend shapes (the face rig): the outline gets them with the mesh's weights now.
+            WriteHull(w, index, hull, outline, CS_MayaPreviewBlendShapes.WeightsPercentOf(o));
             w.fbx[index].skin = new CS_MayaPreviewFbxSkin { boneNodes = meshSkin.boneNodes, bones = hullBones, weights = hullWeights };
-            node.mesh = node.name;
-            node.materials = indices;
-            w.meshCount++;
             return true;
         }
         finally
@@ -920,6 +916,48 @@ public static class CS_MayaPreviewExport
             UnityEngine.Object.Destroy(bind);
             if (hull != null) UnityEngine.Object.Destroy(hull);
         }
+    }
+
+    // The outline of a Maya mesh with blend shapes and no skin: made again from the shape at weight 0 with the
+    // blend shapes on it, and the weights now. The live mesh is blended on the CPU, so its outline only has the
+    // expression of the moment (written as it was, it stayed in that expression in the game).
+    // false = the mesh has no blend shapes (or is skinned: WriteSkinnedOutline).
+    private static bool WriteBlendOutline(Writer w, int index, GameObject o, CS_MayaPreviewOutline outline)
+    {
+        if (!o.TryGetComponent(out MeshFilter filter)) return false;
+        Mesh shape = CS_MayaPreviewBlendShapes.BaseMeshOf(o, filter.sharedMesh);
+        if (shape == null) return false;
+        Mesh hull = null;
+        try
+        {
+            hull = outline.HullOf(shape, out _);
+            if (hull == null) return false;
+            WriteHull(w, index, hull, outline, CS_MayaPreviewBlendShapes.WeightsPercentOf(o));
+            return true;
+        }
+        finally
+        {
+            UnityEngine.Object.Destroy(shape);
+            if (hull != null) UnityEngine.Object.Destroy(hull);
+        }
+    }
+
+    // An outline hull (live mesh units) as the mesh of node index: the outline's material per part, and the
+    // blend shape weights (null = 0).
+    private static void WriteHull(Writer w, int index, Mesh hull, CS_MayaPreviewOutline outline, float[] blendWeights)
+    {
+        CS_MayaPreviewExportNode node = w.nodes[index];
+        CS_MayaPreviewFbxMesh data = CS_MayaPreviewFbxMesh.From(hull, MayaToNode, node.name);
+        data.SetBlendWeights(blendWeights);
+        Material[] shared = outline.OutlineRenderer.sharedMaterials;
+        var indices = new int[Mathf.Max(1, hull.subMeshCount)];
+        for (int i = 0; i < indices.Length; i++)
+            indices[i] = AddMaterial(w, shared.Length > 0 ? shared[Mathf.Min(i, shared.Length - 1)] : null);
+        data.materials = indices;
+        w.fbx[index].mesh = data;
+        node.mesh = node.name;
+        node.materials = indices;
+        w.meshCount++;
     }
 
     private static void WriteMesh(Writer w, int index, Renderer renderer, bool warnSkinned)

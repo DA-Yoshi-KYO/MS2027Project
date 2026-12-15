@@ -29,6 +29,8 @@ using UnityEngine.Rendering.HighDefinition;
           2026/11/22 SDF / height maps uncompressed; textures found by name with or without extension
           2026/11/29 A material remap set by hand to a material of another folder is kept on re-export
           2026/12/10 Colour variations (variantOf) are made as materials too, but not remapped (not in the FBX)
+          2026/12/15 Outlines and mask layers with blend shapes ("<mesh>_Outline", "<mesh>_Mask<n>") get
+                     CS_MayaPreviewBlendFollow on the prefab: they follow the mesh's expressions
 =====================================+
 */
 public class CSE_MayaPreviewExportImporter : AssetPostprocessor
@@ -150,6 +152,7 @@ public class CSE_MayaPreviewExportImporter : AssetPostprocessor
             SetupEyes(root + "/" + manifest.prefab);
             SetupShade(root + "/" + manifest.prefab);
         }
+        if (prefab) SetupBlendFollow(root + "/" + manifest.prefab);
         Debug.Log("Maya Preview Import : " + fbxPath +
                   (buildMaterials ? "  (" + materials.Count + " materials in " + materialFolder + ")" : "") +
                   (prefab ? "  prefab " + root + "/" + manifest.prefab : ""), ping);
@@ -320,6 +323,47 @@ public class CSE_MayaPreviewExportImporter : AssetPostprocessor
             PrefabUtility.SaveAsPrefabAsset(contents, prefabPath);
         }
         finally { PrefabUtility.UnloadPrefabContents(contents); }
+    }
+
+    // The outline and the mask layers of a mesh with blend shapes are other renderers with the same blend shapes:
+    // an animation only moves the mesh's weights, so the script that copies them goes on those children.
+    private static void SetupBlendFollow(string prefabPath)
+    {
+        var asset = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+        if (asset == null) return;
+        bool missing = false;
+        foreach (SkinnedMeshRenderer renderer in asset.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            missing |= FollowSourceOf(renderer) != null && !renderer.TryGetComponent(out CS_MayaPreviewBlendFollow _);
+        if (!missing) return;
+        GameObject contents = PrefabUtility.LoadPrefabContents(prefabPath);
+        try
+        {
+            foreach (SkinnedMeshRenderer renderer in contents.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                SkinnedMeshRenderer source = FollowSourceOf(renderer);
+                if (source == null || renderer.TryGetComponent(out CS_MayaPreviewBlendFollow _)) continue;
+                renderer.gameObject.AddComponent<CS_MayaPreviewBlendFollow>().Source = source;
+            }
+            PrefabUtility.SaveAsPrefabAsset(contents, prefabPath);
+        }
+        finally { PrefabUtility.UnloadPrefabContents(contents); }
+    }
+
+    // "<mesh>_Outline" / "<mesh>_Mask<n>" with blend shapes, right under "<mesh>" with blend shapes: that mesh's
+    // renderer. null = not an outline / mask layer, or nothing to follow.
+    private static SkinnedMeshRenderer FollowSourceOf(SkinnedMeshRenderer renderer)
+    {
+        if (renderer == null || renderer.sharedMesh == null || renderer.sharedMesh.blendShapeCount == 0) return null;
+        Transform parent = renderer.transform.parent;
+        if (parent == null || !parent.TryGetComponent(out SkinnedMeshRenderer source)) return null;
+        if (source.sharedMesh == null || source.sharedMesh.blendShapeCount == 0) return null;
+        string name = renderer.name;
+        if (!name.StartsWith(parent.name, StringComparison.Ordinal)) return null;
+        string rest = name.Substring(parent.name.Length);
+        const string mask = "_Mask";
+        bool outline = rest == CS_MayaPreviewOutline.Suffix;
+        bool layer = rest.StartsWith(mask, StringComparison.Ordinal) && int.TryParse(rest.Substring(mask.Length), out int number) && number > 0;
+        return outline || layer ? source : null;
     }
 
     private static void SetupTexture(string path, bool normal, bool linear, bool data, bool texels)

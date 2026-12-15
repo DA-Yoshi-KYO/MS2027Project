@@ -728,8 +728,14 @@ void NTE_UVFrame(float3 positionWS, float3 N, float2 uv, out float3 T, out float
 }
 
 // ---------------- Face: SDF shadow map ----------------
-// The map is painted for a light coming from the side where U grows (right of the picture); for the other
-// side it is read mirrored. Brighter = stays lit longer while the light goes from the front to the back.
+// Brighter = stays lit longer while the light goes from the front to the back. Two kinds of map (SDFRGB):
+//   0  one grey map (R), painted for a light coming from the side where U grows (right of the picture);
+//      for the other side it is read mirrored.
+//   1  RGB map, as liltoon's SDF (Face SDF Generator, "Create Flipped Copy" + "Create Mask"):
+//      G = the map for a light from the side where U grows, R = the map for a light from the other side
+//      (each read as it is: the face need not be symmetric), B = what keeps the ordinary shading
+//      (ears, eyeballs, inside of the mouth ...).
+// SDFFlip swaps the two sides (mirrors the grey map, swaps R and G).
 // FaceFront / FaceRight: object space, by convention (a model from Maya looks to +Z there, an imported
 // model to +Z here); FaceAngle turns both for a model that looks somewhere else.
 #define NTE_PART_FACE 0.0     // _SkinPart: one shader, three kinds of part
@@ -743,17 +749,29 @@ float3 NTE_TurnY(float3 v, float degrees_)
     return float3(v.x * c + v.z * s, v.y, v.z * c - v.x * s);
 }
 
-float NTE_FaceSDF(UnityTexture2D map, float2 uv, float3 front, float3 right, float3 L, float softness, float flip)
+// x: lit (0..1), y: how much the map is used there (1 - B of an RGB map, 1 for a grey map).
+float2 NTE_FaceSDF(UnityTexture2D map, float2 uv, float3 front, float3 right, float3 L, float softness, float flip, float rgb)
 {
     float3 F = TransformObjectToWorldDir(front);
     float3 R = TransformObjectToWorldDir(right);
     float2 flatL = float2(dot(R, L), dot(F, L));    // the light seen from above the head
     flatL = dot(flatL, flatL) > 1e-5 ? normalize(flatL) : float2(0.0, 1.0);
-    bool mirrored = (flatL.x < 0.0) != (flip > 0.5);
-    float value = SAMPLE_TEXTURE2D_LOD(map.tex, map.samplerstate, float2(mirrored ? 1.0 - uv.x : uv.x, uv.y), 0).r;
+    bool otherSide = (flatL.x < 0.0) != (flip > 0.5);  // the light is not on the side the map is painted for
+    float value;
+    float use = 1.0;
+    if (rgb > 0.5)
+    {
+        float3 m = SAMPLE_TEXTURE2D_LOD(map.tex, map.samplerstate, uv, 0).rgb;
+        value = otherSide ? m.r : m.g;
+        use = 1.0 - m.b;
+    }
+    else
+    {
+        value = SAMPLE_TEXTURE2D_LOD(map.tex, map.samplerstate, float2(otherSide ? 1.0 - uv.x : uv.x, uv.y), 0).r;
+    }
     float soft = max(softness, 0.002);
     float away = (1.0 - flatL.y) * 0.5 * (1.0 + 2.0 * soft) - soft;     // 0 = light in front, 1 = behind
-    return smoothstep(-soft, soft, value - away);
+    return float2(smoothstep(-soft, soft, value - away), use);
 }
 
 void NTE_FaceSkin_float(float4 Tex, float4 BaseColor, float3 ShadowColor, float3 NormalWS, float3 ViewWS, float3 TangentWS,
@@ -761,7 +779,7 @@ void NTE_FaceSkin_float(float4 Tex, float4 BaseColor, float3 ShadowColor, float3
     float RimStrength, float RimWidth, float ShadowStrength, float Brightness, float3 SpecColor, float SpecStrength,
     float SpecSize, float FaceSign, float4 UV, float SkyLight, float BottomShade, float BackFaceShade, float DetailScale,
     float DetailStrength, float3 PositionWS, float FabricSheen, float LightSharpness,
-    UnityTexture2D SDFMap, float SDFStrength, float SDFSoftness, float SDFFlip, float4 FaceFront, float4 FaceRight, float FaceAngle, float Part,
+    UnityTexture2D SDFMap, float SDFStrength, float SDFSoftness, float SDFFlip, float SDFRGB, float4 FaceFront, float4 FaceRight, float FaceAngle, float Part,
     out float3 Color)
 {
     NTE_INPUT;
@@ -774,7 +792,12 @@ void NTE_FaceSkin_float(float4 Tex, float4 BaseColor, float3 ShadowColor, float3
     float on = NTE_HasMap(SDFMap) * step(0.001, SDFStrength) * step(Part, NTE_PART_BODY - 0.5);
     float lit = 1.0;
     if (on > 0.5)
-        lit = NTE_FaceSDF(SDFMap, UV.xy, NTE_TurnY(FaceFront.xyz, FaceAngle), NTE_TurnY(FaceRight.xyz, FaceAngle), i.L, SDFSoftness, SDFFlip);
+    {
+        float2 sdf = NTE_FaceSDF(SDFMap, UV.xy, NTE_TurnY(FaceFront.xyz, FaceAngle), NTE_TurnY(FaceRight.xyz, FaceAngle), i.L,
+            SDFSoftness, SDFFlip, SDFRGB);
+        lit = sdf.x;
+        on *= sdf.y;    // B of an RGB map: the ordinary shading there (blends on its blurred edge)
+    }
     Color = NTE_SkinShade(i, PositionWS, DetailStrength, FabricSheen, LightSharpness, SkyLight, BottomShade, on, lit, SDFStrength);
 }
 void NTE_FaceSkin_half(half4 Tex, half4 BaseColor, half3 ShadowColor, half3 NormalWS, half3 ViewWS, half3 TangentWS,
@@ -782,14 +805,14 @@ void NTE_FaceSkin_half(half4 Tex, half4 BaseColor, half3 ShadowColor, half3 Norm
     half RimStrength, half RimWidth, half ShadowStrength, half Brightness, half3 SpecColor, half SpecStrength,
     half SpecSize, half FaceSign, half4 UV, half SkyLight, half BottomShade, half BackFaceShade, half DetailScale,
     half DetailStrength, float3 PositionWS, half FabricSheen, half LightSharpness,
-    UnityTexture2D SDFMap, half SDFStrength, half SDFSoftness, half SDFFlip, half4 FaceFront, half4 FaceRight, half FaceAngle, half Part,
+    UnityTexture2D SDFMap, half SDFStrength, half SDFSoftness, half SDFFlip, half SDFRGB, half4 FaceFront, half4 FaceRight, half FaceAngle, half Part,
     out half3 Color)
 {
     float3 c;
     NTE_FaceSkin_float(Tex, BaseColor, ShadowColor, NormalWS, ViewWS, TangentWS, MainLightDirection, ShadowThreshold,
         ShadowSoftness, ShadowSaturation, RimColor, RimStrength, RimWidth, ShadowStrength, Brightness, SpecColor, SpecStrength,
         SpecSize, FaceSign, UV, SkyLight, BottomShade, BackFaceShade, DetailScale, DetailStrength, PositionWS, FabricSheen,
-        LightSharpness, SDFMap, SDFStrength, SDFSoftness, SDFFlip, FaceFront, FaceRight, FaceAngle, Part, c);
+        LightSharpness, SDFMap, SDFStrength, SDFSoftness, SDFFlip, SDFRGB, FaceFront, FaceRight, FaceAngle, Part, c);
     Color = c;
 }
 

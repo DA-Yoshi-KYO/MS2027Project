@@ -127,7 +127,7 @@ public partial class CS_MayaPreviewInspector
         { "_OutlineDepthPush", "線の太さの何倍ぶん奥へ押すか" },
         { "_OutlineMaxPixels", "近づいた時の太さの上限。0 = 無制限" },
         { "_SkyLight", "空の光で上向きの面が明るくなる量" },
-        { "_FaceSDFMap", "RGB形式: R = 画像の左側から光が来た時の影、G = 右側から、B = 普通の影にする所（耳・口の中など）" },
+        { "_FaceSDFMap", "RGB形式: R = 画像の左側から光が来た時の影、G = 右側から、B = 普通の影にする所（耳・口の中など）。真っ黒の所も普通の影。あごの裏は首と同じ影" },
         { "_FaceSDFRGB", "オン = R/G が左右別・B がマスクの RGB 画像（liltoon 形式）。オフ = 白黒1枚を左右反転して使う" },
         { "_BackFaceShade", "スカートの内側など、裏から見た面の暗さ" },
         { "_NTESaturation", "1 = そのまま" },

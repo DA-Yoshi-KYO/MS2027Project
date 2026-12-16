@@ -400,9 +400,21 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1620546131}
     m_Modifications:
+    - target: {fileID: 218042489030285932, guid: 29368471a063cc5408cd40d308b7515e, type: 3}
+      propertyPath: _inactiveScale
+      value: 0.7
+      objectReference: {fileID: 0}
     - target: {fileID: 3273705200240360011, guid: 29368471a063cc5408cd40d308b7515e, type: 3}
       propertyPath: m_Name
       value: UICanvas
+      objectReference: {fileID: 0}
+    - target: {fileID: 5048497955213966778, guid: 29368471a063cc5408cd40d308b7515e, type: 3}
+      propertyPath: _inactiveScale
+      value: 0.7
+      objectReference: {fileID: 0}
+    - target: {fileID: 5978577365693979003, guid: 29368471a063cc5408cd40d308b7515e, type: 3}
+      propertyPath: _inactiveScale
+      value: 0.7
       objectReference: {fileID: 0}
     - target: {fileID: 7524706262289083167, guid: 29368471a063cc5408cd40d308b7515e, type: 3}
       propertyPath: m_Pivot.x
@@ -1282,7 +1294,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 410978763872268267, guid: ac187e7246631fc40a2f622436c4f9f3, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 3800661837870375429, guid: ac187e7246631fc40a2f622436c4f9f3, type: 3}
       propertyPath: m_Enabled

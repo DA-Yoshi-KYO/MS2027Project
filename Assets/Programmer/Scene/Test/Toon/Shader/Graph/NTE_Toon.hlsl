@@ -563,7 +563,7 @@ float3 NTE_SkinScatter(NTEToonInput i, float3 col, float scatter)
 // sdfOn / sdfLit: the face shadow map replaces the N.L band (and the top / bottom shading that follows
 // the normals). Back faces are shaded like front faces: skin has no "inside of a skirt".
 float3 NTE_SkinShade(NTEToonInput i, float3 posWS, float absorption, float scatter, float sharpness,
-    float sky, float bottom, float sdfOn, float sdfLit, float sdfStrength)
+    float sky, float bottom, float sdfOn, float sdfLit, float sdfStrength, float2 neck)
 {
     float absorb = saturate(absorption);
     // Light sinks into skin: wrap the lighting so the gradient is long and soft instead of a cel step.
@@ -571,7 +571,9 @@ float3 NTE_SkinShade(NTEToonInput i, float3 posWS, float absorption, float scatt
     float wrap = saturate((ndl + 0.6) / 1.6);
     wrap = wrap * wrap * (3.0 - 2.0 * wrap);
     float lit = lerp(lerp(NTE_LitBand(i), wrap, absorb * 0.7), sdfLit, sdfOn);
-    lit = min(lit, NTE_SkinMoonShadow(posWS, i.N, sharpness, 1.0 - sdfOn));    // the moon's shadow: the same shade, crisp
+    if (neck.y < 0.999)
+        lit = min(lit, NTE_SkinMoonShadow(posWS, i.N, sharpness, (1.0 - sdfOn) * (1.0 - neck.y)));    // the moon's shadow: the same shade, crisp
+    lit = lerp(lit, neck.x, neck.y);    // under the chin: the neck's shade, fixed to the head (NTE_NeckShade)
     float shade = NTE_ShadeAmount(posWS);
     lit = NTE_ShadeBand(lit, shade);
     float3 col = NTE_DiffusePlain(i, lit, lerp(i.shadowStrength, saturate(sdfStrength), sdfOn));
@@ -581,7 +583,8 @@ float3 NTE_SkinShade(NTEToonInput i, float3 posWS, float absorption, float scatt
     // Spot / point lights on skin get a softer edge as well (same "light sinks in" idea), so they do not
     // draw hard lit / unlit patches on the bumps of knees and calves.
     float3 punctual = NTE_PunctualLightsCore(i, posWS, 1.0, sharpness * (1.0 - 0.7 * absorb), 1.0);
-    col = NTE_Environment(i, col, lit, 1.0, sky * (1.0 - sdfOn) * (1.0 - shade), bottom * (1.0 - sdfOn), 0.0) + punctual;
+    float plain = (1.0 - sdfOn) * (1.0 - neck.y);    // the sky / underside terms: not on the face's map nor in the neck's shade
+    col = NTE_Environment(i, col, lit, 1.0, sky * plain * (1.0 - shade), bottom * plain, 0.0) + punctual;
     col = NTE_SkinScatter(i, col, scatter);
     // Very soft, velvety sheen (fine hair on the skin) instead of a plastic edge.
     col += i.albedo * pow(NTE_Fresnel(i), 4.0) * 0.08 * absorb * lit;
@@ -591,7 +594,8 @@ float3 NTE_SkinShade(NTEToonInput i, float3 posWS, float absorption, float scatt
 void NTE_Skin_float(NTE_ARGS)
 {
     NTE_INPUT;
-    Color = NTE_SkinShade(i, PositionWS, DetailStrength, FabricSheen, LightSharpness, SkyLight, BottomShade, 0.0, 1.0, 0.0);
+    Color = NTE_SkinShade(i, PositionWS, DetailStrength, FabricSheen, LightSharpness, SkyLight, BottomShade, 0.0, 1.0, 0.0,
+        float2(1.0, 0.0));
 }
 NTE_HALF_FORWARD(NTE_Skin)
 
@@ -856,13 +860,47 @@ float2 NTE_FaceSDF(UnityTexture2D map, float2 uv, float3 front, float3 right, fl
     return float2(smoothstep(-soft, soft, value - away), use);
 }
 
+// ---------------- Skin: the neck's shade under the chin ----------------
+// As in anime, fixed to the head: whichever way the moon turns, the chin's underside is in shade and so is the
+// top of the neck, down to where a light in front of the face, above it by the angle whose tangent is NeckLength,
+// would be hidden by the chin's tip (1.5 = steep, low on the neck; 0 = no shade on the neck). The rest of the neck
+// is lit from the side the light is on seen from above the head, as the face's SDF map is: no moon's shadow there.
+// Chin: the chin's tip in object space (xyz) and the height of the face above it (w), both measured from the mesh
+// (CS_MayaPreviewMeshData); w 0 = not measured: off. Underside: the face's underside (the face's part only).
+// x: lit, y: how much of the shading this is (1 on the neck and the chin's underside, 0 elsewhere).
+float2 NTE_NeckShade(NTEToonInput i, float3 posAbsWS, float4 chin, float neckLength, float3 front, float absorb,
+    float sharpness, float underside, bool face)
+{
+    if (chin.w <= 0.0) return float2(1.0, 0.0);
+    float3 up = float3(0.0, 1.0, 0.0);
+    float3 F = front - up * front.y;
+    F *= rsqrt(max(dot(F, F), 1e-8));
+    float3 R = cross(up, F);
+    float h = chin.w;
+    float3 p = TransformWorldToObject(GetCameraRelativePositionWS(posAbsWS)) - chin.xyz;
+    if (face) return float2(0.0, underside * smoothstep(0.27 * h, 0.22 * h, p.y));     // not the nose's underside
+    float on = smoothstep(-0.38 * h, -0.30 * h, p.y) * smoothstep(0.60 * h, 0.45 * h, abs(dot(p, R)));    // the neck
+    if (on <= 0.0) return float2(1.0, 0.0);
+    float edge = h * lerp(0.03, 0.004, saturate(sharpness));
+    float hidden = smoothstep(-edge, edge, p.y - dot(p, F) * max(neckLength, 0.0));
+    float3 Fw = TransformObjectToWorldDir(F);
+    float3 Rw = TransformObjectToWorldDir(R);
+    float2 flatL = float2(dot(Rw, i.L), dot(Fw, i.L));      // the light seen from above the head (NTE_FaceSDF)
+    flatL = dot(flatL, flatL) > 1e-5 ? normalize(flatL) : float2(0.0, 1.0);
+    float ndl = dot(i.N, Rw * flatL.x + Fw * flatL.y);
+    float band = smoothstep(i.threshold - i.softness, i.threshold + i.softness, ndl * 0.5 + 0.5);
+    float wrap = saturate((ndl + 0.6) / 1.6);
+    wrap = wrap * wrap * (3.0 - 2.0 * wrap);
+    return float2(min(lerp(band, wrap, saturate(absorb) * 0.7), 1.0 - hidden), on);
+}
+
 void NTE_FaceSkin_float(float4 Tex, float4 BaseColor, float3 ShadowColor, float3 NormalWS, float3 ViewWS, float3 TangentWS,
     float3 MainLightDirection, float ShadowThreshold, float ShadowSoftness, float ShadowSaturation, float3 RimColor,
     float RimStrength, float RimWidth, float ShadowStrength, float Brightness, float3 SpecColor, float SpecStrength,
     float SpecSize, float FaceSign, float4 UV, float SkyLight, float BottomShade, float BackFaceShade, float DetailScale,
     float DetailStrength, float3 PositionWS, float FabricSheen, float LightSharpness,
     UnityTexture2D SDFMap, float SDFStrength, float SDFSoftness, float SDFFlip, float SDFRGB, float4 FaceFront, float4 FaceRight, float FaceAngle, float Part,
-    out float3 Color)
+    float4 ChinPoint, float NeckShadow, out float3 Color)
 {
     NTE_INPUT;
     if (Part > NTE_PART_NOSE - 0.5)
@@ -875,21 +913,25 @@ void NTE_FaceSkin_float(float4 Tex, float4 BaseColor, float3 ShadowColor, float3
     }
     float on = NTE_HasMap(SDFMap) * step(0.001, SDFStrength) * step(Part, NTE_PART_BODY - 0.5);
     float lit = 1.0;
+    float under = 0.0;
     if (on > 0.5)
     {
         float2 sdf = NTE_FaceSDF(SDFMap, UV.xy, NTE_TurnY(FaceFront.xyz, FaceAngle), NTE_TurnY(FaceRight.xyz, FaceAngle), i.L,
             SDFSoftness, SDFFlip, SDFRGB);
-        // the chin's underside (facing clearly down): shaded as the neck under it, switched crisply.
+        // the chin's underside (facing clearly down): the neck's shade (NTE_NeckShade), switched crisply.
         // Below the mouth (looking to the front, down by up to ~45 degrees): still the face, the map.
         float ny = dot(i.N, TransformObjectToWorldDir(float3(0.0, 1.0, 0.0)));
         float nf = dot(i.N, TransformObjectToWorldDir(NTE_TurnY(FaceFront.xyz, FaceAngle)));
         float toFront = saturate(nf * rsqrt(max(1.0 - ny * ny, 1e-4)));     // of its level part, how much to the front
         float front = smoothstep(0.75, 0.95, toFront);      // straight to the front: below the mouth
-        float under = smoothstep(lerp(-0.55, -0.80, front), lerp(-0.65, -0.92, front), ny);
+        under = smoothstep(lerp(-0.55, -0.80, front), lerp(-0.65, -0.92, front), ny);
         lit = sdf.x;
         on *= sdf.y * (1.0 - under);    // B of an RGB map: the ordinary shading there (blends on its blurred edge)
     }
-    Color = NTE_SkinShade(i, PositionWS, DetailStrength, FabricSheen, LightSharpness, SkyLight, BottomShade, on, lit, SDFStrength);
+    float2 neck = NTE_NeckShade(i, PositionWS, ChinPoint, NeckShadow, NTE_TurnY(FaceFront.xyz, FaceAngle), DetailStrength,
+        LightSharpness, under, Part < NTE_PART_BODY - 0.5);
+    Color = NTE_SkinShade(i, PositionWS, DetailStrength, FabricSheen, LightSharpness, SkyLight, BottomShade, on, lit, SDFStrength,
+        neck);
 }
 void NTE_FaceSkin_half(half4 Tex, half4 BaseColor, half3 ShadowColor, half3 NormalWS, half3 ViewWS, half3 TangentWS,
     half3 MainLightDirection, half ShadowThreshold, half ShadowSoftness, half ShadowSaturation, half3 RimColor,
@@ -897,13 +939,14 @@ void NTE_FaceSkin_half(half4 Tex, half4 BaseColor, half3 ShadowColor, half3 Norm
     half SpecSize, half FaceSign, half4 UV, half SkyLight, half BottomShade, half BackFaceShade, half DetailScale,
     half DetailStrength, float3 PositionWS, half FabricSheen, half LightSharpness,
     UnityTexture2D SDFMap, half SDFStrength, half SDFSoftness, half SDFFlip, half SDFRGB, half4 FaceFront, half4 FaceRight, half FaceAngle, half Part,
-    out half3 Color)
+    float4 ChinPoint, half NeckShadow, out half3 Color)
 {
     float3 c;
     NTE_FaceSkin_float(Tex, BaseColor, ShadowColor, NormalWS, ViewWS, TangentWS, MainLightDirection, ShadowThreshold,
         ShadowSoftness, ShadowSaturation, RimColor, RimStrength, RimWidth, ShadowStrength, Brightness, SpecColor, SpecStrength,
         SpecSize, FaceSign, UV, SkyLight, BottomShade, BackFaceShade, DetailScale, DetailStrength, PositionWS, FabricSheen,
-        LightSharpness, SDFMap, SDFStrength, SDFSoftness, SDFFlip, SDFRGB, FaceFront, FaceRight, FaceAngle, Part, c);
+        LightSharpness, SDFMap, SDFStrength, SDFSoftness, SDFFlip, SDFRGB, FaceFront, FaceRight, FaceAngle, Part, ChinPoint,
+        NeckShadow, c);
     Color = c;
 }
 

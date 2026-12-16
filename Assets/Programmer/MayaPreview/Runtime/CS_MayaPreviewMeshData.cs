@@ -13,11 +13,14 @@ using UnityEngine;
                    (stored +ClothOffset): threads and stitches are the same real size on every model.
                    The borders of those islands go to CS_MayaPreviewClothSeams (stitches along the edges).
           - Skin : the size of the part (_NoseSize: the nose sinks by multiples of it) and the side the
-                   texture's U grows to (_FaceRight, for the SDF map).
+                   texture's U grows to (_FaceRight, for the SDF map). On every skin part of the mesh: the
+                   chin's tip and the face's height above it (_ChinPoint, from the face part: the neck's shade
+                   under the chin is fixed to it).
           Both are in the mesh / material, so the export carries them.
           The materials of mask layers (CS_MayaPreviewMaskLayers) are measured on their part too.
  History: 2026/11/22 New
           2026/12/09 Mask layers
+          2026/12/16 _ChinPoint
 =====================================+
 */
 public static class CS_MayaPreviewMeshData
@@ -26,6 +29,7 @@ public static class CS_MayaPreviewMeshData
     public const string EyeShader = "Shader Graphs/SHG_NTE_Eye";
     public const string ClothShader = "Shader Graphs/SHG_NTE_Cloth";
     public const string PartProp = "_SkinPart";
+    public const string ChinProp = "_ChinPoint";
     public const int PartFace = 0, PartBody = 1, PartNose = 2;
     public const float ClothOffset = 4f;            // NTE_CLOTH_UV_OFFSET in NTE_Toon.hlsl
     private static readonly List<Material> s_drawn = new List<Material>();
@@ -46,6 +50,9 @@ public static class CS_MayaPreviewMeshData
         Vector2[] uv = null, local = null;
         List<int[]> eyeParts = null;
         List<Material> eyeMaterials = null;
+        List<Material> skinMaterials = null;
+        int[] faceTriangles = null;
+        Material faceMaterial = null;
         int count = Mathf.Min(mesh.subMeshCount, materials.Length);
         CS_MayaPreviewMaterialLibrary library = CS_MayaPreviewMaterialLibrary.Current;
         for (int i = 0; i < count; i++)
@@ -85,7 +92,15 @@ public static class CS_MayaPreviewMeshData
                 else
                 {
                     if (vertices == null) vertices = mesh.vertices;
-                    Measure(material, vertices, uv.Length == vertices.Length ? uv : null, mesh.GetTriangles(i));
+                    int[] triangles = mesh.GetTriangles(i);
+                    Measure(material, vertices, uv.Length == vertices.Length ? uv : null, triangles);
+                    if (skinMaterials == null) skinMaterials = new List<Material>();
+                    skinMaterials.Add(material);
+                    if (faceTriangles == null && PartOf(material) == PartFace)
+                    {
+                        faceTriangles = triangles;
+                        faceMaterial = material;
+                    }
                 }
             }
         }
@@ -103,6 +118,7 @@ public static class CS_MayaPreviewMeshData
             }
         }
         if (local != null) mesh.uv2 = local;
+        if (skinMaterials != null) SetChin(vertices, faceTriangles, faceMaterial, skinMaterials);
     }
 
 
@@ -129,6 +145,46 @@ public static class CS_MayaPreviewMeshData
         if (uv == null) return;
         double together = sumXU - sumX * sumU / triangles.Length;   // covariance: does U grow with +X or with -X
         material.SetVector("_FaceRight", new Vector4(together < 0 ? -1f : 1f, 0f, 0f, 0f));
+    }
+
+
+    // The chin's tip (the point of the face part farthest to the front and down) and the height of the face part
+    // above it, on every skin part of the mesh: the neck's shade under the chin is fixed to them (NTE_NeckShade).
+    // No face part: 0 (off).
+    private static void SetChin(Vector3[] vertices, int[] face, Material faceMaterial, List<Material> skin)
+    {
+        Vector4 chin = Vector4.zero;
+        if (face != null && face.Length > 0)
+        {
+            Vector3 front = Front(faceMaterial);
+            int tip = face[0];
+            float best = float.NegativeInfinity, top = float.NegativeInfinity;
+            foreach (int v in face)
+            {
+                Vector3 p = vertices[v];
+                float reach = Vector3.Dot(p, front) - p.y;
+                if (reach > best)
+                {
+                    best = reach;
+                    tip = v;
+                }
+                top = Mathf.Max(top, p.y);
+            }
+            Vector3 at = vertices[tip];
+            chin = new Vector4(at.x, at.y, at.z, top - at.y);
+        }
+        foreach (Material material in skin)
+            if (material.HasProperty(ChinProp)) material.SetVector(ChinProp, chin);
+    }
+
+    // The face's front as the shader turns it (_FaceFront turned by _FaceAngle about Y: NTE_TurnY), level.
+    private static Vector3 Front(Material material)
+    {
+        Vector4 f = material.HasProperty("_FaceFront") ? material.GetVector("_FaceFront") : new Vector4(0f, 0f, -1f, 0f);
+        float angle = material.HasProperty("_FaceAngle") ? material.GetFloat("_FaceAngle") * Mathf.Deg2Rad : 0f;
+        float s = Mathf.Sin(angle), c = Mathf.Cos(angle);
+        var turned = new Vector3(f.x * c + f.z * s, 0f, f.z * c - f.x * s);
+        return turned.sqrMagnitude > 1e-8f ? turned.normalized : Vector3.back;
     }
 
 

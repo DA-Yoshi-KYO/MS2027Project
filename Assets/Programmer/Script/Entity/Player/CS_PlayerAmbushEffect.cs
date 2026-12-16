@@ -39,6 +39,7 @@ using UnityEngine.Serialization;
  * ・カメラ揺れはCS_PlayerCameraShakeと同じCinemachineImpulseSourceを使う(揺れ方の形はそちらのImpulse Definition)
  *   奇襲のカメラ揺れは、_useCameraShakeがオンの時だけかける(今はオフ)
  *   それとは別に、命中の瞬間だけ短く小さい揺れを一瞬かける(_useHitMicroShake。連続奇襲でも見やすいように)
+ *   この細かい揺れも、連続数(CS_PlayerAmbush.chainCount)に応じて強める(1体目は等倍。1体ごとに_microShakeGrowPerChainずつ、_microShakeMaxGrow倍まで)
  *   この揺れは専用のCinemachineImpulseSourceを実行時に作って使う(長さ・形を、他の揺れの設定と分けて決めるため)
  *   Cinemachineの揺れはゲームの時間で進むので、スロー中は長さをTime.timeScale倍に縮めて出し、実時間で_hitMicroShakeTime秒にする
  * ・自分の画面のプレイヤーかどうかはCS_Player.isLocalPlayerで判定する(NPCはホストで動くため、NPCの奇襲でホストの画面が変わらないようにする)
@@ -90,6 +91,8 @@ public class CS_PlayerAmbushEffect : MonoBehaviour
     [SerializeField][Min(0f)] private float _hitMicroShakeForce = 0.35f;   // 命中の細かい揺れの強さ
     [SerializeField][Min(0.01f)] private float _hitMicroShakeTime = 0.08f; // 命中の細かい揺れの長さ(秒。実時間。スロー中も同じ長さ)
     [SerializeField] private CinemachineImpulseDefinition.ImpulseShapes _hitMicroShakeShape = CinemachineImpulseDefinition.ImpulseShapes.Explosion;   // 命中の細かい揺れの形
+    [SerializeField][Min(0f)] private float _microShakeGrowPerChain = 0.25f;   // 連続数1あたりに、細かい揺れを強くする割合(倍。2体目で1.25倍、3体目で1.5倍…)
+    [SerializeField][Min(1f)] private float _microShakeMaxGrow = 2.5f;         // 細かい揺れを強くする上限(倍)
 
     [Header("飛び込み")]
     [SerializeField][Min(0f)] private float _lungeShakeForce = 0.08f;       // 飛び込み中の細かいカメラ揺れの強さ(0で揺れない)
@@ -514,7 +517,9 @@ public class CS_PlayerAmbushEffect : MonoBehaviour
         // 揺れはゲームの時間で進むので、スロー中(Time.timeScale < 1)はその分だけ縮めて、実時間で_hitMicroShakeTime秒にする
         float timeScale = Time.timeScale > 0f ? Mathf.Min(1f, Time.timeScale) : 1f;
         _microImpulse.ImpulseDefinition.ImpulseDuration = Mathf.Max(0.0001f, _hitMicroShakeTime * timeScale);
-        _microImpulse.GenerateImpulseWithVelocity(UnityEngine.Random.onUnitSphere * _hitMicroShakeForce);
+        // 連続数に応じて強める(1体目は等倍)
+        float grow = Mathf.Min(_microShakeMaxGrow, 1f + _microShakeGrowPerChain * Mathf.Max(0, _ambush.chainCount - 1));
+        _microImpulse.GenerateImpulseWithVelocity(UnityEngine.Random.onUnitSphere * _hitMicroShakeForce * grow);
     }
 
     private void Shake(float force)

@@ -15,6 +15,12 @@ using UnityEngine.Timeline;
  * ・Face Move Directionがオンなら、進む向きを向く(キャラ用)。オフなら、目印の向きを始めから終わりへなめらかに変える(カメラ用)
  * ・Arc Heightが0より大きければ、途中が高くなる山なりに動く(ジャンプ用)
  * ・Field Of Viewが0より大きく、割り当て先にCameraが付いていれば、その画角にする(カメラ用)
+ * ・Follow Targetを入れると、追いかけるカメラになる(カメラ用。SAの乗り継ぎなど)
+ *   位置: 追う相手の足元から、始めの目印の向き(左右だけ)を基準にFollow Offsetの所(x: 右、y: 上、z: 前)
+ *   高さ: 始めの目印から終わりの目印への線(追う相手の足元の通り道)を基準にし、相手がそこから上がった分はFollow Heightの割合だけ付いていく
+ *         (1未満にすると、ジャンプで相手が上がった時に、カメラが見上げる角度になる)
+ *   向き: 追う相手の足元から、Follow Look Offsetの所を見る
+ *   追う相手を動かすトラックは、このトラックより上に置く(先に動かしてから、カメラを合わせるため)
  */
 // ========================================
 
@@ -41,6 +47,19 @@ public class CS_CinematicMoveClip : PlayableAsset, ITimelineClipAsset
     [Min(0f)]
     [SerializeField] private float _fieldOfView = 0f;
 
+    [Tooltip("追いかける相手(入れると追いかけるカメラになる。空なら目印から目印へ動く)")]
+    [SerializeField] private ExposedReference<Transform> _followTarget;
+
+    [Tooltip("追いかける時のカメラの位置(相手の足元から。x: 右、y: 上、z: 前。向きは始めの目印の向き)")]
+    [SerializeField] private Vector3 _followOffset = new Vector3(0.5f, 0.6f, -2.5f);
+
+    [Tooltip("追いかける時に見る所(相手の足元から。x: 右、y: 上、z: 前)")]
+    [SerializeField] private Vector3 _followLookOffset = new Vector3(0f, 1.2f, 1.5f);
+
+    [Tooltip("相手が通り道から上がった分(ジャンプ)に、カメラの高さが付いていく割合(1で同じだけ上がる。小さいほど見上げる)")]
+    [Range(0f, 1f)]
+    [SerializeField] private float _followHeight = 0.6f;
+
     public ClipCaps clipCaps => ClipCaps.Blending;
 
     public override Playable CreatePlayable(PlayableGraph graph, GameObject owner)
@@ -54,6 +73,10 @@ public class CS_CinematicMoveClip : PlayableAsset, ITimelineClipAsset
         behaviour.faceMoveDirection = _faceMoveDirection;
         behaviour.arcHeight = _arcHeight;
         behaviour.fieldOfView = _fieldOfView;
+        behaviour.followTarget = _followTarget.Resolve(resolver);
+        behaviour.followOffset = _followOffset;
+        behaviour.followLookOffset = _followLookOffset;
+        behaviour.followHeight = _followHeight;
         return playable;
     }
 }
@@ -66,6 +89,10 @@ public class CS_CinematicMoveBehaviour : PlayableBehaviour
     public bool faceMoveDirection;
     public float arcHeight;
     public float fieldOfView;
+    public Transform followTarget;
+    public Vector3 followOffset;
+    public Vector3 followLookOffset;
+    public float followHeight;
 
     // 進み具合(0〜1)での位置と向き
     public bool TryEvaluate(float progress, out Vector3 position, out Quaternion rotation)
@@ -73,6 +100,7 @@ public class CS_CinematicMoveBehaviour : PlayableBehaviour
         position = Vector3.zero;
         rotation = Quaternion.identity;
         if (from == null) return false;
+        if (followTarget != null) return TryEvaluateFollow(progress, out position, out rotation);
 
         Transform end = to != null ? to : from;
         float rate = moveCurve != null ? moveCurve.Evaluate(progress) : progress;
@@ -83,6 +111,25 @@ public class CS_CinematicMoveBehaviour : PlayableBehaviour
         move.y = 0f;
         bool canFace = faceMoveDirection && move.sqrMagnitude > 0.0001f;
         rotation = canFace ? Quaternion.LookRotation(move) : Quaternion.Slerp(from.rotation, end.rotation, rate);
+        return true;
+    }
+
+    // 追いかけるカメラの位置と向き(相手の後ろの近くに付いていき、ジャンプで上がった分は少しだけ付いていく)
+    private bool TryEvaluateFollow(float progress, out Vector3 position, out Quaternion rotation)
+    {
+        Transform end = to != null ? to : from;
+        float rate = moveCurve != null ? moveCurve.Evaluate(progress) : progress;
+        float pathY = Mathf.LerpUnclamped(from.position.y, end.position.y, rate);   // 相手の足元の通り道の高さ
+
+        Vector3 forward = Vector3.ProjectOnPlane(from.forward, Vector3.up);
+        Quaternion frame = Quaternion.LookRotation(forward.sqrMagnitude > 0.0001f ? forward.normalized : Vector3.forward, Vector3.up);
+
+        Vector3 foot = followTarget.position;
+        position = foot + frame * followOffset;
+        position.y = pathY + followOffset.y + (foot.y - pathY) * followHeight;
+
+        Vector3 toLook = foot + frame * followLookOffset - position;
+        rotation = toLook.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(toLook, Vector3.up) : frame;
         return true;
     }
 }

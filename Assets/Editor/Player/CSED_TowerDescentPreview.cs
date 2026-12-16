@@ -225,7 +225,7 @@ public static class CSED_TowerDescentPreview
         }
         else
         {
-            state = height <= camera.returnHeight ? "(ここからいつものカメラへ戻る)" : "";
+            state = "(後ろの斜め上から付いて落ちる時の絵。引きの絵はPlayで確かめる)";
         }
         return $"{_timeRate * flight.duration:0.00}秒 / 地面から{height:0.0}m {state}";
     }

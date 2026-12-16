@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering.HighDefinition;
@@ -9,7 +8,7 @@ using UnityEngine.InputSystem;
 
 /*
  * ソロのオープニングを順に進めるクラス(Issue #703)。SAと奇襲を、実際にボタンを押して行う
- * 映像① → SAの前のカメラ演出 → SA待ち → SA → 映像② → 奇襲待ち → 奇襲 → 映像③ → 鎌で画面を切る の順に進め、終わったらCS_PlayerIntroCameraへ返す(すぐゲームが始まる)
+ * 映像① → SAの前のカメラ演出 → SA待ち → 映像②(SAで飛ぶ所から) → 奇襲待ち → 奇襲 → 映像③ の順に進め、終わったらCS_PlayerIntroCameraへ返す(すぐゲームが始まる)
  *
  * 制作者：　吉田京志郎
  */
@@ -27,15 +26,16 @@ using UnityEngine.InputSystem;
  *   移動・視点の操作は受け付けない(CS_Player.isPlayingIntro)
  *   SAの前のカメラ演出(CS_OpeningStage.saGuideMovie): プレイヤーを待つ位置に立たせ、出したまま映像のカメラで映す(サーチライトでまっすぐは行けない → SAポイントへ寄る)
  *           終わった時のカメラの位置は、SA待ちのカメラと同じにしておく(置き方はCS_OpeningStage)
- *   SA待ち: CS_PlayerHide.SetOpeningPointで飛ぶ先を決めておくと、ハイドマーカーが強調されて出る。ダッシュボタンで本物のSAで飛ぶ
- *           飛び終わったら(CS_PlayerHide.onFlyEnd)映像②へ
+ *   SA待ち: CS_PlayerHide.SetOpeningPointで飛ぶ先を決めておくと、ハイドマーカーが強調されて出る。SAボタンで映像②へ
+ *           本物のSAは使わない。映像②の頭で、待つ所から飛ぶ先へSAで飛ぶ(乗り継ぎと同じ追いかけるカメラで、途切れずに映すため)
  *   奇襲待ち: 映像②の最後の絵のまま入る(立つ所・カメラは映像②の終わりと同じ。悪人は映像②から出しておく)。CS_PlayerLockOnUI.SetOverrideTargetでロックオンの目印を出す。攻撃ボタンで奇襲のムービーへ
  *             (本物の奇襲は使わない。必ず成功する)
  * ・映像の途中は飛ばせない。ただしエディタでPlayした時だけ、左クリックを2回連続(_skipDoubleClickTime秒以内)で押すとオープニングを全部飛ばせる(確かめる時に待たなくてよいように。ビルドには入らない)
  *   どこで押しても、終わった時と同じ後片付けをして開始地点へ戻す。
- *   SAで飛んでいる最中に押した時は、着いてから飛ばす(飛んでいる途中で移すとSAの処理が崩れるため)
- * ・鎌で画面を切る(CutScreen): 映像③の決めた時間(CS_OpeningStage.cutTime)の画面を絵に写し、後ろを普段のゲームの画面に戻してから、絵を2つに切ってずらす(CS_UIScreenCutModel)
- *   切れた絵が消えたらゲームが始まる。それまでは動けない
+ * ・映像③: 逃げる → 警察が来て見回す → 現場の上 → 町全体 → タワーの上 → いつものカメラ の順に映し、終わったらそのままゲームが始まる
+ *   流し始めに、(見えないままの)プレイヤーをソロの開始地点へ戻し、視点も始めの向きにしておく(いつものカメラがゲームの始めの絵になる)
+ *   流している間は、映像③の中のCS_CinematicGameCameraMarkを、いつものカメラの位置・向きに合わせ続ける。最後のカットがそこへ向かうので、終わって切り替わっても絵が飛ばない
+ *   (前に使っていた「鎌で画面を2つに切る」演出(CS_UIScreenCutModel)は流さない。表示の素材は別の所で使うので残してある)
  * ・終わったら、プレイヤーを操作を始めた位置(ソロの開始地点)へ戻し、視点の向きも始めの向きに戻す
  * ・ゲームが始まるまでの扱い(CS_GameStartGate)はCS_PlayerIntroCameraが行う
  * ・カメラの動き・アニメーションは映像(Timeline)側で作る。ここでは決めない
@@ -53,8 +53,6 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(CS_Player))]
 public class CS_PlayerOpening : MonoBehaviour
 {
-    private const float _maxScreenCutTime = 3f;   // 画面が切れ終わるのを待つ最長の時間(秒。実時間)
-
     // オープニングの場面
     private enum Step
     {
@@ -62,12 +60,10 @@ public class CS_PlayerOpening : MonoBehaviour
         Movie1,         // 映像①
         SAGuide,        // 行く手(サーチライト)とSAポイントを見せるカメラ演出
         WaitSA,         // SAの入力を待つ
-        SAFlying,       // SAで飛んでいる
-        Movie2,         // 映像②
+        Movie2,         // 映像②(SAで飛ぶ所から)
         WaitAmbush,     // 奇襲の入力を待つ
         AmbushMovie,    // 奇襲(専用のムービー)
         Movie3,         // 映像③
-        ScreenCut,      // 鎌の軌跡で画面を切って、普段の画面へつなぐ
     }
 
     [Header("止まって待つ間のカメラ")]
@@ -95,15 +91,13 @@ public class CS_PlayerOpening : MonoBehaviour
     private readonly List<Canvas> _disabledHudCanvases = new List<Canvas>();    // HUDを隠すために無効にした、元からあるCanvas(終わったら戻す)
     private bool _isHudHidden;
     private CS_UILetterboxModel _letterbox;
-    private CS_UIScreenCutModel _screenCut;
-    private Coroutine _screenCutRoutine;    // 画面を切る流れ(動いていなければnull)
-    private Texture2D _screenCutPicture;    // 切る直前の画面の絵(使い終わったら消す)
-    private bool _isSkipRequested;          // SAで飛んでいる間に飛ばすよう押されたか(着いたら飛ばす)
+    private CS_CinematicGameCameraMark _gameCameraMark;   // 映像③の最後のカメラの目印(流している間、いつものカメラに合わせ続ける)
+    private bool _isAtSpawn;                // プレイヤーをもうソロの開始地点へ戻したか(映像③の流し始めに戻す)
     private float _lastSkipClickTime = -1f; // 飛ばす用の左クリックを最後に押した時刻(実時間。-1はまだ押していない)
 
     public bool isPlaying => _step != Step.None;
-    // いつものカメラで映す場面か(止まって待つ間・SAで飛んでいる間・画面が切れている間。映像の間は映像のカメラが映す)
-    public bool usesPlayerCamera => _step == Step.WaitSA || _step == Step.SAFlying || _step == Step.WaitAmbush || _step == Step.ScreenCut;
+    // いつものカメラで映す場面か(止まって待つ間。映像の間は映像のカメラが映す)
+    public bool usesPlayerCamera => _step == Step.WaitSA || _step == Step.WaitAmbush;
 
     private void Awake()
     {
@@ -112,32 +106,16 @@ public class CS_PlayerOpening : MonoBehaviour
         _lockOn = GetComponent<CS_PlayerLockOnUI>();
         _rigidbody = GetComponent<Rigidbody>();
         _letterbox = new CS_UILetterboxModel();
-        _screenCut = new CS_UIScreenCutModel();
     }
 
     private void OnDestroy()
     {
         _letterbox?.Dispose();
         _letterbox = null;
-        StopScreenCut();
-        _screenCut?.Dispose();
-        _screenCut = null;
-    }
-
-    private void OnEnable()
-    {
-        if (_hide == null) return;
-        _hide.onFlyBegin += HandleFlyBegin;
-        _hide.onFlyEnd += HandleFlyEnd;
     }
 
     private void OnDisable()
     {
-        if (_hide != null)
-        {
-            _hide.onFlyBegin -= HandleFlyBegin;
-            _hide.onFlyEnd -= HandleFlyEnd;
-        }
         Abort();
     }
 
@@ -155,14 +133,13 @@ public class CS_PlayerOpening : MonoBehaviour
         }
 
         _onFinished = onFinished;
-        _isSkipRequested = false;
+        _isAtSpawn = false;
         _startYaw = _player.viewYaw;
         _startPitch = _player.viewPitch;
         _stage.Begin();
         SetWorldCharactersVisible(false);
         SetHudVisible(false);
         _letterbox.Bind();
-        _screenCut.Bind();
         GoTo(Step.Movie1);
         return true;
     }
@@ -190,6 +167,7 @@ public class CS_PlayerOpening : MonoBehaviour
         {
             case Step.WaitSA:     UpdateWaitSA();     break;
             case Step.WaitAmbush: UpdateWaitAmbush(); break;
+            case Step.Movie3:     UpdateMovie3();     break;
         }
     }
 
@@ -212,21 +190,9 @@ public class CS_PlayerOpening : MonoBehaviour
         }
     }
 
-    // 残りを全部飛ばす(エディタの左クリック)。SAで飛んでいる間は、着いてから飛ばす
+    // 残りを全部飛ばす(エディタの左クリック)。今の場面の物を片付けて、終える
     private void SkipAll()
     {
-        if (_step == Step.SAFlying)
-        {
-            _isSkipRequested = true;
-            return;
-        }
-        SkipNow();
-    }
-
-    // 今の場面の物を片付けて、終える
-    private void SkipNow()
-    {
-        _isSkipRequested = false;
         StopMovie();
         if (_hide != null) _hide.SetOpeningPoint(null);
         if (_lockOn != null) _lockOn.SetOverrideTarget(null);
@@ -236,9 +202,9 @@ public class CS_PlayerOpening : MonoBehaviour
     // 終える(プレイヤーをソロの開始地点へ戻して、CS_PlayerIntroCameraへ返す)
     private void Finish()
     {
-        if (_step != Step.ScreenCut) ReturnToGame();   // 画面を切った時は、切る時にもう戻してある
+        ReturnToGame();
         _step = Step.None;
-        StopScreenCut();
+        _gameCameraMark = null;
         _letterbox.SetShown(false);
 
         Action onFinished = _onFinished;
@@ -251,8 +217,7 @@ public class CS_PlayerOpening : MonoBehaviour
     {
         SetHeldInPlace(false);
         SetPlayerVisible(true);
-        _player.ReturnToSpawn();
-        _player.SetViewAngles(_startYaw, _startPitch);
+        ReturnToSpawn();
         _stage.End();
         SetWorldCharactersVisible(true);
         SetHudVisible(true);
@@ -265,7 +230,7 @@ public class CS_PlayerOpening : MonoBehaviour
 
         _step = Step.None;
         _onFinished = null;
-        StopScreenCut();
+        _gameCameraMark = null;
         StopMovie();
         SetHeldInPlace(false);
         SetPlayerVisible(true);
@@ -313,33 +278,12 @@ public class CS_PlayerOpening : MonoBehaviour
         _hide.SetOpeningPoint(_stage.saPoint);
     }
 
-    // SAボタンで、決めたSAポイントへ本物のSAで飛ぶ(飛び始めたらHandleFlyBeginでSAFlyingへ)
+    // SAボタンで、映像②へ(本物のSAは使わない。映像②の頭で、待つ所から飛ぶ先へSAで飛ぶ)
     private void UpdateWaitSA()
     {
         if (_player.saAction == null || !_player.saAction.WasPressedThisFrame()) return;
 
-        _hide.TryBeginHide();
-    }
-
-    // 決めたSAポイントへ飛び始めたら、飛び終わるのを待つ
-    private void HandleFlyBegin(CS_SAPoint point)
-    {
-        if (_step != Step.WaitSA || point != _stage.saPoint) return;
-
-        _step = Step.SAFlying;
-    }
-
-    // 飛び終わったら映像②へ
-    private void HandleFlyEnd(CS_SAPoint point)
-    {
-        if (_step != Step.SAFlying) return;
-
         _hide.SetOpeningPoint(null);
-        if (_isSkipRequested)
-        {
-            SkipNow();
-            return;
-        }
         GoTo(Step.Movie2);
     }
 
@@ -413,62 +357,33 @@ public class CS_PlayerOpening : MonoBehaviour
     }
 
     // ========================================
-    // 映像③と、鎌で画面を切るつなぎ
+    // 映像③
     // ========================================
 
-    // 映像③を流し、決めた時間の絵で画面を切る(切る時間が映像③より後なら、切らずに終える)
+    // 映像③を流す。終わったらそのままゲームを始める
+    // 流し始めに、見えないままのプレイヤーを開始地点へ戻しておき、最後のカットでいつものカメラの絵へつなぐ
     private void BeginMovie3()
     {
+        ReturnToSpawn();
+        _gameCameraMark = _stage.movie3 != null ? _stage.movie3.GetComponentInChildren<CS_CinematicGameCameraMark>(true) : null;
         PlayMovie(_stage.movie3, Finish);
-        if (_step == Step.Movie3 && _movie != null) _screenCutRoutine = StartCoroutine(CutScreen());
+        UpdateMovie3();
     }
 
-    // 切る時間になったら、今の画面を絵に写し、後ろを普段のゲームの画面にしてから、絵を2つに切る。切れた絵が消えたら終える
-    private IEnumerator CutScreen()
+    // 最後のカットのカメラの目印を、いつものカメラの位置・向きに合わせ続ける
+    private void UpdateMovie3()
     {
-        WaitForEndOfFrame endOfFrame = new WaitForEndOfFrame();
-        do
-        {
-            yield return endOfFrame;   // 画面を写せるのは、描き終わった後だけ
-            if (_step != Step.Movie3 || _movie == null) yield break;
-        }
-        while (_movie.time < _stage.cutTime);
-
-        _screenCutPicture = CaptureScreen();
-        _step = Step.ScreenCut;
-        StopMovie();
-        ReturnToGame();
-        _letterbox.Unbind();   // 黒い帯は絵に写っているので、後ろの本物はすぐ消す
-        _screenCut.Play(_screenCutPicture, _stage.cutLineStart, _stage.cutLineEnd);
-
-        // 表示が無い時などに止まったままにならないよう、待つ時間に上限を付ける
-        float limit = Time.unscaledTime + _maxScreenCutTime;
-        while (_screenCut.isPlaying.CurrentValue && Time.unscaledTime < limit) yield return null;
-
-        _screenCutRoutine = null;
-        Finish();
+        if (_gameCameraMark != null && _player.playerCamera != null) _gameCameraMark.Match(_player.playerCamera.transform);
     }
 
-    // 今の画面を絵に写す(描き終わった後に呼ぶ)
-    private static Texture2D CaptureScreen()
+    // プレイヤーをソロの開始地点へ戻し、視点も始めの向きに戻す(一度だけ。2回目に戻すと、落ちて着いた所から上へずれてカメラが動くため)
+    private void ReturnToSpawn()
     {
-        // 写した絵はそのままUIに貼ると白っぽくなる(色がリニア扱いのため)ので、同じ中身をsRGBの絵に入れ直す
-        Texture2D captured = ScreenCapture.CaptureScreenshotAsTexture();
-        Texture2D picture = new Texture2D(captured.width, captured.height, captured.format, false, false);
-        picture.LoadRawTextureData(captured.GetRawTextureData<byte>());
-        picture.Apply(false, true);
-        Destroy(captured);
-        return picture;
-    }
+        if (_isAtSpawn) return;
 
-    // 画面を切る流れを止めて、絵を消す
-    private void StopScreenCut()
-    {
-        if (_screenCutRoutine != null) StopCoroutine(_screenCutRoutine);
-        _screenCutRoutine = null;
-        _screenCut?.Stop();
-        if (_screenCutPicture != null) Destroy(_screenCutPicture);
-        _screenCutPicture = null;
+        _isAtSpawn = true;
+        _player.ReturnToSpawn();
+        _player.SetViewAngles(_startYaw, _startPitch);
     }
 
     // ========================================

@@ -265,7 +265,7 @@ public class CSED_OpeningMovieSetupEditor : Editor
         if (!(clipAsset is CS_CinematicMoveClip)) return;
 
         SerializedObject so = new SerializedObject(clipAsset);
-        foreach (string name in new[] { "_from.exposedName", "_to.exposedName" })
+        foreach (string name in new[] { "_from.exposedName", "_to.exposedName", "_followTarget.exposedName" })
         {
             string id = so.FindProperty(name).stringValue;
             if (!string.IsNullOrEmpty(id)) director.ClearReferenceValue(id);

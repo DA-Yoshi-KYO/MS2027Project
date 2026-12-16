@@ -7,7 +7,7 @@ using UnityEngine.Rendering.HighDefinition;
 /*
  * タワーから降下している間(CS_PlayerTowerDescentFlight)、降下を映すカメラに切り替えるクラス(プレイヤーに付ける)
  * 映し方は2つ(降下ポイントごとに決まる)
- *   付いて落ちる: プレイヤーに付いて一緒に落ちる(既定は、真下から見上げるスカイダイビングのような映し方)。地面の近くまで下りたら戻す
+ *   付いて落ちる: 飛んだ所の近くに置いたカメラ(引きの絵)の前をギロが通り過ぎたら、ギロの後ろの斜め上へ瞬間移動して、一緒に落ちる。着地して起き上がる間に寄ってから戻す
  *   固定カメラ  : 降下ポイントに置いた固定カメラ(DescentCamera)から、飛んでくるギロを映す。通り過ぎた瞬間に大きく揺らし、少し置いてから戻す
  * 最後は、いつもの3人称視点のカメラへなめらかに戻す
  * CS_PlayerTowerDescentFlightのイベントを見て、CinemachineCameraを切り替えるだけ(降下の処理はこのクラスを知らない。外しても降下は動く)
@@ -19,25 +19,29 @@ using UnityEngine.Rendering.HighDefinition;
 /*
  * メモ
  * ・流れ(自分のプレイヤー(isLocalPlayer)の画面だけ)
- *   1. 飛び始め(onFlightStarted): 降下用のCinemachineCameraへカットで切り替える
+ *   0. 助走(onRunUpStarted): 走り出す位置の後ろの低い所に置いて動かさず、向きだけ走っていくギロを追う
+ *   1. 飛び始め(onFlightStarted): 引きの絵(飛んだ所の足元から_wideCameraOffset。置いたら動かない)へカットで切り替え、向きだけギロを追う
+ *      ギロが引きの絵のカメラに一番近づいた時(FindPassRate。目の前を通り過ぎた時)に、向きを補間せずに、2の位置へ瞬間移動する
+ *      (_useWideShotがfalseなら、飛び始めから2にする)
  *   2. 飛んでいる間: カメラはプレイヤーの足元から_cameraOffsetの所にぴったり付いて一緒に落ち、足元から_lookOffsetの所を見る
  *      _cameraOffset・_lookOffsetは「進む方」を基準にした向き(x: 右、y: 上、z: 進む方)。進む方は飛び始めに決まり、飛んでいる間は変わらない(CS_PlayerTowerDescentFlight.travelDirection)
  *      画面の上は_screenUpで選ぶ(進む方: 真下から見上げる時向き。真上: 後ろや横から映す時向き)
  *      着地点の高さ + _groundClearance(m)より下には行かない(地面の下に潜らない)
- *   3. プレイヤーの足元が、着地点の高さから_returnHeight(m)まで下りたら(または飛び終わったら)、_returnTime秒でいつものカメラへ戻す
+ *   3. 着地したら(onFlightFinished)、起き上がる間(_landingZoomTime秒)に、見る所へ_landingZoomRateの割合だけ寄せてから、_returnTime秒でいつものカメラへ戻す
  * ・固定カメラ(降下ポイントのfixedCameraがある時。CS_TowerDescentSAPoint)
  *   1. 飛び始めに、固定カメラの位置・向きへカットで切り替える
  *   2. 位置は動かさない。_trackPlayerなら、向きを見る所(足元から_lookOffset)へ向け続ける(falseなら置いた向きのまま)
  *   3. 見る所がカメラに一番近づく時を「通り過ぎた」とし、そこから_shakeTime秒、_shakeAngle度で揺らす(だんだん弱くなる)
  *      一番近づく時は、飛び始めに軌道を細かく区切って求める(軌道は始めに少し上がるので、「離れ始めた時」で決めると飛んですぐになってしまうため)
  *      揺れはこのクラスで作る(Perlinノイズで向きを揺らす。攻撃の揺れ(Impulse)とは別)
- *   4. 通り過ぎてから_fixedReturnDelay秒たったら(または飛び終わったら)、_returnTime秒でいつものカメラへ戻す(_returnHeightは使わない)
+ *   4. 通り過ぎてから_fixedReturnDelay秒たったら(または飛び終わったら)、_returnTime秒でいつものカメラへ戻す(着地して寄せることはしない)
  *   通り過ぎる時・揺れ・向きは、エディタのプレビューも同じ関数(FindPassRate・TryGetFixedPose・GetShake)を使う
  * ・切り替え方は奇襲のフィニッシュカメラ(CS_PlayerAmbushFinishCamera)と同じ
  *   降下用のCinemachineCameraは、使う時に実行時に作る(プレイヤーの子にしない)。Lens・揺れの設定はプレイヤーのCinemachineCameraと同じにする
  *   Priorityを上げ下げして切り替える。Brainの既定のブレンドは、切り替えの間だけコードで差し替えて、終わったら元に戻す
+ * ・2の間は、ゆっくりした手ぶれを足す(いつものカメラへ戻る間に消す)
  * ・引きの絵の間は、DoFのピントをギロに合わせる(実行時に作るVolume ProfileをCS_PlayerScreenEffectで出し入れし、夜のVolumeのDoFを上書きする)
- * ・数値はInspectorで変えられる(カメラの位置・見る所・画面の上・画角・戻る高さ・戻る時間)
+ * ・数値はInspectorで変えられる(カメラの位置・見る所・画面の上・画角・寄せ方・戻る時間)
  *   エディタのプレビュー(CSED_TowerDescentPreview)の「カメラを動かす」で、カメラの位置・見る所をハンドルで動かすこともできる
  */
 // ========================================
@@ -60,15 +64,12 @@ public class CS_PlayerTowerDescentCamera : MonoBehaviour
     [SerializeField][Range(10f, 120f)] private float _fieldOfView = 60f;  // 画角(度。縦)
     [SerializeField][Min(0f)] private float _groundClearance = 1f;        // 着地点の高さから、カメラをどれだけ上に保つか(m)
 
-    [Header("飛んだ瞬間の引きの絵とスロー(付いて落ちる時。固定カメラの時は使わない)")]
-    [SerializeField] private bool _useWideShot = true;                    // 飛んだ瞬間に引きの絵にして、スローにするか
+    [Header("飛んだ後の引きの絵(付いて落ちる時。固定カメラの時は使わない)")]
+    [SerializeField] private bool _useWideShot = true;                    // 飛んだ後、ギロが目の前を通り過ぎるまで引きの絵で映すか
     [SerializeField] private Vector3 _wideCameraOffset = new Vector3(10f, -20f, 25f);  // 引きの絵のカメラを置く所(飛んだ所の足元から。x: 右、y: 上、z: 進む方。m。置いたら動かない。既定はタワーの斜め下)
     [SerializeField] private Vector3 _wideLookOffset = new Vector3(0f, 1f, 0f);       // 引きの絵で見る所(今の足元から。向きだけギロを追う)
     [SerializeField][Range(10f, 120f)] private float _wideFieldOfView = 40f;          // 引きの絵の画角(度。縦)
-    [SerializeField][Min(0.1f)] private float _slowMotionTime = 2f;       // 飛んでからジャンプの一番高い所までの長さ(実際の時間で秒。これに合うように一番遅い速さを自動で決める)
-    [SerializeField] private AnimationCurve _slowMotionCurve = new AnimationCurve(new Keyframe(0f, 0f, 0f, 0f), new Keyframe(1f, 1f, 2f, 0f));   // スローのかかり方(x: 一番高い所までの進み具合0〜1、y: かかりの強さ0〜1。既定は始めゆるく、だんだん強く)
-    [SerializeField][Min(0.01f)] private float _zoomInTime = 0.3f;        // 一番高い所で普通の速さに戻し、落ちながらアップの絵へ一気に寄せる時間(秒)
-    [SerializeField][Min(0f)] private float _handShakeAngle = 0.8f;       // 手ぶれ: 一番高い所から、降りていつものカメラへ戻るまでの揺れの強さ(度。戻る間に_returnTime秒で消す)
+    [SerializeField][Min(0f)] private float _handShakeAngle = 0.8f;       // 手ぶれ: 後ろの斜め上へ移ってから、いつものカメラへ戻るまでの揺れの強さ(度。戻る間に_returnTime秒で消す)
     [SerializeField][Min(0.01f)] private float _handShakeFrequency = 3f;  // 手ぶれ: 揺れの速さ(ゆっくり揺れる)
     [SerializeField] private bool _useWideShotFocus = true;               // 引きの絵の間、DoFのピントをギロに合わせるか(夜のVolumeのDoFを上書きする)
     [SerializeField][Min(0f)] private float _focusRange = 5f;             // ピント: ギロの前後この距離(m)はくっきり見せる
@@ -85,6 +86,7 @@ public class CS_PlayerTowerDescentCamera : MonoBehaviour
     [Header("助走(屋上で立つ・走る。カメラは走り出す位置の足元から。x: 右、y: 上、z: 走る方。m)")]
     [SerializeField] private Vector3 _runCameraOffset = new Vector3(0f, 0.3f, -3.5f);  // カメラを置く所(走り出す位置の後ろの低い所。走っている間も動かない)
     [SerializeField] private Vector3 _runLookOffset = new Vector3(0f, 1.5f, 3f);       // 見る所(今の足元から。走っていくギロを追う)
+    [SerializeField][Range(10f, 120f)] private float _runFieldOfView = 30f;           // 画角(度。縦)
     [SerializeField][Min(0f)] private float _windShakeAngle = 1.5f;       // 風を切る揺れ: 細かく速い揺れの強さ(度)
     [SerializeField][Min(0.1f)] private float _windShakeFrequency = 25f;  // 風を切る揺れ: 細かく速い揺れの速さ
     [SerializeField][Min(0f)] private float _windSwayAngle = 2f;          // 風を切る揺れ: ゆっくり大きく揺れる強さ(度)
@@ -98,8 +100,11 @@ public class CS_PlayerTowerDescentCamera : MonoBehaviour
     [SerializeField][Min(0.01f)] private float _shakeTime = 0.6f;         // 揺れの長さ(秒。だんだん弱くなる)
     [SerializeField][Min(0f)] private float _fixedReturnDelay = 0.8f;     // 通り過ぎてから、いつものカメラへ戻し始めるまで(秒)
 
+    [Header("着地して戻る(付いて落ちる時)")]
+    [SerializeField][Min(0f)] private float _landingZoomTime = 0.5f;      // 着地してから、起き上がる間に寄せる時間(秒)。寄せ終わったら、いつものカメラへ戻し始める
+    [SerializeField][Range(0f, 0.95f)] private float _landingZoomRate = 0.5f;   // 寄せる量(カメラから見る所までの距離の割合。0で寄せない)
+
     [Header("戻る")]
-    [SerializeField][Min(0f)] private float _returnHeight = 5f;           // 足元が着地点の高さからこの高さ(m)まで下りたら、いつものカメラへ戻し始める(カメラが地面に着く高さより上にする)
     [SerializeField][Min(0.01f)] private float _returnTime = 0.6f;        // いつものカメラへ戻る時間(秒)
 
     [Header("切り替え")]
@@ -111,6 +116,7 @@ public class CS_PlayerTowerDescentCamera : MonoBehaviour
         Idle,       // 降下用のカメラを使っていない
         RunUp,      // 助走(立つ・走る)を後ろの低い所から映している
         Active,     // 降下用のカメラでプレイヤーを映している
+        Landing,    // 着地して、起き上がる間に寄せている(付いて落ちる時)
         Returning,  // いつものカメラへ戻っている
     }
 
@@ -137,15 +143,11 @@ public class CS_PlayerTowerDescentCamera : MonoBehaviour
     private float _sincePass;                           // 通り過ぎてからの時間(秒)
     private float _lift;                                // 建物をよけるため、カメラを持ち上げている高さ(m)
     private bool _isWideShot;                           // 引きの絵の間か
-    private float _wideGameTime;                        // 飛んでからの時間(ゲームの時間で秒。スローの進み具合に使う)
-    private float _peakGameTime;                        // 飛んでからジャンプの一番高い所までの時間(ゲームの時間で秒。飛び始めに求める)
-    private float _slowMinScale = 1f;                   // 一番遅い時間の速さ(飛び始めに、全体が_slowMotionTime秒になるように求める)
-    private float _zoomTime = -1f;                      // 一番高い所に着いてからの時間(実際の時間で秒。負ならまだスローの間)
+    private float _widePassRate;                        // 引きの絵のカメラの前を通り過ぎる時(飛ぶ時間の割合。0〜1。飛び始めに求める)
     private float _handShakeTime = -1f;                 // 手ぶれを始めてからの時間(実際の時間で秒。負なら揺らさない)
     private float _handShakeWeight;                     // 手ぶれの強さの割合(いつものカメラへ戻る間に0へ下げる)
     private Vector3 _wideCameraPosition;                // 引きの絵のカメラの位置(飛び始めに決める)
-    private bool _isSlowing;                            // 時間の速さを変えているか
-    private float _savedTimeScale = 1f;                 // スローにする前の時間の速さ
+    private float _landingTime;                         // 着地してからの時間(秒。寄せる進み具合に使う)
     private CS_PlayerScreenEffect _screenEffect;        // 画面効果(ピントの上書きに使う。無ければ上書きしない)
     private VolumeProfile _focusEffect;                 // 実行時に作るピントの上書き(DoF + CSV_ScreenEffectTiming)
     private DepthOfField _focusDepthOfField;
@@ -181,7 +183,6 @@ public class CS_PlayerTowerDescentCamera : MonoBehaviour
 
     private void OnDestroy()
     {
-        RestoreTimeScale();
         if (_focusEffect != null) Destroy(_focusEffect);
         if (_descentCamera != null) Destroy(_descentCamera.gameObject);
     }
@@ -197,9 +198,12 @@ public class CS_PlayerTowerDescentCamera : MonoBehaviour
                 PlaceRunCamera();
                 break;
             case State.Active:
-                UpdateSlowMotion();
                 UpdateHandShake();
                 UpdateActive();
+                break;
+            case State.Landing:
+                UpdateHandShake();
+                UpdateLanding();
                 break;
             case State.Returning:
                 UpdateHandShake();
@@ -233,7 +237,7 @@ public class CS_PlayerTowerDescentCamera : MonoBehaviour
         if (!TryGetRunPose(_flight.runStartFoot, _flight.runDirection, foot, _flight.isRunning ? _runTime : -1f, out cameraPosition, out cameraRotation)) return;
 
         LensSettings lens = _descentCamera.Lens;
-        lens.FieldOfView = _fieldOfView;
+        lens.FieldOfView = _runFieldOfView;
         _descentCamera.Lens = lens;
         _descentCamera.transform.SetPositionAndRotation(cameraPosition, cameraRotation);
     }
@@ -279,21 +283,23 @@ public class CS_PlayerTowerDescentCamera : MonoBehaviour
         _liftVelocity = 0f;
         _hasPassed = false;
         _sincePass = 0f;
+        _landingTime = 0f;
         if (_fixedCamera != null) _passRate = FindPassRate(_flight.EvaluateFoot, _fixedCamera.position, _flight.travelDirection);
 
-        // 付いて落ちる時は、飛んだ瞬間に引きの絵にして、だんだんスローにする(一番高い所で普通の速さに戻し、落ちながらアップの絵へ寄せる)
+        // 付いて落ちる時は、飛んだ所の近くに置いた引きの絵のカメラで、ギロが目の前を通り過ぎるまで映す
         EndWideShot();
         StopHandShake();
         if (_fixedCamera == null && _useWideShot)
         {
             Vector3 startFoot = new Vector3(transform.position.x, GetFootY(), transform.position.z);
             _wideCameraPosition = startFoot + GetFrame(_flight.travelDirection) * _wideCameraOffset;
-            _peakGameTime = FindPeakRate() * _flight.duration;
-            _slowMinScale = FindSlowMinScale(_peakGameTime);
-            _wideGameTime = 0f;
-            _zoomTime = _peakGameTime > 0f ? -1f : 0f;   // 一番高い所が飛び始めなら、すぐ寄せる
+            _widePassRate = FindWidePassRate(_flight.EvaluateFoot, _wideCameraPosition, _flight.travelDirection);
             _isWideShot = true;
             SetFocusHeld(true);
+        }
+        else if (_fixedCamera == null)
+        {
+            StartHandShake();
         }
         PlaceCamera();
 
@@ -303,23 +309,48 @@ public class CS_PlayerTowerDescentCamera : MonoBehaviour
         _state = State.Active;
     }
 
+    // 着地した時: 付いて落ちる時は、起き上がる間に寄せてから戻す。それ以外はすぐ戻す
     private void HandleFlightFinished(CS_TowerDescentSAPoint point)
     {
+        if (_state == State.Active && _fixedCamera == null && _landingZoomTime > 0f)
+        {
+            EndWideShot();   // 通り過ぎる前に着いた時も、後ろの斜め上から寄せる
+            _landingTime = 0f;
+            _state = State.Landing;
+            PlaceCamera();
+            return;
+        }
         if (_state == State.Active || _state == State.RunUp) BeginReturn();
     }
 
     private void UpdateActive()
     {
-        PlaceCamera();
-
-        if (_fixedCamera != null)
+        // 引きの絵のカメラの前を通り過ぎたら、後ろの斜め上へ瞬間移動する(同じカメラの位置・向きを書き換えるだけなので、補間されない)
+        if (_isWideShot && _flight.isFlying && _flight.progress >= _widePassRate)
         {
-            if (_hasPassed && _sincePass >= _fixedReturnDelay) BeginReturn();
-            return;
+            EndWideShot();
+            StartHandShake();
         }
 
-        float footHeight = GetFootY() - _landingY;
-        if (footHeight <= _returnHeight) BeginReturn();
+        PlaceCamera();
+
+        if (_fixedCamera != null && _hasPassed && _sincePass >= _fixedReturnDelay) BeginReturn();
+    }
+
+    // 着地して起き上がる間: 見る所へ寄せていき、寄せ終わったら戻す
+    private void UpdateLanding()
+    {
+        _landingTime += Time.deltaTime;
+        PlaceCamera();
+        if (_landingTime >= _landingZoomTime) BeginReturn();
+    }
+
+    // 寄せる割合(0〜1)。着地してからの時間で、始めは速く、最後はゆっくり止まる
+    private float GetLandingZoom()
+    {
+        if (_state != State.Landing && !(_state == State.Returning && _landingTime > 0f)) return 0f;
+        float t = _landingZoomTime > 0f ? Mathf.Clamp01(_landingTime / _landingZoomTime) : 1f;
+        return 1f - (1f - t) * (1f - t);
     }
 
     private void BeginReturn()
@@ -346,6 +377,7 @@ public class CS_PlayerTowerDescentCamera : MonoBehaviour
     {
         EndWideShot();
         StopHandShake();
+        _landingTime = 0f;
         if (_state == State.Idle) return;
 
         SetBlend(new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.Cut, 0f));
@@ -372,6 +404,7 @@ public class CS_PlayerTowerDescentCamera : MonoBehaviour
 
         float fieldOfView = _fieldOfView;
         if (_fixedCamera == null && _isWideShot) ApplyWideShot(foot, ref cameraPosition, ref cameraRotation, ref fieldOfView);
+        if (_fixedCamera == null) cameraPosition = ApplyLandingZoom(foot, cameraPosition);
         if (_fixedCamera == null && _handShakeTime >= 0f) cameraRotation *= GetHandShake();
         UpdateFocus(cameraPosition);
 
@@ -381,29 +414,19 @@ public class CS_PlayerTowerDescentCamera : MonoBehaviour
         _descentCamera.transform.SetPositionAndRotation(cameraPosition, cameraRotation);
     }
 
-    // スローを進める: 一番高い所までは、進み具合に合わせて_slowMotionCurveでだんだん遅くする。一番高い所に着いたら、普通の速さに戻して寄せ始める
-    private void UpdateSlowMotion()
+    // 着地して起き上がる間: カメラを見る所へまっすぐ寄せる(同じ線の上を動くので、向きは変わらない)
+    private Vector3 ApplyLandingZoom(Vector3 foot, Vector3 cameraPosition)
     {
-        if (!_isWideShot) return;
+        float zoom = GetLandingZoom() * _landingZoomRate;
+        if (zoom <= 0f) return cameraPosition;
+        return Vector3.Lerp(cameraPosition, GetLookPosition(foot, _flight.travelDirection), zoom);
+    }
 
-        if (_zoomTime >= 0f)
-        {
-            _zoomTime += Time.unscaledDeltaTime;
-            return;
-        }
-
-        _wideGameTime += Time.deltaTime;
-        if (_wideGameTime >= _peakGameTime)
-        {
-            // 普通の速さに戻し、落ちながら一気に寄せる。ここから手ぶれさせる
-            RestoreTimeScale();
-            SetFocusHeld(false);
-            _zoomTime = 0f;
-            _handShakeTime = 0f;
-            _handShakeWeight = 1f;
-            return;
-        }
-        SetTimeScale(GetSlowScale(_wideGameTime / _peakGameTime, _slowMinScale));
+    // 手ぶれを始める(後ろの斜め上へ移った時から)
+    private void StartHandShake()
+    {
+        _handShakeTime = 0f;
+        _handShakeWeight = 1f;
     }
 
     // 手ぶれを進める(降りている間も揺らし続け、いつものカメラへ戻る間に_returnTime秒で消す)
@@ -435,95 +458,39 @@ public class CS_PlayerTowerDescentCamera : MonoBehaviour
         return Quaternion.Euler(pitch, yaw, roll);
     }
 
-    // 一番高い所までの進み具合rate(0〜1)の時の時間の速さ
-    private float GetSlowScale(float rate, float minScale)
-    {
-        return Mathf.Lerp(1f, minScale, Mathf.Clamp01(_slowMotionCurve.Evaluate(Mathf.Clamp01(rate))));
-    }
-
-    // ジャンプの一番高い所(飛ぶ時間の割合。軌道を細かく区切って、足元が一番高い所を探す)
-    private float FindPeakRate()
-    {
-        float bestRate = 0f;
-        float bestY = float.NegativeInfinity;
-        for (int i = 0; i <= _passSamples; i++)
-        {
-            float rate = (float)i / _passSamples;
-            float y = _flight.EvaluateFoot(rate).y;
-            if (y > bestY)
-            {
-                bestY = y;
-                bestRate = rate;
-            }
-        }
-        return bestRate;
-    }
-
-    // スロー全体(飛んでから一番高い所まで)が実際の時間で_slowMotionTime秒になる、一番遅い時間の速さを求める
-    // 実際の時間 = ゲームの時間 ÷ 時間の速さ を足し合わせたもの。一番遅い速さを小さくするほど長くなるので、二分探索で合わせる
-    private float FindSlowMinScale(float peakGameTime)
-    {
-        const float lowest = 0.0001f;   // 最後はほぼ止まるので、かなり小さくまで許す(かかる時間は一番遅い速さの対数くらいでしか延びないため)
-        if (peakGameTime <= 0f || GetRealTime(peakGameTime, 1f) >= _slowMotionTime) return 1f;   // 普通の速さでも長い時はスローにしない
-        if (GetRealTime(peakGameTime, lowest) <= _slowMotionTime) return lowest;                // 一番遅くしても届かない
-
-        float low = lowest;
-        float high = 1f;
-        for (int i = 0; i < 30; i++)
-        {
-            float mid = (low + high) * 0.5f;
-            if (GetRealTime(peakGameTime, mid) > _slowMotionTime) low = mid;
-            else high = mid;
-        }
-        return (low + high) * 0.5f;
-    }
-
-    // 一番遅い速さをminScaleにした時、一番高い所までにかかる実際の時間(秒)
-    private float GetRealTime(float peakGameTime, float minScale)
-    {
-        // 一番高い所の近くは時間の速さがとても小さく、そこでかかる時間が大きいので、区切りを一番高い所へ行くほど細かくする
-        const int steps = 400;
-        float sum = 0f;
-        float previousRate = 0f;
-        float previousInverse = 1f / GetSlowScale(0f, minScale);
-        for (int i = 1; i <= steps; i++)
-        {
-            float u = 1f - (float)i / steps;
-            float rate = 1f - u * u * u;
-            float inverse = 1f / GetSlowScale(rate, minScale);
-            sum += (previousInverse + inverse) * 0.5f * (rate - previousRate);
-            previousRate = rate;
-            previousInverse = inverse;
-        }
-        return peakGameTime * sum;
-    }
-
-    // 引きの絵: 一番高い所までは引きの絵。そのあと_zoomInTime秒で、アップの絵(position・rotation・fieldOfViewに入っている)へ寄せる
-    // 寄せ方は、ゆっくり動き出して最後に速く(ぐっと寄る)
+    // 引きの絵: カメラは飛んだ所の近くに置いたまま動かさず、向きだけギロ(見る所)を追う
     private void ApplyWideShot(Vector3 foot, ref Vector3 position, ref Quaternion rotation, ref float fieldOfView)
     {
-        Quaternion frame = GetFrame(_flight.travelDirection);
-        float zoom = _zoomTime < 0f ? 0f : Mathf.Clamp01(_zoomTime / _zoomInTime);
-        float t = zoom * zoom * zoom;
-
-        // 寄せる途中も、ギロ(見る所)の方を向き続ける(位置と向きを別々に混ぜると、途中でギロが画面から外れるため)
-        Vector3 closeUp = rotation * Vector3.up;
-        Vector3 lookPosition = Vector3.Lerp(foot + frame * _wideLookOffset, foot + frame * _lookOffset, t);
-        position = Vector3.Lerp(_wideCameraPosition, position, t);
-        Vector3 toTarget = lookPosition - position;
-        if (toTarget.sqrMagnitude > 0.0001f) rotation = Quaternion.LookRotation(toTarget, Vector3.Slerp(Vector3.up, closeUp, t));
-        fieldOfView = Mathf.Lerp(_wideFieldOfView, fieldOfView, t);
-
-        if (zoom >= 1f) EndWideShot();
+        position = _wideCameraPosition;
+        Vector3 toTarget = foot + GetFrame(_flight.travelDirection) * _wideLookOffset - position;
+        if (toTarget.sqrMagnitude > 0.0001f) rotation = Quaternion.LookRotation(toTarget, Vector3.up);
+        fieldOfView = _wideFieldOfView;
     }
 
-    // 引きの絵をやめ、時間の速さを元に戻す
+    // 引きの絵をやめる
     private void EndWideShot()
     {
         _isWideShot = false;
-        _zoomTime = -1f;
-        RestoreTimeScale();
         SetFocusHeld(false);
+    }
+
+    // 引きの絵のカメラの前を通り過ぎる時(見る所が引きの絵のカメラに一番近づく時。飛ぶ時間の割合0〜1)
+    private float FindWidePassRate(Func<float, Vector3> footAt, Vector3 cameraPosition, Vector3 travelDirection)
+    {
+        Quaternion frame = GetFrame(travelDirection);
+        float closest = float.PositiveInfinity;
+        float passRate = 0f;
+        for (int i = 0; i <= _passSamples; i++)
+        {
+            float rate = (float)i / _passSamples;
+            float distance = Vector3.Distance(cameraPosition, footAt(rate) + frame * _wideLookOffset);
+            if (distance < closest)
+            {
+                closest = distance;
+                passRate = rate;
+            }
+        }
+        return passRate;
     }
 
     // ピントの上書きを入れる・外す(CS_PlayerScreenEffectで、実際の時間でふわっと出し入れする)
@@ -566,27 +533,7 @@ public class CS_PlayerTowerDescentCamera : MonoBehaviour
         _focusTiming.priority.value = _focusPriority;
     }
 
-    // 時間の速さを、スローにする前の速さのscale倍にする
-    private void SetTimeScale(float scale)
-    {
-        if (!_isSlowing)
-        {
-            _savedTimeScale = Time.timeScale;
-            _isSlowing = true;
-        }
-        Time.timeScale = _savedTimeScale * scale;
-    }
-
-    private void RestoreTimeScale()
-    {
-        if (!_isSlowing) return;
-
-        _isSlowing = false;
-        Time.timeScale = _savedTimeScale;
-    }
-
     public float fieldOfView => _fieldOfView;     // 画角(度。縦。エディタのプレビューも使う)
-    public float returnHeight => _returnHeight;   // いつものカメラへ戻り始める高さ(m。エディタのプレビューも使う)
 
     // 固定カメラ: 通り過ぎたかを調べ、通り過ぎた後は時間を数える
     private void UpdatePass(Vector3 foot)

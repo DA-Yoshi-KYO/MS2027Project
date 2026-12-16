@@ -21,6 +21,8 @@ using UnityEngine.Rendering.HighDefinition;
  *   Intensityはぼかしの強さの割合(ぼかしの半径 = Blur Radius × 円の外側の度合い × Intensity)
  * ・円は画面の縦横比で歪まないよう、横方向を画面比で伸ばして距離を測る
  * ・元の画面はHDRPが_CustomPostProcessInputとして渡すので、こちらからは渡さない
+ * ・Radial(放射状)を上げると、円盤のぼかしの代わりに、中心(Center)から外へ流れるようにぼかす(ズームブラー。1で放射状だけ)
+ *   ぼけの長さはBlur Radius × 円の外側の度合い × Intensity(円盤の時と同じ)。シェーダーへはグローバル(_EdgeBlurRadial・_EdgeBlurRadialCenter)で渡す
  * ・シェーダーはShader.Findで探すため、Graphics設定のAlways Included Shadersに入れている(ビルドで消えないように)
  */
 // ========================================
@@ -34,6 +36,9 @@ public sealed class CSV_EdgeBlur : CustomPostProcessVolumeComponent, IPostProces
 
     [Tooltip("一番外側のぼけの大きさ(画面の高さを1とした長さ)")]
     public ClampedFloatParameter blurRadius = new ClampedFloatParameter(0.015f, 0f, 0.1f);
+
+    [Tooltip("放射状にする割合(0: 全方向にふんわりぼかす 〜 1: 中心から外へ流れるようにぼかす)")]
+    public ClampedFloatParameter radial = new ClampedFloatParameter(0f, 0f, 1f);
 
     [Header("くっきり残す範囲")]
     [Tooltip("円の中心(画面の左下が0、右上が1)")]
@@ -53,6 +58,8 @@ public sealed class CSV_EdgeBlur : CustomPostProcessVolumeComponent, IPostProces
     private static readonly int _innerRadiusId = Shader.PropertyToID("_InnerRadius");
     private static readonly int _softnessId = Shader.PropertyToID("_Softness");
     private static readonly int _aspectRatioId = Shader.PropertyToID("_AspectRatio");
+    private static readonly int _radialId = Shader.PropertyToID("_EdgeBlurRadial");
+    private static readonly int _radialCenterId = Shader.PropertyToID("_EdgeBlurRadialCenter");
 
     private Material _material;
 
@@ -86,6 +93,8 @@ public sealed class CSV_EdgeBlur : CustomPostProcessVolumeComponent, IPostProces
         _material.SetFloat(_innerRadiusId, innerRadius.value);
         _material.SetFloat(_softnessId, softness.value);
         _material.SetFloat(_aspectRatioId, (float)camera.actualWidth / camera.actualHeight);
+        cmd.SetGlobalFloat(_radialId, radial.value);   // グラフのプロパティではないので、グローバルで渡す
+        cmd.SetGlobalVector(_radialCenterId, center.value);
 
         HDUtils.DrawFullScreen(cmd, _material, destination, shaderPassId: 0);
     }

@@ -54,7 +54,7 @@ Player.prefab に付いている `CS_PlayerLockOnUI` が、今奇襲できる悪
 
 - 自分の画面のプレイヤー（`CS_Player.isLocalPlayer`）だけが Model を作って Bind する（NPC・他のプレイヤーは何もしない）
 - `_searchInterval` 秒ごと（既定 0.1 秒）に `CS_PlayerAmbush.FindAmbushTarget()` を呼び、一番近い「奇襲できる悪人」をロックオンする。いなければ外す
-- 「奇襲できる」の条件は、攻撃した時の奇襲の判定（`CS_PlayerAmbush.CanAmbush`）と同じ
+- 「奇襲できる」の条件（`CS_PlayerAmbush` の `MeetsAmbushCondition`）
   1. 悪人がこちらに気づいていない（臨戦態勢で自分を狙っていない）
   2. 悪人との水平距離が `_range`（既定 18m）以内
   3. 背後（`_backAngle`）か上（`_aboveHeight`）を取っている

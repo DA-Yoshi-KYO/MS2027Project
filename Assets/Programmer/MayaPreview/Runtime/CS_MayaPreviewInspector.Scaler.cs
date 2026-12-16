@@ -1,4 +1,6 @@
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
 
 /*
 +=====================================
@@ -14,6 +16,11 @@ using UnityEngine;
           2026/11/06 Off was 1 cm = 1 m (100x too big) and On another 100x on top: Off is now
                      the real size and On is 100x
           2026/11/09 On by default
+          2026/12/16 Shadows for the 100x size: the camera stands 100x as far from the model, and the scene's
+                     shadow distance (CharacterShadowVolume: 30 m) was passed a few steps back (the hair's
+                     shadow on the face went out first). While on, a volume of the preview's own (above the
+                     scene's) gives the shadows 600 m (6 m at real size), the first cascade to 30 m: a
+                     close-up keeps the detail it had
 =====================================+
 */
 public partial class CS_MayaPreviewInspector
@@ -26,6 +33,10 @@ public partial class CS_MayaPreviewInspector
 
     private bool _mayaScaler;
     private Rect _mayaScalerButton;
+
+    private const float ScalerShadowDistance = 600f;                         // m at 100x = 6 m at real size
+    private static readonly float[] ScalerShadowSplits = { 0.05f, 0.15f, 0.35f };   // 30 m, 90 m, 210 m
+    private Volume _scalerShadows;
 
     private void LoadMayaScaler()
     {
@@ -45,9 +56,39 @@ public partial class CS_MayaPreviewInspector
     // Also called from Scan (the root can be created after this component).
     private void ApplyMayaScaler()
     {
+        ApplyScalerShadows();
         Transform root = _scanModelRoot != null ? _scanModelRoot : CS_MayaPreviewExport.ModelRoot();
         if (root == null) return;
         Vector3 scale = Vector3.one * (MayaCentimetresToMetres * (_mayaScaler ? MayaScalerFactor : 1f));
         if (root.localScale != scale) root.localScale = scale;
+    }
+
+    // On: the preview's own shadow range for the 100x size, above the scene's volumes. Off: the scene's.
+    private void ApplyScalerShadows()
+    {
+        if (_scalerShadows == null)
+        {
+            if (!_mayaScaler) return;
+            var profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            profile.name = "MayaScaler Shadows";
+            profile.hideFlags = HideFlags.DontSave;
+            HDShadowSettings shadow = profile.Add<HDShadowSettings>(false);
+            shadow.maxShadowDistance.Override(ScalerShadowDistance);
+            shadow.cascadeShadowSplitCount.Override(4);
+            shadow.cascadeShadowSplit0.Override(ScalerShadowSplits[0]);
+            shadow.cascadeShadowSplit1.Override(ScalerShadowSplits[1]);
+            shadow.cascadeShadowSplit2.Override(ScalerShadowSplits[2]);
+            _owned.Add(shadow);
+            _owned.Add(profile);
+
+            var holder = new GameObject("MayaScaler Shadows");
+            holder.AddComponent<CS_MayaPreviewInternal>();
+            holder.transform.SetParent(transform, false);
+            _scalerShadows = holder.AddComponent<Volume>();
+            _scalerShadows.isGlobal = true;
+            _scalerShadows.priority = 1000f;
+            _scalerShadows.sharedProfile = profile;
+        }
+        _scalerShadows.enabled = _mayaScaler;
     }
 }

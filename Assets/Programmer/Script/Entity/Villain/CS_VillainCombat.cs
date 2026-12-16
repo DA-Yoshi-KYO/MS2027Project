@@ -50,6 +50,9 @@ using UnityEngine.AI;
  *   ・ターゲットが範囲の外に出てから leaveAreaGiveUpTime 秒たったらあきらめる(出入口で切り替わり続けないよう、一定時間待つ)
  *   ・レイドのボス(confineがtrue)は範囲の中に留まる
  *     範囲の中の標的に反応し、範囲の外の標的は見つけない。追いかける時も範囲の外へは出ない。視界では見失わない
+ * ・近くの標的を探す時(OverlapSphere)、範囲の中のコライダー(地面・建物・仲間なども入る)が一度に受け取れる数を超えたら、
+ *   受け取る入れ物を大きくして探し直す(_maxHitBufferSizeまで)
+ *   (16個までしか受け取らず、溢れた分にプレイヤーがいると、目の前にいても気付かないことがあった)
  * ・犯罪中・巡回中にプレイヤーに気付くのは、正面の扇形の視界(半径: 臨戦態勢範囲、左右 noticeAngle 度)にいて、壁などに遮られていない時だけ
  *   背後から臨戦態勢範囲に入ったプレイヤーには気付かない(奇襲(CS_PlayerAmbush)で背後を取れるようにするため)
  *   視界の広さはNetworkVariableで全員へ同期し、CS_VillainVisionLightが地面の光で表示する(見ていない間は0)
@@ -121,7 +124,8 @@ public class CS_VillainCombat : NetworkBehaviour
 
     private const float _scanInterval = 0.2f;     // 臨戦態勢範囲を確認する間隔(秒)
     private const float _arriveDistance = 0.3f;   // スポーン位置に着いたとみなす距離
-    private const int _hitBufferSize = 16;        // 一度に判定できるコライダーの上限
+    private const int _hitBufferSize = 16;        // 一度に判定できるコライダーの数(最初の大きさ。足りなければ大きくする)
+    private const int _maxHitBufferSize = 1024;   // 判定できるコライダーの数の上限
     private const float _surroundTolerance = 1f;  // 取り囲み中、決まった位置からこれ以上ずれたら位置を直す(m)
     private const float _navMeshSampleRadius = 1f; // ターゲットの足元のNavMeshを探す半径(m)。取り囲む位置の計算に使う
     private const float _eyeHeight = 0.6f;        // 体の中心(transform.position)から目までの高さ(m)。煙幕の視線判定に使う
@@ -202,7 +206,7 @@ public class CS_VillainCombat : NetworkBehaviour
     private CS_VillainKnockback _knockback;   // 付いていなければノックバックしない
     private CS_VillainPatrol _patrol;         // 付いていなければ巡回しない
     private CS_VillainGroup _group;       // 所属するグループ。スポナーを通さず置いた悪人はnull
-    private readonly Collider[] _hitBuffer = new Collider[_hitBufferSize];
+    private Collider[] _hitBuffer = new Collider[_hitBufferSize];
     private readonly HashSet<IDamageable> _hitTargets = new HashSet<IDamageable>();
     private readonly HashSet<IDamageable> _damagedTargets = new HashSet<IDamageable>();   // 今回の攻撃で既にダメージを与えた相手
 
@@ -814,8 +818,7 @@ public class CS_VillainCombat : NetworkBehaviour
     // useSight: 正面の視野(noticeAngle)の外にいるプレイヤー・壁などの向こうにいるプレイヤーは見つけない
     private CS_PlayerHealth FindNearestPlayer(float range, bool useSight = false)
     {
-        int count = Physics.OverlapSphereNonAlloc(
-            transform.position, range, _hitBuffer, _targetLayers, QueryTriggerInteraction.Ignore);
+        int count = OverlapTargets(range);
 
         Vector3 eyePosition = transform.position + Vector3.up * _eyeHeight;
         CS_PlayerHealth nearest = null;
@@ -845,6 +848,19 @@ public class CS_VillainCombat : NetworkBehaviour
         return nearest;
     }
 
+    // 自分の周りrangeの中のコライダーを_hitBufferに集め、数を返す
+    // 入れ物がいっぱいになったら(溢れた物があるかもしれないので)、大きくして集め直す(溢れた所に標的がいて、見落とさないように)
+    private int OverlapTargets(float range)
+    {
+        int count = Physics.OverlapSphereNonAlloc(transform.position, range, _hitBuffer, _targetLayers, QueryTriggerInteraction.Ignore);
+        while (count >= _hitBuffer.Length && _hitBuffer.Length < _maxHitBufferSize)
+        {
+            _hitBuffer = new Collider[Mathf.Min(_hitBuffer.Length * 2, _maxHitBufferSize)];
+            count = Physics.OverlapSphereNonAlloc(transform.position, range, _hitBuffer, _targetLayers, QueryTriggerInteraction.Ignore);
+        }
+        return count;
+    }
+
     // 正面の視野(左右noticeAngle度)の中か。真上・真下など水平方向に離れていない時は見えている扱い
     private bool IsInSight(Vector3 position)
     {
@@ -858,8 +874,7 @@ public class CS_VillainCombat : NetworkBehaviour
     // 指定範囲で、見えている(煙幕に遮られていない)一番近い警察を探す
     private CS_PoliceBrain FindNearestPolice(float range)
     {
-        int count = Physics.OverlapSphereNonAlloc(
-            transform.position, range, _hitBuffer, _targetLayers, QueryTriggerInteraction.Ignore);
+        int count = OverlapTargets(range);
 
         Vector3 eyePosition = transform.position + Vector3.up * _eyeHeight;
         CS_PoliceBrain nearest = null;

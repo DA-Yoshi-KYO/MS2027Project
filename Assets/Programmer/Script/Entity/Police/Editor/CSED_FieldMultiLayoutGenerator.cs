@@ -4,6 +4,8 @@
  * 制作者：宇留野陸斗
  * ------------------------------------------------
  * 2026-11-09 | 初回作成
+ * 2026-12-16 | SAObjectを、プレハブから置くようにした
+ * 2026-12-16 | SAObjectの高さを CS_SaObject から取るようにした
  * ================================================ */
 
 using System.Collections.Generic;
@@ -174,7 +176,6 @@ public static partial class CSED_FieldMultiLayoutGenerator
     private const float _poleMargin = 0.3f;                    // 柱・頭・隠れる箱が、壁などからこの距離(m)以上あいていることを確かめる
     private const float _poleBottomLift = 0.3f;                // 柱の底を調べる時に、地面そのものに当たらないよう、足元から浮かせる高さ(m)
     private const string _generatedSquadPrefix = "PoliceSquad_A";   // このツールが置いた警察のグループの名前の先頭
-    private const string _saHeadMaterialPath = "Assets/Programmer/Material/MT_SAPoint.mat";                         // SAObjectの頭(Cube)のマテリアル(ソロ用と同じ)
     private const string _saPoleMaterialPath = "Assets/Programmer/PlaceholderAsset/Field/Material/Road.mat";        // SAObjectの柱(Cube (1))のマテリアル(ソロ用と同じ)
     private const string _squadPrefabPath = "Assets/Programmer/Prefab/Field/FieldElement/Police/PoliceSquad.prefab";
 
@@ -607,8 +608,8 @@ public static partial class CSED_FieldMultiLayoutGenerator
             Transform sa = all[i];
             if (CSED_FieldPlacementCheck.FindBuriedCollider(sa) == null) continue;
 
-            Transform pole = sa.Find("Cube (1)");
-            float poleHeight = pole != null ? pole.lossyScale.y : _roadPoleHeight;
+            CS_SaObject info = sa.GetComponent<CS_SaObject>();
+            float poleHeight = info != null ? info.standHeight - _saHeadSize : _roadPoleHeight;
             Vector3 origin = sa.position;
             sa.gameObject.SetActive(false);
             Physics.SyncTransforms();
@@ -777,7 +778,6 @@ public static partial class CSED_FieldMultiLayoutGenerator
         public GameObject lightPrefab;
         public CS_SecurityLight lightTemplate;
         public GameObject hidePrefab;
-        public Material saHeadMaterial;     // SAObjectの頭のマテリアル
         public Material saPoleMaterial;     // SAObjectの柱のマテリアル
         public int saLayer;
     }
@@ -824,16 +824,15 @@ public static partial class CSED_FieldMultiLayoutGenerator
     }
 
     /// <summary>
-    /// SAObjectのマテリアル(頭・柱)を読み込み、ソロ用のSAObject(SAObjects/SAObject/Cube (1))と同じレイヤーを調べるメソッド
+    /// SAObjectのマテリアル(頭・柱)を読み込み、ソロ用のSAObjectと同じレイヤーを調べるメソッド
     /// </summary>
     private static void CollectSaObjectLook(References refs)
     {
-        refs.saHeadMaterial = AssetDatabase.LoadAssetAtPath<Material>(_saHeadMaterialPath);
         refs.saPoleMaterial = AssetDatabase.LoadAssetAtPath<Material>(_saPoleMaterialPath);
 
-        foreach (Transform candidate in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        foreach (CS_SaObject candidate in Object.FindObjectsByType<CS_SaObject>(FindObjectsInactive.Include, FindObjectsSortMode.None))
         {
-            if (candidate.name != "Cube (1)" || candidate.parent == null || !candidate.parent.name.StartsWith("SAObject") || candidate.IsChildOf(_multi)) continue;
+            if (candidate.transform.IsChildOf(_multi)) continue;
 
             refs.saLayer = candidate.gameObject.layer;
             return;
@@ -2164,14 +2163,8 @@ public static partial class CSED_FieldMultiLayoutGenerator
     private static Vector3 PlaceSaObject(Transform parent, References refs, Vector3 basePosition, float poleHeight)
     {
         _saBases.Add(basePosition);
-        GameObject root = new GameObject(NextName("SAObject", ref _saObjectCount));
-        root.transform.SetParent(parent, false);
-        root.transform.position = ToLocal(basePosition);
-
-        // ソロ用と同じ順番: 頭(Cube)、柱(Cube (1))
-        CreateSaCube(root.transform, "Cube", basePosition + Vector3.up * (poleHeight + _saHeadSize * 0.5f), Vector3.one * _saHeadSize, refs.saHeadMaterial, refs.saLayer);
-        CreateSaCube(root.transform, "Cube (1)", basePosition + Vector3.up * (poleHeight * 0.5f), new Vector3(_saPoleWidth, poleHeight, _saPoleWidth), refs.saPoleMaterial, refs.saLayer);
-        return basePosition + Vector3.up * (poleHeight + _saHeadSize);
+        CS_SaObject saObject = CSED_PlacementBuilder.CreateSaObject(parent, NextName("SAObject", ref _saObjectCount), ToLocal(basePosition), poleHeight);
+        return basePosition + Vector3.up * saObject.standHeight;
     }
 
     /// <summary>
@@ -2182,19 +2175,6 @@ public static partial class CSED_FieldMultiLayoutGenerator
         string result = count == 0 ? baseName : $"{baseName} ({count})";
         count++;
         return result;
-    }
-
-    private static void CreateSaCube(Transform parent, string cubeName, Vector3 center, Vector3 size, Material material, int layer)
-    {
-        GameObject cube = new GameObject(cubeName);
-        cube.transform.SetParent(parent, false);
-        cube.transform.position = ToLocal(center);
-        cube.transform.localScale = size;
-        cube.layer = layer;
-        cube.AddComponent<MeshFilter>().sharedMesh = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
-        MeshRenderer meshRenderer = cube.AddComponent<MeshRenderer>();
-        if (material != null) meshRenderer.sharedMaterial = material;
-        cube.AddComponent<BoxCollider>();
     }
 
     /// <summary>

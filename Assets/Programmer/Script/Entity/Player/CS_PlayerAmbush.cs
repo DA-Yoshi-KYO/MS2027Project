@@ -205,7 +205,6 @@ public class CS_PlayerAmbush : NetworkBehaviour
     private readonly Dictionary<CS_VillainHealth, float> _skipUntil = new Dictionary<CS_VillainHealth, float>();   // 一度狙った悪人と、また狙えるようになる時刻
 
     public float range => _range;                   // 奇襲できる距離(m)
-    public float chainWindowTime => _chainWindowTime;   // 当て終わってから、連続奇襲とみなす時間(秒。Time.timeScaleの影響を受けない)
     public float hitStopTime => _hitStopTime;   // 自分のヒットストップの時間(秒。CS_PlayerAmbushEffectがAnimatorを止める時間に使う)
     public float villainHitStopTime => _villainHitStopTime;   // 食らった悪人のヒットストップの時間(秒。CS_PlayerAmbushEffectが悪人のAnimatorを止めるかに使う)
     public bool hasStruck => _hasStruck;          // 今の奇襲を当てたか(本人の手元。見た目用)
@@ -861,19 +860,6 @@ public class CS_PlayerAmbush : NetworkBehaviour
     // ========================================
     // 奇襲の条件
     // ========================================
-
-    // この相手に、attackerPositionから攻撃した時に奇襲になるか(サーバー、またはオフラインで呼ぶ)
-    public bool CanAmbush(IDamageable target, Vector3 attackerPosition, out CS_VillainHealth villain)
-    {
-        villain = null;
-
-        CS_VillainHealth candidate = target as CS_VillainHealth;
-        if (candidate == null || candidate.isDefeated) return false;
-        if (!MeetsAmbushCondition(candidate, attackerPosition)) return false;
-
-        villain = candidate;
-        return true;
-    }
 
     // 今の位置から奇襲できる悪人のうち、一番近い悪人を探す(いなければnull。全クライアントで呼べる)
     public CS_VillainHealth FindAmbushTarget()

@@ -27,6 +27,7 @@ public class CS_MayaPreviewCameraController : MonoBehaviour
     private const float WheelUnitsPerNotch = 120f;   // Windows: 120 units per notch
 
     private float _distance = 10f;
+    public float OrbitDistance => _distance;     // camera -> pivot (what is looked at)
     private Camera _camera;
     private Vector3 _pivot;
     private int _dragButton = -1;

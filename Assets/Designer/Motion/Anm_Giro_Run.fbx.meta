@@ -18,10 +18,7 @@ ModelImporter:
     removeConstantScaleCurves: 0
     motionNodeName: 
     animationImportErrors: 
-    animationImportWarnings: "\nClip 'Take 001' has import animation warnings that
-      might lower retargeting quality:\n\t'Jnt_C_Hips' has translation animation
-      that will be discarded.\n\t'Jnt_C_Hips' is inbetween humanoid transforms and
-      has rotation animation that will be discarded.\n"
+    animationImportWarnings: 
     animationRetargetingWarnings: 
     animationDoRetargetingWarnings: 0
     importAnimatedCustomProperties: 0
@@ -753,13 +750,13 @@ ModelImporter:
         length: 0
         modified: 0
     skeleton:
-    - name: GrpMesh(Clone)
+    - name: Grp_Mesh_Test_SDF
       parentName: 
       position: {x: -0, y: 0, z: 0}
       rotation: {x: 0, y: -0, z: -0, w: 1}
       scale: {x: 1, y: 1, z: 1}
     - name: Mesh_Giro
-      parentName: GrpMesh(Clone)
+      parentName: Grp_Mesh_Test_SDF
       position: {x: -0, y: 0, z: 0}
       rotation: {x: 0, y: -0, z: -0, w: 1}
       scale: {x: 1, y: 1, z: 1}
@@ -769,12 +766,12 @@ ModelImporter:
       rotation: {x: 0, y: -0, z: -0, w: 1}
       scale: {x: 1, y: 1, z: 1}
     - name: Mesh_Nose
-      parentName: GrpMesh(Clone)
+      parentName: Grp_Mesh_Test_SDF
       position: {x: -0, y: 0, z: 0}
       rotation: {x: 0, y: -0, z: -0, w: 1}
       scale: {x: 1, y: 1, z: 1}
     - name: Mesh_Weapon
-      parentName: GrpMesh(Clone)
+      parentName: Grp_Mesh_Test_SDF
       position: {x: -0, y: 0, z: 0}
       rotation: {x: 0, y: -0, z: -0, w: 1}
       scale: {x: 1, y: 1, z: 1}
@@ -784,7 +781,7 @@ ModelImporter:
       rotation: {x: 0, y: -0, z: -0, w: 1}
       scale: {x: 1, y: 1, z: 1}
     - name: Jnt_Root
-      parentName: GrpMesh(Clone)
+      parentName: Grp_Mesh_Test_SDF
       position: {x: -0, y: 0, z: 0}
       rotation: {x: -0, y: -0, z: -0.7071068, w: 0.7071067}
       scale: {x: 0.99999964, y: 0.99999964, z: 1}
@@ -1233,11 +1230,6 @@ ModelImporter:
       position: {x: -0.14531136, y: -0.0035444, z: 0}
       rotation: {x: -0.00000023530588, y: -0.00000016428245, z: -0.38152257, w: 0.92435956}
       scale: {x: 0.99999934, y: 1.0000006, z: 1.0000001}
-    - name: Jnt_L_Toe
-      parentName: Jnt_L_Toebase
-      position: {x: -0.08736175, y: 0, z: 0.0000036619604}
-      rotation: {x: -0, y: -0, z: -3.8656625e-14, w: 1}
-      scale: {x: 1.0000002, y: 1, z: 1.0000001}
     - name: Jnt_R_Upleg
       parentName: Jnt_C_Hips
       position: {x: 0.076437175, y: 0.048583698, z: -0.00000007747987}
@@ -1258,11 +1250,6 @@ ModelImporter:
       position: {x: 0.14531153, y: 0.0035445862, z: 0}
       rotation: {x: 0.000000038790198, y: -0.00000014864133, z: -0.38152266, w: 0.9243595}
       scale: {x: 0.9999993, y: 1.0000014, z: 0.9999999}
-    - name: Jnt_R_Toe
-      parentName: Jnt_R_Toebase
-      position: {x: 0.08736199, y: 0, z: -0.0000036992133}
-      rotation: {x: -0, y: -0, z: 5.7658265e-15, w: 1}
-      scale: {x: 1, y: 1.0000006, z: 1}
     - name: Jnt_S_Skirt01
       parentName: Jnt_C_Hips
       position: {x: 0.015075684, y: 0, z: 0.090256765}
@@ -1360,7 +1347,7 @@ ModelImporter:
     hasTranslationDoF: 1
     hasExtraRoot: 0
     skeletonHasParents: 1
-  lastHumanDescriptionAvatarSource: {fileID: 9000000, guid: bd9281349663dd44089b6d1d151fd154, type: 3}
+  lastHumanDescriptionAvatarSource: {fileID: 9000000, guid: 360d2e2a23d2c6e4b8d978588df93002, type: 3}
   autoGenerateAvatarMappingIfUnspecified: 1
   animationType: 3
   humanoidOversampling: 1

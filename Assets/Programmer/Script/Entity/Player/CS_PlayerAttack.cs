@@ -23,15 +23,20 @@ using UnityEngine;
  *        (Hit Delay = 7F)       (Duration = 16F)            (Combo Window)
  *
  *   2段目(攻撃モーション Anm_Giro_Attack_Two、全120フレーム)
- *     判定が出るのは振りの一番大きい20F(Hit Delay)、次の段へ移れるのは振り終わりの30F(Duration)
+ *     判定が出るのは振りの一番大きい20F(Hit Delay)、次の段へ移れるのは振りが止まり切る40F(Duration)
+ *
+ *   3段目(攻撃モーション Anm_Giro_Attack_Three、全211フレーム)
+ *     判定が出るのは最初の振りの21F(Hit Delay)、動けるのは2回目の振りが終わる60F(Duration)
+ *     受付時間はモーションの残り151F(Combo Window = 2.52秒)
  *
  *   ・動けない時間は、移動・ダッシュ・SA・ジャンプを受け付けない(isActionLocked。CS_Playerが見る)
  *     この間に押した攻撃ボタンは「先行入力」として覚え、16Fになった瞬間に次の段を出す
  *   ・16F以降に攻撃ボタン → 次の段へ
  *   ・16F以降に移動・ダッシュ・SA → コンボを終える(onCanceled)。見た目は攻撃のモーションを止めて、動きのモーションへ移る
  *   ・何もしなければモーションは最後まで再生され、受付時間が過ぎたら待機に戻る
- *   ・3段目(最終段)はAnm_Giro_Attack_Oneを使い、Duration = 78F。モーションが終わるまで動けず、終わったらコンボも終わる
- *   ・受付時間はデータ表「次コンボのバッファ」の1秒(CSO_AttackDataのCombo Window)
+ *   ・最終段も、受付時間が終わるまでコンボを続ける(この間に動いたら、モーションを止めて動きのモーションへ移る)
+ *     受付時間の間に攻撃ボタンを押したら、1段目からやり直す
+ *   ・1・2段目の受付時間はデータ表「次コンボのバッファ」の1秒(CSO_AttackDataのCombo Window)
  * ・攻撃判定の流れ
  *   1. 操作しているプレイヤー(Owner)が、判定のタイミングでHitRpcを呼ぶ(手元の位置・向きも一緒に送る)
  *   2. サーバーが、送られてきた位置・向きの正面に球状の判定を出し、当たったIDamageableのTakeDamageを呼ぶ
@@ -177,8 +182,8 @@ public class CS_PlayerAttack : NetworkBehaviour
             return;
         }
 
-        // 動けない時間の後の受付時間内 → 次の段へ派生する
-        TryStartNextStep();
+        // 動けない時間の後の受付時間内 → 次の段へ派生する(最終段なら1段目からやり直す)
+        if (!TryStartNextStep()) StartStep(0);
     }
 
     // 経過時間を進め、判定の発生とコンボの終了を管理する
@@ -211,8 +216,8 @@ public class CS_PlayerAttack : NetworkBehaviour
             return;
         }
 
-        // 最終段が終わった、または受付時間を過ぎたらコンボ終了
-        if (!HasNextStep() || _elapsed >= step.duration + step.comboWindow)
+        // 受付時間を過ぎたらコンボ終了(最終段も、モーションの残りの間は動いたら止められるように続ける)
+        if (_elapsed >= step.duration + step.comboWindow)
         {
             ResetCombo();
         }

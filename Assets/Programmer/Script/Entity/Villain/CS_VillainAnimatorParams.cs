@@ -36,7 +36,7 @@ public static class CS_VillainAnimatorParams
     public const string crimeAction = "CrimeAction"; // int 今している犯罪の動作(CSE_VillainCrimeAction。0は何もしていない)
 
     // 奇襲(常時更新)
-    public const string blowing = "Blowing";       // bool 奇襲で吹き飛んでいる間(強い被弾のモーション。CS_VillainVisualのblowDurationの間だけtrue)
+    public const string blowing = "Blowing";       // bool 奇襲で吹き飛んでいる間(強い被弾のモーション。CS_VillainVisualのblowDurationの間。奇襲で倒された時は消えるまでtrue)
 
     // 単発の動作(トリガー)
     public const string hit = "Hit";               // ノックバックした瞬間

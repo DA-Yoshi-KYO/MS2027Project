@@ -94,6 +94,9 @@
             "m_Id": "b41f115dc24a4a42bfab40493df7368d"
         },
         {
+            "m_Id": "2528bbbea44e4fdb8b9df2750c0ebfde"
+        },
+        {
             "m_Id": "a7602b6da6564703a5e87150d888f96a"
         },
         {
@@ -110,6 +113,12 @@
         },
         {
             "m_Id": "9a1f08fab41b47638888bffd91643626"
+        },
+        {
+            "m_Id": "4b3c321f91b643b4a163774af8777591"
+        },
+        {
+            "m_Id": "17b3eba179c64039832150bd360fc32a"
         }
     ],
     "m_Keywords": [],
@@ -271,6 +280,9 @@
             "m_Id": "6b65cac670264363a996a7084fc27254"
         },
         {
+            "m_Id": "ddb4462b574741328f820d58e61b39e9"
+        },
+        {
             "m_Id": "2d43180cea7f40408688ed63e82dfb24"
         },
         {
@@ -305,6 +317,12 @@
         },
         {
             "m_Id": "4887383974aa4af6a5ce810f534b688c"
+        },
+        {
+            "m_Id": "9602dae6e3c240bca677beec42c16dad"
+        },
+        {
+            "m_Id": "82c79945a2ce41ec8ea786ad2fe1c30c"
         }
     ],
     "m_GroupDatas": [],
@@ -929,6 +947,20 @@
         {
             "m_OutputSlot": {
                 "m_Node": {
+                    "m_Id": "ddb4462b574741328f820d58e61b39e9"
+                },
+                "m_SlotId": 0
+            },
+            "m_InputSlot": {
+                "m_Node": {
+                    "m_Id": "03c660c14b494b47bae82cd3b4d2fd21"
+                },
+                "m_SlotId": 37
+            }
+        },
+        {
+            "m_OutputSlot": {
+                "m_Node": {
                     "m_Id": "2d43180cea7f40408688ed63e82dfb24"
                 },
                 "m_SlotId": 0
@@ -1106,6 +1138,34 @@
                     "m_Id": "3187bdf89db649d997ed5cfcb159b146"
                 },
                 "m_SlotId": 8
+            }
+        },
+        {
+            "m_OutputSlot": {
+                "m_Node": {
+                    "m_Id": "9602dae6e3c240bca677beec42c16dad"
+                },
+                "m_SlotId": 0
+            },
+            "m_InputSlot": {
+                "m_Node": {
+                    "m_Id": "03c660c14b494b47bae82cd3b4d2fd21"
+                },
+                "m_SlotId": 38
+            }
+        },
+        {
+            "m_OutputSlot": {
+                "m_Node": {
+                    "m_Id": "82c79945a2ce41ec8ea786ad2fe1c30c"
+                },
+                "m_SlotId": 0
+            },
+            "m_InputSlot": {
+                "m_Node": {
+                    "m_Id": "03c660c14b494b47bae82cd3b4d2fd21"
+                },
+                "m_SlotId": 39
             }
         }
     ],
@@ -1366,6 +1426,9 @@
             "m_Id": "f1ad9a8112e6491a8d835eff2b6b883b"
         },
         {
+            "m_Id": "ad94b3cd8d4c4312b9cad87b1c8c5684"
+        },
+        {
             "m_Id": "ecde070a146e414196a0bb897a773285"
         },
         {
@@ -1376,6 +1439,12 @@
         },
         {
             "m_Id": "bc45ddbd7ebf49658ec2541515ac907e"
+        },
+        {
+            "m_Id": "77a69e65a7244830866818f040222352"
+        },
+        {
+            "m_Id": "3172b194b4684b72b9dfc297a0628805"
         },
         {
             "m_Id": "5991105e731b4e07b8b3b733c41007c5"
@@ -5552,6 +5621,9 @@
         },
         {
             "m_Id": "ddc9e862b9f241ea922b498f0e82877b"
+        },
+        {
+            "m_Id": "17b3eba179c64039832150bd360fc32a"
         }
     ]
 }
@@ -5637,6 +5709,9 @@
             "m_Id": "b41f115dc24a4a42bfab40493df7368d"
         },
         {
+            "m_Id": "2528bbbea44e4fdb8b9df2750c0ebfde"
+        },
+        {
             "m_Id": "a7602b6da6564703a5e87150d888f96a"
         },
         {
@@ -5653,6 +5728,9 @@
         },
         {
             "m_Id": "9a1f08fab41b47638888bffd91643626"
+        },
+        {
+            "m_Id": "4b3c321f91b643b4a163774af8777591"
         }
     ]
 }
@@ -7486,5 +7564,344 @@
         "y": 0.0,
         "z": 0.0
     },
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 1,
+    "m_Type": "UnityEditor.ShaderGraph.Internal.Vector1ShaderProperty",
+    "m_ObjectId": "2528bbbea44e4fdb8b9df2750c0ebfde",
+    "m_Guid": {
+        "m_GuidSerialized": "b31e0664-1d27-4ada-846c-aacc9e225239"
+    },
+    "promotedFromAssetID": "",
+    "promotedFromCategoryName": "",
+    "promotedOrdering": -1,
+    "m_Name": "SDFはRGB形式",
+    "m_DefaultRefNameVersion": 1,
+    "m_RefNameGeneratedByDisplayName": "FaceSDFRGB",
+    "m_DefaultReferenceName": "_FaceSDFRGB",
+    "m_OverrideReferenceName": "_FaceSDFRGB",
+    "m_GeneratePropertyBlock": true,
+    "m_UseCustomSlotLabel": false,
+    "m_CustomSlotLabel": "",
+    "m_DismissedVersion": 0,
+    "m_Precision": 0,
+    "overrideHLSLDeclaration": false,
+    "hlslDeclarationOverride": 0,
+    "m_Hidden": false,
+    "m_PerRendererData": false,
+    "m_customAttributes": [],
+    "m_Value": 1.0,
+    "m_FloatType": 1,
+    "m_LiteralFloatMode": false,
+    "m_RangeValues": {
+        "x": 0.0,
+        "y": 1.0
+    },
+    "m_SliderType": 0,
+    "m_SliderPower": 3.0,
+    "m_EnumType": 0,
+    "m_CSharpEnumString": "",
+    "m_EnumNames": [
+        "Default"
+    ],
+    "m_EnumValues": [
+        0
+    ]
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.PropertyNode",
+    "m_ObjectId": "ddb4462b574741328f820d58e61b39e9",
+    "m_Group": {
+        "m_Id": ""
+    },
+    "m_Name": "Property",
+    "m_DrawState": {
+        "m_Expanded": true,
+        "m_Position": {
+            "serializedVersion": "2",
+            "x": -1500.0,
+            "y": 1630.0,
+            "width": 200.0,
+            "height": 80.0
+        }
+    },
+    "m_Slots": [
+        {
+            "m_Id": "88755acccf3a4c0083610dd5443590e8"
+        }
+    ],
+    "synonyms": [],
+    "m_Precision": 0,
+    "m_PreviewExpanded": false,
+    "m_DismissedVersion": 0,
+    "m_PreviewMode": 0,
+    "m_CustomColors": {
+        "m_SerializableColors": []
+    },
+    "m_Property": {
+        "m_Id": "2528bbbea44e4fdb8b9df2750c0ebfde"
+    }
+}
+
+{
+    "m_SGVersion": 0,
+    "m_ObjectId": "88755acccf3a4c0083610dd5443590e8",
+    "m_Id": 0,
+    "m_DisplayName": "SDFの左右を反転",
+    "m_SlotType": 1,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "Out",
+    "m_StageCapability": 3,
+    "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
+    "m_Value": 0.0,
+    "m_DefaultValue": 0.0,
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 0,
+    "m_ObjectId": "ad94b3cd8d4c4312b9cad87b1c8c5684",
+    "m_Id": 37,
+    "m_DisplayName": "SDFRGB",
+    "m_SlotType": 0,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "SDFRGB",
+    "m_StageCapability": 3,
+    "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
+    "m_Value": 0.0,
+    "m_DefaultValue": 0.0,
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 1,
+    "m_Type": "UnityEditor.ShaderGraph.Internal.Vector4ShaderProperty",
+    "m_ObjectId": "4b3c321f91b643b4a163774af8777591",
+    "m_Guid": {
+        "m_GuidSerialized": "131876c5-0908-4f80-a88b-15bf746e29d9"
+    },
+    "promotedFromAssetID": "",
+    "promotedFromCategoryName": "",
+    "promotedOrdering": -1,
+    "m_Name": "あご先 (自動)",
+    "m_DefaultRefNameVersion": 1,
+    "m_RefNameGeneratedByDisplayName": "ChinPoint",
+    "m_DefaultReferenceName": "_ChinPoint",
+    "m_OverrideReferenceName": "_ChinPoint",
+    "m_GeneratePropertyBlock": true,
+    "m_UseCustomSlotLabel": false,
+    "m_CustomSlotLabel": "",
+    "m_DismissedVersion": 0,
+    "m_Precision": 0,
+    "overrideHLSLDeclaration": false,
+    "hlslDeclarationOverride": 0,
+    "m_Hidden": true,
+    "m_PerRendererData": false,
+    "m_customAttributes": [],
+    "m_Value": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 0.0
+    }
+}
+
+{
+    "m_SGVersion": 1,
+    "m_Type": "UnityEditor.ShaderGraph.Internal.Vector1ShaderProperty",
+    "m_ObjectId": "17b3eba179c64039832150bd360fc32a",
+    "m_Guid": {
+        "m_GuidSerialized": "ba9c665b-9539-4594-adf9-fb90ef0ad244"
+    },
+    "promotedFromAssetID": "",
+    "promotedFromCategoryName": "",
+    "promotedOrdering": -1,
+    "m_Name": "首の影の長さ",
+    "m_DefaultRefNameVersion": 1,
+    "m_RefNameGeneratedByDisplayName": "NeckShadowLength",
+    "m_DefaultReferenceName": "_NeckShadowLength",
+    "m_OverrideReferenceName": "_NeckShadowLength",
+    "m_GeneratePropertyBlock": true,
+    "m_UseCustomSlotLabel": false,
+    "m_CustomSlotLabel": "",
+    "m_DismissedVersion": 0,
+    "m_Precision": 0,
+    "overrideHLSLDeclaration": false,
+    "hlslDeclarationOverride": 0,
+    "m_Hidden": false,
+    "m_PerRendererData": false,
+    "m_customAttributes": [],
+    "m_Value": 0.5,
+    "m_FloatType": 1,
+    "m_LiteralFloatMode": false,
+    "m_RangeValues": {
+        "x": 0.0,
+        "y": 1.5
+    },
+    "m_SliderType": 0,
+    "m_SliderPower": 3.0,
+    "m_EnumType": 0,
+    "m_CSharpEnumString": "",
+    "m_EnumNames": [
+        "Default"
+    ],
+    "m_EnumValues": [
+        0
+    ]
+}
+
+{
+    "m_SGVersion": 0,
+    "m_ObjectId": "511c1d1382014c828675e67260ceff44",
+    "m_Id": 0,
+    "m_DisplayName": "あご先 (自動)",
+    "m_SlotType": 1,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "Out",
+    "m_StageCapability": 3,
+    "m_Type": "UnityEditor.ShaderGraph.Vector4MaterialSlot",
+    "m_Value": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 0.0
+    },
+    "m_DefaultValue": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 0.0
+    },
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.PropertyNode",
+    "m_ObjectId": "9602dae6e3c240bca677beec42c16dad",
+    "m_Group": {
+        "m_Id": ""
+    },
+    "m_Name": "Property",
+    "m_DrawState": {
+        "m_Expanded": true,
+        "m_Position": {
+            "serializedVersion": "2",
+            "x": -1500.0,
+            "y": 1810.0,
+            "width": 200.0,
+            "height": 80.0
+        }
+    },
+    "m_Slots": [
+        {
+            "m_Id": "511c1d1382014c828675e67260ceff44"
+        }
+    ],
+    "synonyms": [],
+    "m_Precision": 0,
+    "m_PreviewExpanded": false,
+    "m_DismissedVersion": 0,
+    "m_PreviewMode": 0,
+    "m_CustomColors": {
+        "m_SerializableColors": []
+    },
+    "m_Property": {
+        "m_Id": "4b3c321f91b643b4a163774af8777591"
+    }
+}
+
+{
+    "m_SGVersion": 0,
+    "m_ObjectId": "77a69e65a7244830866818f040222352",
+    "m_Id": 38,
+    "m_DisplayName": "ChinPoint",
+    "m_SlotType": 0,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "ChinPoint",
+    "m_StageCapability": 3,
+    "m_Type": "UnityEditor.ShaderGraph.Vector4MaterialSlot",
+    "m_Value": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 0.0
+    },
+    "m_DefaultValue": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 0.0
+    },
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 0,
+    "m_ObjectId": "8f73c7b83ae44d9cb9a2e8171a205bd9",
+    "m_Id": 0,
+    "m_DisplayName": "首の影の長さ",
+    "m_SlotType": 1,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "Out",
+    "m_StageCapability": 3,
+    "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
+    "m_Value": 0.0,
+    "m_DefaultValue": 0.0,
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.PropertyNode",
+    "m_ObjectId": "82c79945a2ce41ec8ea786ad2fe1c30c",
+    "m_Group": {
+        "m_Id": ""
+    },
+    "m_Name": "Property",
+    "m_DrawState": {
+        "m_Expanded": true,
+        "m_Position": {
+            "serializedVersion": "2",
+            "x": -1500.0,
+            "y": 1900.0,
+            "width": 200.0,
+            "height": 80.0
+        }
+    },
+    "m_Slots": [
+        {
+            "m_Id": "8f73c7b83ae44d9cb9a2e8171a205bd9"
+        }
+    ],
+    "synonyms": [],
+    "m_Precision": 0,
+    "m_PreviewExpanded": false,
+    "m_DismissedVersion": 0,
+    "m_PreviewMode": 0,
+    "m_CustomColors": {
+        "m_SerializableColors": []
+    },
+    "m_Property": {
+        "m_Id": "17b3eba179c64039832150bd360fc32a"
+    }
+}
+
+{
+    "m_SGVersion": 0,
+    "m_ObjectId": "3172b194b4684b72b9dfc297a0628805",
+    "m_Id": 39,
+    "m_DisplayName": "NeckShadow",
+    "m_SlotType": 0,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "NeckShadow",
+    "m_StageCapability": 3,
+    "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
+    "m_Value": 0.0,
+    "m_DefaultValue": 0.0,
     "m_Labels": []
 }

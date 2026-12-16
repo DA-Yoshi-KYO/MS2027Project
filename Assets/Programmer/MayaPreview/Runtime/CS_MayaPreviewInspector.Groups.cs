@@ -13,6 +13,7 @@ using UnityEngine.Rendering;
           - Items that cannot matter for the material are left out (.Relevance).
  History: 2026/11/22 New
           2026/12/10 HMマップ group (HM map of SHG_NTE_Hair, Wuthering Waves style hair map)
+          2026/12/15 顔のSDF影: SDFはRGB形式 (R / G = left / right, B = ordinary shading, liltoon style)
 =====================================+
 */
 public partial class CS_MayaPreviewInspector
@@ -35,7 +36,7 @@ public partial class CS_MayaPreviewInspector
     // 0 / 1 values that are drawn as a check box.
     private static readonly HashSet<string> CheckBoxProps = new HashSet<string>
     {
-        "_FaceSDFFlip", "_HairHighlightFlow", "_HairHMRing", "_ClothStitchTwin", "_ClothStitchGrid", "_ClothStitchEdge"
+        "_FaceSDFFlip", "_FaceSDFRGB", "_HairHighlightFlow", "_HairHMRing", "_ClothStitchTwin", "_ClothStitchGrid", "_ClothStitchEdge"
     };
 
     // Toon shaders: (group, its properties in the order they are shown).
@@ -46,7 +47,7 @@ public partial class CS_MayaPreviewInspector
         ("貼り付けテクスチャ", new[] { "_EyeOverlayColorMap", "_EyeOverlayColor", "_EyeOverlayStrength", "_EyeOverlayFollow" }),
         ("瞳への映り込み", new[] { "_EyeMirrorStrength", "_EyeMirrorBulge", "_EyeMirrorBlur", "_EyeMirrorColor" }),
         ("光の反射", new[] { "_EyeGlintColor", "_EyeGlintStrength", "_EyeGlintSize" }),
-        ("顔のSDF影", new[] { "_FaceSDFMap", "_FaceSDFStrength", "_FaceSDFSoftness", "_FaceSDFFlip" }),
+        ("顔のSDF影", new[] { "_FaceSDFMap", "_FaceSDFRGB", "_FaceSDFStrength", "_FaceSDFSoftness", "_FaceSDFFlip" }),
         ("鼻先", new[] { "_NoseHideAngle", "_NoseSinkDepth" }),
         ("顔の向き", new[] { "_FaceAngle" }),
         ("ハイライト", new[] { "_HairHighlightColor", "_HairHighlightStrength", "_HairHighlightPosition", "_HairHighlightSharpness",

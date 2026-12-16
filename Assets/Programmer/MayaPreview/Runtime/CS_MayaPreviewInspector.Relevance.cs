@@ -15,6 +15,7 @@ using UnityEngine;
           A rule's gate is never grey because of the item it greys, so nothing can get stuck.
  History: 2026/11/22 New
           2026/12/10 HM map items: grey without a map; notes on G / R
+          2026/12/15 _FaceSDFRGB (RGB SDF map): a face item, grey without a map; notes on R / G / B
 =====================================+
 */
 public partial class CS_MayaPreviewInspector
@@ -36,8 +37,10 @@ public partial class CS_MayaPreviewInspector
         ("_FaceSDFStrength", "_FaceSDFMap", Gate.NoTexture),
         ("_FaceSDFSoftness", "_FaceSDFMap", Gate.NoTexture),
         ("_FaceSDFFlip", "_FaceSDFMap", Gate.NoTexture),
+        ("_FaceSDFRGB", "_FaceSDFMap", Gate.NoTexture),
         ("_FaceSDFSoftness", "_FaceSDFStrength", Gate.Zero),
         ("_FaceSDFFlip", "_FaceSDFStrength", Gate.Zero),
+        ("_FaceSDFRGB", "_FaceSDFStrength", Gate.Zero),
         ("_CelShadowThreshold", "_FaceSDFMap", Gate.MapInUse),
         ("_CelShadowSoftness", "_FaceSDFMap", Gate.MapInUse),
         ("_CelShadowStrength", "_FaceSDFMap", Gate.MapInUse),
@@ -124,6 +127,8 @@ public partial class CS_MayaPreviewInspector
         { "_OutlineDepthPush", "線の太さの何倍ぶん奥へ押すか" },
         { "_OutlineMaxPixels", "近づいた時の太さの上限。0 = 無制限" },
         { "_SkyLight", "空の光で上向きの面が明るくなる量" },
+        { "_FaceSDFMap", "RGB形式: R = 画像の左側から光が来た時の影、G = 右側から、B = 普通の影にする所（耳・口の中など）。真っ黒の所も普通の影。あごの裏は首と同じ影" },
+        { "_FaceSDFRGB", "オン = R/G が左右別・B がマスクの RGB 画像（liltoon 形式）。オフ = 白黒1枚を左右反転して使う" },
         { "_BackFaceShade", "スカートの内側など、裏から見た面の暗さ" },
         { "_NTESaturation", "1 = そのまま" },
         { "_DeepShadowStrength", "光から遠い面ほど「濃い影の色」になります" },
@@ -149,7 +154,7 @@ public partial class CS_MayaPreviewInspector
 
     private static readonly HashSet<string> FaceItems = new HashSet<string>
     {
-        "_FaceSDFMap", "_FaceSDFStrength", "_FaceSDFSoftness", "_FaceSDFFlip"
+        "_FaceSDFMap", "_FaceSDFStrength", "_FaceSDFSoftness", "_FaceSDFFlip", "_FaceSDFRGB"
     };
 
     private static readonly HashSet<string> NoseItems = new HashSet<string> { "_NoseHideAngle", "_NoseSinkDepth" };

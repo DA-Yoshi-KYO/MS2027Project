@@ -11,22 +11,25 @@ Material:
   m_Shader: {fileID: -6465566751694194690, guid: a05d7e3c6f1b4c9ce4a8b5d63f7c1e95, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
+  m_ValidKeywords:
+  - _ENABLE_FOG_ON_TRANSPARENT
+  - _SURFACE_TYPE_TRANSPARENT
   m_InvalidKeywords:
   - _DISABLE_SSR_TRANSPARENT
   - _NORMALMAP_TANGENT_SPACE
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
-  m_CustomRenderQueue: 2000
+  m_CustomRenderQueue: 3700
   stringTagMap:
     MotionVector: User
+    RenderType: Transparent
   disabledShaderPasses:
   - TransparentDepthPrepass
-  - TransparentDepthPostpass
+  - MOTIONVECTORS
   - TransparentBackface
   - RayTracingPrepass
-  - MOTIONVECTORS
+  - TransparentDepthPostpass
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
@@ -80,7 +83,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MainTex:
-        m_Texture: {fileID: 2800000, guid: 6eb1aba16b40b264481b70e3290ac3c8, type: 3}
+        m_Texture: {fileID: 2800000, guid: dc3e3a309b7a80a4687c7462f0febfaf, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MaskMap:
@@ -142,20 +145,20 @@ Material:
     - _ATDistance: 1
     - _AddPrecomputedVelocity: 0
     - _AlbedoAffectEmissive: 0
-    - _Alpha: 0.35
+    - _Alpha: 0.231
     - _AlphaCutoff: 0.5
     - _AlphaCutoffEnable: 0
     - _AlphaCutoffPostpass: 0.5
     - _AlphaCutoffPrepass: 0.5
     - _AlphaCutoffShadow: 0.5
-    - _AlphaDstBlend: 0
+    - _AlphaDstBlend: 10
     - _AlphaRemapMax: 1
     - _AlphaRemapMin: 0
-    - _AlphaSrcBlend: 1
+    - _AlphaSrcBlend: 0
     - _Anisotropy: 0
-    - _BaseVisibility: 0
+    - _BaseVisibility: 1
     - _BlendMode: 0
-    - _Brightness: 2
+    - _Brightness: 2.5
     - _CoatMask: 0
     - _ConservativeDepthOffsetEnable: 0
     - _CullMode: 2
@@ -175,8 +178,8 @@ Material:
     - _DoubleSidedEnable: 0
     - _DoubleSidedGIMode: 0
     - _DoubleSidedNormalMode: 1
-    - _DstBlend: 0
-    - _DstBlend2: 0
+    - _DstBlend: 10
+    - _DstBlend2: 10
     - _EdgeSoftness: 0.35
     - _EmissiveColorMode: 1
     - _EmissiveExposureWeight: 1
@@ -188,14 +191,14 @@ Material:
     - _EnergyConservingSpecularColor: 1
     - _ExcludeFromTUAndAA: 0
     - _ExposureWeight: 0
-    - _FlickerSpeed: 18.2
-    - _FlickerStrength: 0.35
+    - _FlickerSpeed: 0.01
+    - _FlickerStrength: 0
     - _FlowSpeed: 2
-    - _GlitchIntensity: 0.1
-    - _GlitchSpeed: 8
-    - _GlowSpeed: 10
-    - _GlowStrength: 1
-    - _GlowTiling: 0.06
+    - _GlitchIntensity: 0
+    - _GlitchSpeed: 0
+    - _GlowSpeed: 9
+    - _GlowStrength: 0.647
+    - _GlowTiling: 1
     - _HeightAmplitude: 0.02
     - _HeightCenter: 0.5
     - _HeightMapParametrization: 0
@@ -209,9 +212,9 @@ Material:
     - _Ior: 1.5
     - _IridescenceMask: 1
     - _IridescenceThickness: 1
-    - _KeySoftness: 0.18
-    - _KeyStrength: 0
-    - _KeyTolerance: 1
+    - _KeySoftness: 0.584
+    - _KeyStrength: 0.274
+    - _KeyTolerance: 0.583
     - _LinkDetailsWithBase: 1
     - _MaterialID: 1
     - _Metallic: 0
@@ -232,10 +235,10 @@ Material:
     - _ReceivesSSR: 1
     - _ReceivesSSRTransparent: 0
     - _RefractionModel: 0
-    - _RenderQueueType: 1
-    - _RimPower: 1.16
+    - _RenderQueueType: 6
+    - _RimPower: 2.14
     - _ScanSpeed: -1.58
-    - _ScanStrength: 0.65
+    - _ScanStrength: 0.74
     - _ScanTiling: 8.23
     - _ScanlineFrequency: 60
     - _ScanlineSpeed: 6
@@ -260,7 +263,7 @@ Material:
     - _StencilWriteMaskMV: 43
     - _SubsurfaceMask: 1
     - _SupportDecals: 1
-    - _SurfaceType: 0
+    - _SurfaceType: 1
     - _TexWorldScale: 1
     - _TexWorldScaleEmissive: 1
     - _Thickness: 1
@@ -278,10 +281,10 @@ Material:
     - _UVEmissive: 0
     - _UseEmissiveIntensity: 0
     - _UseShadowThreshold: 0
-    - _ZTestDepthEqualForOpaque: 3
+    - _ZTestDepthEqualForOpaque: 4
     - _ZTestGBuffer: 4
     - _ZTestTransparent: 4
-    - _ZWrite: 1
+    - _ZWrite: 0
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
@@ -294,9 +297,9 @@ Material:
     - _HologramColor: {r: 0.5, g: 1.8, b: 2.4, a: 1}
     - _InvPrimScale: {r: 1, g: 1, b: 0, a: 0}
     - _IridescenceThicknessRemap: {r: 0, g: 1, b: 0, a: 0}
-    - _KeyColor: {r: 0, g: 0, b: 0, a: 1}
-    - _MainColor: {r: 0, g: 0.46933573, b: 0.5396226, a: 1}
-    - _RimColor: {r: 0.009, g: 1, b: 1, a: 1}
+    - _KeyColor: {r: 1, g: 1, b: 1, a: 1}
+    - _MainColor: {r: 0, g: 0.8354807, b: 1, a: 1}
+    - _RimColor: {r: 0, g: 1, b: 1, a: 1}
     - _SpecularColor: {r: 1, g: 1, b: 1, a: 1}
     - _ThicknessRemap: {r: 0, g: 1, b: 0, a: 0}
     - _TransmittanceColor: {r: 1, g: 1, b: 1, a: 1}

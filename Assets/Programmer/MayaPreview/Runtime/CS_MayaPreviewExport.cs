@@ -53,6 +53,14 @@ using UnityEngine.Rendering;
                      a mesh without a skin kept the expression of the export (no blend shapes), the outline of a
                      skinned mesh had weight 0. In Unity CS_MayaPreviewBlendFollow copies the mesh's weights to
                      its outline and mask layers (CSE_MayaPreviewExportImporter puts it on the prefab)
+          2026/12/16 The directions in the materials (_FaceFront, _FaceRight, _EyeGaze: object space) are turned
+                     like the mesh (MayaTurn): the face's SDF map took the light for the one from the other
+                     side (front <-> back, left <-> right), the eyes looked backwards. Manifest version 6
+          2026/12/16 _ChinPoint (the chin's tip, CS_MayaPreviewMeshData) is a point of the mesh: written in node space
+                     like the mesh's points, its length (w) in metres.
+                     (DirectionsVersion): the importer turns them for version 5 exports (exes before this)
+                     Model names (fbx / prefab / json) keep the "_" of the Maya name: "Grp_Mesh_Test_SDF"
+                     came out "GrpMeshTestSDF". Material names stay UpperCamel (the existing MT_ assets)
 =====================================+
 */
 
@@ -189,7 +197,8 @@ public static class CS_MayaPreviewExport
     private const string LivePrefix = "MayaLive_";
     public const float MayaUnitsToMetres = 0.01f;   // Maya sends centimetres, whatever the scene's unit is
     private const int MetresVersion = 4;            // manifests from this version: Maya node positions in metres
-    private const int TurnedVersion = 5;            // manifests from this version: Maya node transforms turned (MayaTurn)
+    public const int TurnedVersion = 5;             // manifests from this version: Maya node transforms turned (MayaTurn)
+    public const int DirectionsVersion = 6;         // manifests from this version: the material directions turned too
     // The preview shows Maya data as Maya (x, y, z) -> Unity (x, y, -z), but Maya's own FBX export comes into
     // Unity as (-x, y, z): the same model turned 180 degrees about Y. Maya data is turned by this on export, so
     // the FBX holds Maya's own coordinates and the model faces +Z in Unity like any FBX from Maya.
@@ -198,7 +207,25 @@ public static class CS_MayaPreviewExport
     // Live Maya mesh space (preview, centimetres) -> node space (Maya axes, metres).
     private static readonly Matrix4x4 MayaToNode = Matrix4x4.Rotate(MayaTurn) * Matrix4x4.Scale(Vector3.one * MayaUnitsToMetres);
     private static Vector3 Turned(Vector3 v) => MayaTurn * v;
+
+    // Directions in a material that are in the mesh's own space (set by the preview for the live mesh): the
+    // written mesh is turned (MayaTurn), so these turn with it. w is kept (_EyeGaze: 1 = measured).
+    private static readonly string[] MeshDirections = { "_FaceFront", "_FaceRight", "_EyeGaze" };
+    public static bool IsMeshDirection(string prop) => Array.IndexOf(MeshDirections, prop) >= 0;
+    public static Vector4 TurnedDirection(Vector4 v)
+    {
+        Vector3 turned = Turned(new Vector3(v.x, v.y, v.z));
+        return new Vector4(turned.x, turned.y, turned.z, v.w);
+    }
     private static Quaternion Turned(Quaternion q) => MayaTurn * q * Quaternion.Inverse(MayaTurn);
+
+    // A point of the live mesh in a material (_ChinPoint: xyz, and a length of the mesh in w): into node space like
+    // the mesh's points.
+    private static Vector4 NodePoint(Vector4 v)
+    {
+        Vector3 p = MayaToNode.MultiplyPoint3x4(new Vector3(v.x, v.y, v.z));
+        return new Vector4(p.x, p.y, p.z, v.w * MayaUnitsToMetres);
+    }
     private const string ModelRootName = "Maya_Model_Root";
 
     // One row of the export list.
@@ -358,23 +385,30 @@ public static class CS_MayaPreviewExport
     }
 
     // "chara_test" -> "CharaTest", "outline" -> "Outline" (project rule: UpperCamel)
-    public static string UpperCamel(string name)
+    // keepUnderscore: "Grp_Mesh_Test" stays "Grp_Mesh_Test" (model names keep the Maya name's "_")
+    public static string UpperCamel(string name, bool keepUnderscore = false)
     {
+        char[] separators = keepUnderscore ? new[] { '-', ' ', '.', '|', ':' } : new[] { '_', '-', ' ', '.', '|', ':' };
         var result = new StringBuilder();
-        foreach (string part in (name ?? "").Split(new[] { '_', '-', ' ', '.', '|', ':' }, StringSplitOptions.RemoveEmptyEntries))
+        foreach (string part in (name ?? "").Split(separators, StringSplitOptions.RemoveEmptyEntries))
             result.Append(char.ToUpperInvariant(part[0])).Append(part, 1, part.Length - 1);
         return result.Length > 0 ? SafeName(result.ToString()) : "Export";
     }
 
-    public static string ApplyRule(string rule, CS_MayaPreviewExportType type, string name)
+    public static string ApplyRule(string rule, CS_MayaPreviewExportType type, string name, bool keepUnderscore = false)
     {
         if (string.IsNullOrWhiteSpace(rule)) rule = "{name}";
-        return SafeName(rule.Replace("{type}", type != null ? type.id : "").Replace("{name}", UpperCamel(name)).Replace("__", "_").Trim('_'));
+        if (!keepUnderscore)
+            return SafeName(rule.Replace("{type}", type != null ? type.id : "").Replace("{name}", UpperCamel(name)).Replace("__", "_").Trim('_'));
+        // The rule is tidied before the name goes in (an empty {type} leaves "__" / a "_" at an end),
+        // so the name's own "_" stay as they are.
+        string tidy = rule.Replace("{type}", type != null ? type.id : "").Replace("__", "_").Trim('_');
+        return SafeName(tidy.Replace("{name}", UpperCamel(name, true)));
     }
 
-    // Export name (fbx / prefab / json) of the first object in the list.
-    public static string ExportName(CS_MayaPreviewExportType type, string objectName) => ApplyRule(Naming.fbx, type, objectName);
-    public static string PrefabName(CS_MayaPreviewExportType type, string objectName) => ApplyRule(Naming.prefab, type, objectName);
+    // Export name (fbx / prefab / json) of the first object in the list: the "_" of the Maya name are kept.
+    public static string ExportName(CS_MayaPreviewExportType type, string objectName) => ApplyRule(Naming.fbx, type, objectName, true);
+    public static string PrefabName(CS_MayaPreviewExportType type, string objectName) => ApplyRule(Naming.prefab, type, objectName, true);
 
     // "Skin" / "MT_Skin" / "MT_Character_Skin" -> "MT_Character_Skin" (rule: MT_{type}_{name})
     public static string MaterialAssetName(string name, CS_MayaPreviewExportType type)
@@ -655,7 +689,7 @@ public static class CS_MayaPreviewExport
 
             var manifest = new CS_MayaPreviewExportManifest
             {
-                version = TurnedVersion,
+                version = DirectionsVersion,
                 rig = w.joints.Count > 0,
                 name = name,
                 type = type.id,
@@ -1175,7 +1209,10 @@ public static class CS_MayaPreviewExport
                     colors.Add(new CS_MayaPreviewExportColor { prop = prop, value = material.GetColor(prop) });
                     break;
                 case ShaderPropertyType.Vector:
-                    vectors.Add(new CS_MayaPreviewExportVector { prop = prop, value = material.GetVector(prop) });
+                    Vector4 vector = material.GetVector(prop);
+                    if (maya && IsMeshDirection(prop)) vector = TurnedDirection(vector);    // in the mesh's space
+                    if (maya && prop == CS_MayaPreviewMeshData.ChinProp) vector = NodePoint(vector);    // a point of the mesh
+                    vectors.Add(new CS_MayaPreviewExportVector { prop = prop, value = vector });
                     break;
                 case ShaderPropertyType.Texture:
                     CS_MayaPreviewExportTexture entry = AddTexture(w, material, p, maya ? mayaName : null);

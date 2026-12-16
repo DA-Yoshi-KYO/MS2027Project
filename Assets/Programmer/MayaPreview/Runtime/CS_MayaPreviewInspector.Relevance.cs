@@ -16,6 +16,7 @@ using UnityEngine;
  History: 2026/11/22 New
           2026/12/10 HM map items: grey without a map; notes on G / R
           2026/12/15 _FaceSDFRGB (RGB SDF map): a face item, grey without a map; notes on R / G / B
+          2026/12/16 _NeckShadowLength (the neck's shade under the chin): a body item
 =====================================+
 */
 public partial class CS_MayaPreviewInspector
@@ -148,6 +149,7 @@ public partial class CS_MayaPreviewInspector
         { "_HairHMCenter", "G がこの値の所は動かさない。影が多すぎたら下げる" },
         { "_HairHMRing", "オン = HM の R が白い所だけハイライト" },
         { "_NoseSinkDepth", "鼻の大きさの何倍ぶん沈むか" },
+        { "_NeckShadowLength", "あごの下から首にかかる影の長さ。ライトを回しても変わりません。0 = 首に影なし" },
     };
 
     private static readonly string[] PartNames = { "顔", "体", "鼻" };
@@ -180,7 +182,7 @@ public partial class CS_MayaPreviewInspector
         string prop = material.shader.GetPropertyName(index);
         if (prop == CS_MayaPreviewMeshData.PartProp || prop == WeaveProp || prop == ClothKindProp) return false;     // the buttons above the groups
         int part = CS_MayaPreviewMeshData.PartOf(material);
-        if (part == CS_MayaPreviewMeshData.PartFace && NoseItems.Contains(prop)) return false;
+        if (part == CS_MayaPreviewMeshData.PartFace && (NoseItems.Contains(prop) || prop == "_NeckShadowLength")) return false;
         if (part == CS_MayaPreviewMeshData.PartBody && (NoseItems.Contains(prop) || FaceItems.Contains(prop) || prop == "_FaceAngle"))
             return false;
         if (part == CS_MayaPreviewMeshData.PartNose && !NoseShows.Contains(prop)) return false;

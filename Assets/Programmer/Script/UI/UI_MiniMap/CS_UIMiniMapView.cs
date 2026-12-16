@@ -180,7 +180,7 @@ public class CS_UIMiniMapView :
             return;
 
         RenderMapBackground(data);
-        RenderPlayerIcon();
+        RenderPlayerIcon(data);
 
         _activeIds.Clear();
 
@@ -285,7 +285,15 @@ public class CS_UIMiniMapView :
         }
     }
 
-    private void RenderPlayerIcon()
+    /// <summary>
+    /// プレイヤーのアイコンを、ミニマップの中心に置く。
+    /// ・マップがプレイヤーの向きで回るとき: アイコンは、いつも上向きのまま
+    /// ・マップが回らないとき: アイコンを、プレイヤーの向きに合わせて回す
+    ///   (回さないと、どちらを向いているか分からなくなる)
+    /// 他のアイコンと同じく、向きは「-角度」で回す。
+    /// </summary>
+    private void RenderPlayerIcon(
+        MiniMapViewData data)
     {
         if (_playerIcon == null)
             return;
@@ -294,7 +302,13 @@ public class CS_UIMiniMapView :
             Vector2.zero;
 
         _playerIcon.localRotation =
-            Quaternion.identity;
+            data.rotateWithPlayer
+                ? Quaternion.identity
+                : Quaternion.Euler(
+                    0f,
+                    0f,
+                    -data.playerRotationY
+                );
     }
 
     private void RenderIcon(

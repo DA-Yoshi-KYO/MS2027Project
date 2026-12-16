@@ -8,6 +8,8 @@
  * 2026-12-11 | 動くSAポイントで、広告ドローンを置けるようにした(秋野翔太)
  * 2026-12-14 | ハイドポイントだけ・信号機を置く処理を削除し、動くSAポイントは広告ドローンだけにした
  * 2026-12-16 | ホログラム広告の配置を追加
+ * 2026-12-16 | SAObjectを、プレハブ(SAObject.prefab)から置くようにした
+ * 2026-12-16 | SAObjectの高さを CS_SaObject で扱い、見た目の名前に頼らないようにした
  * ================================================ */
 
 using System.Collections.Generic;
@@ -29,16 +31,14 @@ public static partial class CSED_PlacementBuilder
     public const string hidePointPrefabPath = _prefabFolder + "HidePoint/HidePoint.prefab";
     public const string grapplePrefabPath = _prefabFolder + "GrapplePoint/GrapplePoint.prefab";
     public const string adDronePrefabPath = _prefabFolder + "AdDrone/AdDrone.prefab";
-    private const string _headMaterialPath = "Assets/Programmer/Material/MT_SAPoint.mat";                       // SAObjectの頭のマテリアル
-    private const string _poleMaterialPath = "Assets/Programmer/PlaceholderAsset/Field/Material/Road.mat";      // SAObjectの柱のマテリアル
     public const string fieldPrefabPath = "Assets/Programmer/Prefab/Field/Field.prefab";      // 「プレハブへ反映」の反映先
 
     // ---- 置く場所(親) ----
     private const string _fieldName = "Field_Solo1";            // 分布の表示・番号付けで、探す範囲にするフィールドの名前
 
     // ---- SAObjectの大きさ・SAできる範囲の決め方(配置ツールと同じ値) ----
+    public const string saObjectPrefabPath = "Assets/Programmer/Prefab/Field/FieldElement/SAObject/SAObject.prefab";   // SAObjectのプレハブ(地上の高さで作ってある)
     private const float _headSize = 2.0f;               // SAObjectの頭(箱)の大きさ(m)
-    private const float _poleWidth = 0.5f;              // SAObjectの柱の太さ(m)
     private const float _groundHeight = 3.0f;           // これより低い所は、地上とみなす(m)
     public const float groundPoleHeight = 8.0f;         // 地上のSAObjectの柱の高さ(m)
     public const float roofPoleHeight = 4.0f;           // 屋上のSAObjectの柱の高さ(m)
@@ -270,7 +270,53 @@ public static partial class CSED_PlacementBuilder
     }
 
     /// <summary>
-    /// SAObject(柱 + 頭の箱)と、その頭の上へ飛ぶハイドポイントを、セットで置くメソッド
+    /// SAObjectのプレハブを置くメソッド。柱の高さを変えられる形(仮の形)の時だけ、指定の高さに合わせて上書きする
+    /// モデルに差し替えた後は、プレハブの高さのまま置く
+    /// </summary>
+    /// <param name="basePosition">柱の根元</param>
+    internal static CS_SaObject CreateSaObject(Transform parent, string objectName, Vector3 basePosition, float poleHeight)
+    {
+        GameObject prefab = LoadPrefab<GameObject>(saObjectPrefabPath);
+        if (prefab == null) return null;
+
+        GameObject root = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+        root.name = objectName;
+        root.transform.SetPositionAndRotation(basePosition, Quaternion.identity);
+        PrefabUtility.RecordPrefabInstancePropertyModifications(root);
+        PrefabUtility.RecordPrefabInstancePropertyModifications(root.transform);
+
+        CS_SaObject saObject = root.GetComponent<CS_SaObject>();
+        if (!saObject.canChangeHeight || Mathf.Approximately(poleHeight, groundPoleHeight)) return saObject;
+
+        Transform head = saObject.head;
+        Transform pole = saObject.pole;
+        float headSize = head.lossyScale.y;
+        head.position = basePosition + Vector3.up * (poleHeight + headSize * 0.5f);
+        pole.position = basePosition + Vector3.up * (poleHeight * 0.5f);
+        pole.localScale = new Vector3(pole.localScale.x, poleHeight, pole.localScale.z);
+        PrefabUtility.RecordPrefabInstancePropertyModifications(head);
+        PrefabUtility.RecordPrefabInstancePropertyModifications(pole);
+
+        SerializedObject serialized = new SerializedObject(saObject);
+        serialized.FindProperty("_standHeight").floatValue = poleHeight + headSize;
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+        return saObject;
+    }
+
+    /// <summary>
+    /// これから置くSAObjectの、根元から着く位置までの高さを返すメソッド(置く前の予告に使う)
+    /// </summary>
+    public static float GetStandHeight(Vector3 basePosition)
+    {
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(saObjectPrefabPath);
+        CS_SaObject saObject = prefab != null ? prefab.GetComponent<CS_SaObject>() : null;
+        if (saObject != null && !saObject.canChangeHeight) return saObject.standHeight;
+
+        return GetPoleHeight(basePosition) + _headSize;
+    }
+
+    /// <summary>
+    /// SAObjectと、その上へ飛ぶハイドポイントを、セットで置くメソッド
     /// </summary>
     /// <param name="basePosition">柱の根元(クリックした面の点)</param>
     public static GameObject PlaceSaObject(Vector3 basePosition)
@@ -279,18 +325,15 @@ public static partial class CSED_PlacementBuilder
         Transform hideGroup = GetGroup(CSED_PlacementState.GroupKind.HidePoint);
         float poleHeight = GetPoleHeight(basePosition);
 
-        // SAObject: 頭(Cube)、柱(Cube (1))の順(配置ツールと同じ)
-        GameObject root = new GameObject(NextName(saGroup, "SAObject"));
-        root.transform.SetParent(saGroup, false);
-        root.transform.position = basePosition;
-        int layer = FindSaLayer(saGroup);
-        CreateCube(root.transform, "Cube", basePosition + Vector3.up * (poleHeight + _headSize * 0.5f), Vector3.one * _headSize, AssetDatabase.LoadAssetAtPath<Material>(_headMaterialPath), layer);
-        CreateCube(root.transform, "Cube (1)", basePosition + Vector3.up * (poleHeight * 0.5f), new Vector3(_poleWidth, poleHeight, _poleWidth), AssetDatabase.LoadAssetAtPath<Material>(_poleMaterialPath), layer);
+        CS_SaObject saObject = CreateSaObject(saGroup, NextName(saGroup, "SAObject"), basePosition, poleHeight);
+        if (saObject == null) return null;
+
+        GameObject root = saObject.gameObject;
         Undo.RegisterCreatedObjectUndo(root, "SAObjectを置く");
 
         // ハイドポイント: SAObjectの根元と同じ位置に置き、頭の上へ飛ぶ
         Physics.SyncTransforms();
-        Vector3 stand = basePosition + Vector3.up * (poleHeight + _headSize);
+        Vector3 stand = basePosition + Vector3.up * saObject.standHeight;
         GameObject hide = CreateHidePoint(hideGroup, basePosition, stand, basePosition.y - CSED_PlacementState.reachDown, CSED_PlacementState.keepLight);
         if (hide != null) Undo.RegisterCreatedObjectUndo(hide, "ハイドポイントを置く");
 
@@ -360,30 +403,6 @@ public static partial class CSED_PlacementBuilder
             best = direction;
         }
         return best;
-    }
-
-    internal static void CreateCube(Transform parent, string cubeName, Vector3 center, Vector3 size, Material material, int layer)
-    {
-        GameObject cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        cube.name = cubeName;
-        cube.transform.SetParent(parent, false);
-        cube.transform.position = center;
-        cube.transform.localScale = size;
-        cube.layer = layer;
-        if (material != null) cube.GetComponent<MeshRenderer>().sharedMaterial = material;
-    }
-
-    /// <summary>
-    /// 今あるSAObjectの柱のレイヤーを調べるメソッド(同じレイヤーにそろえる。無ければデフォルト)
-    /// </summary>
-    internal static int FindSaLayer(Transform saGroup)
-    {
-        foreach (Transform sa in saGroup)
-        {
-            Transform pole = sa.Find("Cube (1)");
-            if (pole != null) return pole.gameObject.layer;
-        }
-        return 0;
     }
 
     // =====================================================================

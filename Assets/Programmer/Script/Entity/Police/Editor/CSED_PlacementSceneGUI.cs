@@ -11,6 +11,7 @@
  * 2026-12-14 | 道具の整理に合わせて、表示名を変えた
  * 2026-12-14 | 悪人の予告の区域を、今の区域分けに合わせた
  * 2026-12-16 | ホログラム広告の配置を追加
+ * 2026-12-16 | SAObjectの予告を、プレハブの着く高さに合わせた
  * ================================================ */
 
 using UnityEditor;
@@ -510,10 +511,9 @@ public static class CSED_PlacementSceneGUI
 
     private static void DrawSaObjectPreview(Vector3 basePosition)
     {
-        float pole = CSED_PlacementBuilder.GetPoleHeight(basePosition);
-        Handles.DrawWireCube(basePosition + Vector3.up * (pole * 0.5f), new Vector3(0.5f, pole, 0.5f));
-        Handles.DrawWireCube(basePosition + Vector3.up * (pole + 1.0f), Vector3.one * 2.0f);
-        DrawReachPreview(basePosition, basePosition + Vector3.up * (pole + 2.0f), basePosition.y - CSED_PlacementState.reachDown);
+        float height = CSED_PlacementBuilder.GetStandHeight(basePosition);
+        Handles.DrawWireCube(basePosition + Vector3.up * (height * 0.5f), new Vector3(2.0f, height, 2.0f));
+        DrawReachPreview(basePosition, basePosition + Vector3.up * height, basePosition.y - CSED_PlacementState.reachDown);
     }
 
     // ホログラム広告の板の予告を描く

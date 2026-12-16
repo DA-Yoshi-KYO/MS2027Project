@@ -7,6 +7,7 @@
  * 2026-12-09 | 「プレハブへ反映」の反映先を、Field_Solo1.prefab から Field.prefab に変えた
  * 2026-12-11 | 動くSAポイントで、広告ドローンを置けるようにした(秋野翔太)
  * 2026-12-14 | ハイドポイントだけ・信号機を置く処理を削除し、動くSAポイントは広告ドローンだけにした
+ * 2026-12-16 | ホログラム広告の配置を追加
  * ================================================ */
 
 using System.Collections.Generic;
@@ -549,6 +550,7 @@ public static partial class CSED_PlacementBuilder
         {
             if (t.GetComponent<CS_PathFollower>() != null) return t;
             if (IsSecurityRoot(t)) return t;
+            if (t.GetComponent<CS_HologramSymbol>() != null) return t;
             if (saPoint == null && t.GetComponent<CS_SAPoint>() != null) saPoint = t;
             if (IsInGroup(t.parent, CSED_PlacementState.GroupKind.SaObject)) return t;
         }

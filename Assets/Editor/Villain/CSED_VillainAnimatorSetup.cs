@@ -21,6 +21,11 @@ using UnityEngine;
  *   吹き飛び : CS_VillainVisualが直接再生する(animator.Play)。Blowingがfalseになったら移動へ戻る
  *   それ以外 : 倒れた後・吹き飛び中は移らない
  * ・拾う・置くは、実際に動作する時間(CS_VillainPatrolのpickUpTime・putDownTime)に収まるよう、作る時に再生速度を合わせる
+ * ・待機(Idle)は移動のブレンドツリーに入れず、別のStateにする
+ *   ブレンドツリーは混ぜているモーション全部の再生速度を平均して全体の速さを決めるため、
+ *   ツリーに入れると、待機の再生速度を変えた時に巡回・追跡の歩く速さまで変わってしまう
+ *   Speedが_idleSpeedより遅ければ待機、速ければ移動。動作の後も、止まっていれば待機・動いていれば移動へ戻る
+ *   移動のツリーの中心(0, 0)には、前への歩きと同じモーションを置く(止まりかけでも待機が混ざらないように)
  */
 // ========================================
 
@@ -31,6 +36,7 @@ public static class CSED_VillainAnimatorSetup
     public const string motionFolder = "Assets/Designer/Motion/Villan";
 
     public const string locomotion = "Locomotion";
+    public const string idle = "Idle";
     public const string death = "Death";
     public const string charge = "Charge";
     public const string attack = "Attack";
@@ -44,11 +50,13 @@ public static class CSED_VillainAnimatorSetup
     // ウィンドウに並べる順番
     public static readonly string[] stateNames =
     {
-        charge, attack, hit, blow, death, crimeKick, crimeTamper, crimePickUp, crimePutDown,
+        idle, charge, attack, hit, blow, death, crimeKick, crimeTamper, crimePickUp, crimePutDown,
     };
 
     private const float _transitionTime = 0.1f;
     private const float _hitExitTime = 0.5f;   // 被弾のモーションをどこまで見せて移動へ戻るか(0〜1)
+    private const float _idleSpeed = 0.1f;     // Speedがこれより遅ければ待機にする
+    private const float _idleTransitionTime = 0.2f;
 
     [MenuItem("Tools/Villain/足りないStateを追加")]
     public static void AddMissingStates()
@@ -77,6 +85,7 @@ public static class CSED_VillainAnimatorSetup
         AddCrime(machine, move, crimeTamper, CSE_VillainCrimeAction.Tamper, "Anm_Villan_Tamper", null);
         AddCrime(machine, move, crimePickUp, CSE_VillainCrimeAction.PickUp, "Anm_Villan_PickUp", "_pickUpTime");
         AddCrime(machine, move, crimePutDown, CSE_VillainCrimeAction.PutDown, "Anm_Villan_PickUp", "_putDownTime");
+        AddIdle(controller, machine, move);
 
         EditorUtility.SetDirty(controller);
         AssetDatabase.SaveAssetIfDirty(controller);
@@ -184,6 +193,109 @@ public static class CSED_VillainAnimatorSetup
         CS_VillainPatrol patrol = prefab != null ? prefab.GetComponent<CS_VillainPatrol>() : null;
         SerializedProperty duration = patrol != null ? new SerializedObject(patrol).FindProperty(durationField) : null;
         if (duration != null && duration.floatValue > 0f) state.speed = state.motion.averageDuration / duration.floatValue;
+    }
+
+    // 待機を移動のブレンドツリーから出して、別のStateにする
+    // あわせて、動作から移動へ戻る遷移を、止まっていれば待機へ戻るようにする(後から足した動作にも効くよう、毎回確かめる)
+    private static void AddIdle(AnimatorController controller, AnimatorStateMachine machine, AnimatorState move)
+    {
+        AnimatorState idleState = FindState(controller, idle);
+        if (idleState == null)
+        {
+            idleState = CreateIdle(machine, move);
+            if (idleState == null) return;
+        }
+
+        foreach (ChildAnimatorState child in machine.states)
+        {
+            AnimatorState state = child.state;
+            if (state == move || state == idleState) continue;
+
+            foreach (AnimatorStateTransition exit in state.transitions)
+            {
+                if (exit.destinationState != move || HasCondition(exit, CS_VillainAnimatorParams.speed)) continue;
+
+                AnimatorStateTransition toIdle = state.AddTransition(idleState);
+                toIdle.hasExitTime = exit.hasExitTime;
+                toIdle.exitTime = exit.exitTime;
+                toIdle.hasFixedDuration = exit.hasFixedDuration;
+                toIdle.duration = exit.duration;
+                toIdle.offset = exit.offset;
+                toIdle.interruptionSource = exit.interruptionSource;
+                toIdle.canTransitionToSelf = exit.canTransitionToSelf;
+                foreach (AnimatorCondition condition in exit.conditions) toIdle.AddCondition(condition.mode, condition.threshold, condition.parameter);
+                toIdle.AddCondition(AnimatorConditionMode.Less, _idleSpeed, CS_VillainAnimatorParams.speed);
+                exit.AddCondition(AnimatorConditionMode.Greater, _idleSpeed, CS_VillainAnimatorParams.speed);
+            }
+        }
+    }
+
+    private static AnimatorState CreateIdle(AnimatorStateMachine machine, AnimatorState move)
+    {
+        if (!(move.motion is BlendTree tree))
+        {
+            Debug.LogError("CSED_VillainAnimatorSetup: 移動(Locomotion)がブレンドツリーではありません");
+            return null;
+        }
+
+        ChildMotion[] children = tree.children;
+        int center = FindCenter(children);
+        int walk = FindForwardWalk(children);
+        if (center < 0 || walk < 0)
+        {
+            Debug.LogError("CSED_VillainAnimatorSetup: 移動のブレンドツリーに、待機(0, 0)か前への歩きが見つかりません");
+            return null;
+        }
+
+        AnimatorState state = machine.AddState(idle, new Vector3(330f, -180f));
+        state.motion = children[center].motion;
+        state.speed = children[center].timeScale;
+
+        children[center].motion = children[walk].motion;
+        children[center].timeScale = children[walk].timeScale;
+        children[center].mirror = children[walk].mirror;
+        tree.children = children;
+
+        if (machine.defaultState == move) machine.defaultState = state;
+
+        AnimatorStateTransition start = state.AddTransition(move);
+        Setup(start);
+        start.duration = _idleTransitionTime;
+        start.AddCondition(AnimatorConditionMode.Greater, _idleSpeed, CS_VillainAnimatorParams.speed);
+
+        AnimatorStateTransition stop = move.AddTransition(state);
+        Setup(stop);
+        stop.duration = _idleTransitionTime;
+        stop.AddCondition(AnimatorConditionMode.Less, _idleSpeed, CS_VillainAnimatorParams.speed);
+        return state;
+    }
+
+    // ブレンドツリーの中心(0, 0)
+    public static int FindCenter(ChildMotion[] children)
+    {
+        return System.Array.FindIndex(children, child => child.position == Vector2.zero);
+    }
+
+    // 前への歩き(真っすぐ前で、一番遅いもの)
+    public static int FindForwardWalk(ChildMotion[] children)
+    {
+        int walk = -1;
+        for (int i = 0; i < children.Length; i++)
+        {
+            Vector2 position = children[i].position;
+            if (position.x != 0f || position.y <= 0f) continue;
+            if (walk < 0 || position.y < children[walk].position.y) walk = i;
+        }
+        return walk;
+    }
+
+    private static bool HasCondition(AnimatorStateTransition transition, string parameter)
+    {
+        foreach (AnimatorCondition condition in transition.conditions)
+        {
+            if (condition.parameter == parameter) return true;
+        }
+        return false;
     }
 
     // ---- 共通の部品 ----

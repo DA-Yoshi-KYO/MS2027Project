@@ -63,6 +63,7 @@ public class CSED_VillainAnimationWindow : EditorWindow
 
     private static readonly Dictionary<string, string> _stateLabels = new Dictionary<string, string>
     {
+        { CSED_VillainAnimatorSetup.idle, "待機" },
         { CSED_VillainAnimatorSetup.charge, "攻撃の溜め" },
         { CSED_VillainAnimatorSetup.attack, "攻撃" },
         { CSED_VillainAnimatorSetup.hit, "被弾" },
@@ -238,8 +239,11 @@ public class CSED_VillainAnimationWindow : EditorWindow
                 if (GUILayout.Button(label, EditorStyles.miniButton)) _preview.cameraYaw = yaw;
             }
         }
-        _preview.cameraYaw = EditorGUILayout.Slider("カメラの向き", _preview.cameraYaw, 0f, 360f);
-        _preview.cameraDistance = EditorGUILayout.Slider("カメラの距離", _preview.cameraDistance, 1.5f, 10f);
+        _preview.cameraYaw = EditorGUILayout.Slider(new GUIContent("カメラの向き", "悪人の向き基準。Gameビューで右ドラッグしても回せる"), _preview.cameraYaw, 0f, 360f);
+        _preview.cameraPitch = EditorGUILayout.Slider(new GUIContent("カメラの上下", "+で上から見下ろす。Gameビューで右ドラッグしても回せる"),
+            _preview.cameraPitch, CS_VillainAnimationPreview.minCameraPitch, CS_VillainAnimationPreview.maxCameraPitch);
+        _preview.cameraDistance = EditorGUILayout.Slider(new GUIContent("カメラの距離", "Gameビューでホイールを回しても変えられる"),
+            _preview.cameraDistance, CS_VillainAnimationPreview.minCameraDistance, CS_VillainAnimationPreview.maxCameraDistance);
         EditorGUILayout.HelpBox(GetStateInfo(), MessageType.None);
     }
 
@@ -442,15 +446,24 @@ public class CSED_VillainAnimationWindow : EditorWindow
         EditorGUILayout.LabelField("移動の調整", EditorStyles.boldLabel);
         foreach (MoveTuning move in _moveTunings)
         {
+            // 待機を別のStateにした後の中心(0, 0)は、前への歩きと同じにするので出さない
+            if (isIdleSeparated && move.position == Vector2.zero) continue;
+
             string mirror = move.isMirror ? "・左右反転" : "";
             EditorGUILayout.LabelField($"{GetMoveLabel(move.position)}(左右 {move.position.x:0.##}・前後 {move.position.y:0.##}{mirror})", EditorStyles.miniBoldLabel);
             using (new EditorGUI.IndentLevelScope())
             {
                 move.clip = DrawClip("モーション", move.clip);
-                move.speed = EditorGUILayout.Slider(new GUIContent("再生速度", "マイナスで逆再生"), move.speed, -3f, 3f);
+                // 逆再生はマイナスの値で持つ。スライダーは速さだけにして、右へ寄せるほど速くなるようにする
+                bool isReverse = move.speed < 0f;
+                float speed = EditorGUILayout.Slider("再生速度", Mathf.Abs(move.speed), 0.05f, 10f);
+                isReverse = EditorGUILayout.Toggle("逆再生", isReverse);
+                move.speed = isReverse ? -speed : speed;
             }
         }
     }
+
+    private bool isIdleSeparated => _states.Exists(state => state.stateName == CSED_VillainAnimatorSetup.idle);
 
     private static string GetMoveLabel(Vector2 position)
     {
@@ -600,11 +613,12 @@ public class CSED_VillainAnimationWindow : EditorWindow
             state.speed = tuning.speed;
             AnimatorStateTransition enter = CSED_VillainAnimatorSetup.FindEnterTransition(controller, state);
             if (enter != null) enter.duration = tuning.enterTime;
-            if (state.transitions.Length == 0) continue;
-
-            AnimatorStateTransition exit = state.transitions[0];
-            exit.duration = tuning.exitTime;
-            if (tuning.hasExitPoint) exit.exitTime = tuning.exitPoint;
+            // 止まっていれば待機・動いていれば移動へ戻る、の両方に同じ値を入れる
+            foreach (AnimatorStateTransition exit in state.transitions)
+            {
+                exit.duration = tuning.exitTime;
+                if (tuning.hasExitPoint) exit.exitTime = tuning.exitPoint;
+            }
         }
 
         ChildMotion[] children = GetMoveMotions(controller);
@@ -614,6 +628,14 @@ public class CSED_VillainAnimationWindow : EditorWindow
         {
             children[i].motion = _moveTunings[i].clip;
             children[i].timeScale = _moveTunings[i].speed;
+        }
+        int center = CSED_VillainAnimatorSetup.FindCenter(children);
+        int walk = CSED_VillainAnimatorSetup.FindForwardWalk(children);
+        if (isIdleSeparated && center >= 0 && walk >= 0)
+        {
+            children[center].motion = children[walk].motion;
+            children[center].timeScale = children[walk].timeScale;
+            children[center].mirror = children[walk].mirror;
         }
         ((BlendTree)CSED_VillainAnimatorSetup.FindState(controller, CSED_VillainAnimatorSetup.locomotion).motion).children = children;
     }

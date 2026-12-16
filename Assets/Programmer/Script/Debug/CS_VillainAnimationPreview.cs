@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.InputSystem;
 #if UNITY_EDITOR
 using UnityEditor;
 #endif
@@ -25,6 +26,8 @@ using UnityEditor;
  * ・巡回・追跡・横歩き・近づいて攻撃は、ゲームと同じ速さ・時間(GamePace)で実際に進む。値はウィンドウがVillain.prefabから読んで渡す
  *   動き方はCS_VillainCombatとNavMeshAgent(加速して、止まる時はすぐ止まる)に合わせている。敵の判断・経路探索はしない
  * ・床は悪人に付いてくる。1mごとの線がずれて見えないよう、1m単位で動かすので、足が滑っていないかを線と見比べられる
+ * ・カメラは悪人の胸のあたりを中心に回る。向きは悪人の向き基準(180でいつも顔の側から見る)
+ *   Gameビューで右ドラッグすると左右・上下に回り、ホイールで寄る・離れる
  */
 // ========================================
 
@@ -117,9 +120,17 @@ public class CS_VillainAnimationPreview : MonoBehaviour
     public bool isRepeating { get; set; }              // 同じ動作を繰り返すか
     public float repeatInterval { get; set; } = 3f;    // 繰り返す間隔(秒)
     public bool hidesOnDespawn { get; set; } = true;   // 消えるまでの時間が過ぎたら、ゲームと同じようにモデルを消すか
-    public float cameraYaw { get; set; } = 180f;       // カメラの向き(度。180で正面から見る)
-    public float cameraHeight { get; set; } = 1.3f;
+    public float cameraYaw { get; set; } = 180f;       // カメラの向き(度。悪人の向き基準で、180で正面から見る)
+    public float cameraPitch { get; set; } = 10f;      // カメラの上下の角度(度。+で上から見下ろす)
     public float cameraDistance { get; set; } = 4f;
+
+    public const float minCameraPitch = -30f;
+    public const float maxCameraPitch = 80f;
+    public const float minCameraDistance = 1.5f;
+    public const float maxCameraDistance = 10f;
+    private const float _cameraPivotHeight = 1.1f;     // カメラが回る中心の高さ(悪人の胸のあたり。m)
+    private const float _dragSensitivity = 0.25f;      // 右ドラッグ1ピクセルで回る角度(度)
+    private const float _zoomSensitivity = 0.001f;     // ホイール1目盛り(120)で、距離の何割寄るか
 
     private void OnEnable()
     {
@@ -248,9 +259,30 @@ public class CS_VillainAnimationPreview : MonoBehaviour
         if (_floor != null) _floor.position = new Vector3(Mathf.Round(center.x), _floor.position.y, Mathf.Round(center.z));
         if (_camera == null) return;
 
-        Vector3 offset = Quaternion.Euler(0f, cameraYaw, 0f) * Vector3.back * cameraDistance;
-        _camera.transform.position = center + offset + Vector3.up * cameraHeight;
-        _camera.transform.LookAt(center + Vector3.up);
+        UpdateCameraInput();
+        Vector3 pivot = center + Vector3.up * _cameraPivotHeight;
+        Quaternion rotation = Quaternion.Euler(cameraPitch, _animator.transform.eulerAngles.y + cameraYaw, 0f);
+        _camera.transform.SetPositionAndRotation(pivot + rotation * Vector3.back * cameraDistance, rotation);
+    }
+
+    // Gameビューでの右ドラッグ(回す)とホイール(寄る・離れる)
+    private void UpdateCameraInput()
+    {
+        Mouse mouse = Mouse.current;
+        if (mouse == null) return;
+
+        if (mouse.rightButton.isPressed)
+        {
+            Vector2 delta = mouse.delta.ReadValue();
+            cameraYaw = Mathf.Repeat(cameraYaw + delta.x * _dragSensitivity, 360f);
+            cameraPitch = Mathf.Clamp(cameraPitch - delta.y * _dragSensitivity, minCameraPitch, maxCameraPitch);
+        }
+
+        float scroll = mouse.scroll.ReadValue().y;
+        if (scroll != 0f)
+        {
+            cameraDistance = Mathf.Clamp(cameraDistance * (1f - scroll * _zoomSensitivity), minCameraDistance, maxCameraDistance);
+        }
     }
 
     // 相手がいる動作の時だけ、相手の位置に目印を出す

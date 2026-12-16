@@ -132,7 +132,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_VillainHealth
   ShowTopMostFoldoutHeaderGroup: 1
-  _despawnDelay: 3
+  _despawnDelay: 4.04
 --- !u!114 &7961272900956241877
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -295,6 +295,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CS_VillainHpUI
   _hpBar: {fileID: 6003035532415045048}
   _visibleDistance: 40
+  _hideWhenFull: 1
 --- !u!114 &1872172813661465890
 MonoBehaviour:
   m_ObjectHideFlags: 0

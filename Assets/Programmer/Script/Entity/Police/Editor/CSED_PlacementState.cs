@@ -10,6 +10,7 @@
  * 2026-12-11 | 広告ドローンの種類に、広告ドローンを足した(秋野翔太)
  * 2026-12-14 | 道具の整理(ハイドポイントだけ・信号機を削除。動くSAポイントは広告ドローンだけにした)
  * 2026-12-14 | 悪人の置き先を、今の区域分け(CrimeAreaLayout の下の、区域ごとの親)に合わせた。出現点の高さの初期値を6.4mにした
+ * 2026-12-16 | ホログラム広告の配置を追加
  * ================================================ */
 
 using System.Collections.Generic;
@@ -37,6 +38,7 @@ public static class CSED_PlacementState
         Laser,          // 防犯レーザーを置く(始点と終点の2クリック)
         Light,          // セキュリティーライトを置く(クリックするたびに、経路の点を足す)
         Camera,         // 防犯カメラを置く(壁をクリック。続けて床をクリックすると、視線のルートの点を足す)
+        Hologram,       // ホログラム広告を置く(床・屋上・壁をクリック)
         EditRoute,      // 置いてある警察・ドローンの巡回ポイントを直す(点をドラッグで動かす・線の「+」で足す・Ctrl+クリックで消す)
         Delete,         // 置いた物を消す
     }
@@ -360,6 +362,73 @@ public static class CSED_PlacementState
         set => EditorPrefs.SetBool(_prefix + "CameraLoop", value);
     }
 
+    // ---- ホログラム広告 ----
+    public static float hologramSize
+    {
+        get => EditorPrefs.GetFloat(_prefix + "HologramSize", 5.0f);
+        set => EditorPrefs.SetFloat(_prefix + "HologramSize", value);
+    }
+
+    public static float hologramBottomHeight
+    {
+        get => EditorPrefs.GetFloat(_prefix + "HologramBottom", 2.0f);
+        set => EditorPrefs.SetFloat(_prefix + "HologramBottom", value);
+    }
+
+    public static float hologramInterval
+    {
+        get => EditorPrefs.GetFloat(_prefix + "HologramInterval", 3.0f);
+        set => EditorPrefs.SetFloat(_prefix + "HologramInterval", value);
+    }
+
+    public static float hologramTransitionTime
+    {
+        get => EditorPrefs.GetFloat(_prefix + "HologramTransitionTime", 0.5f);
+        set => EditorPrefs.SetFloat(_prefix + "HologramTransitionTime", value);
+    }
+
+    public static CSE_HologramDisplayMode hologramMode
+    {
+        get => (CSE_HologramDisplayMode)EditorPrefs.GetInt(_prefix + "HologramMode", (int)CSE_HologramDisplayMode.Fixed);
+        set => EditorPrefs.SetInt(_prefix + "HologramMode", (int)value);
+    }
+
+    public static CSE_HologramOrder hologramOrder
+    {
+        get => (CSE_HologramOrder)EditorPrefs.GetInt(_prefix + "HologramOrder", (int)CSE_HologramOrder.Ascending);
+        set => EditorPrefs.SetInt(_prefix + "HologramOrder", (int)value);
+    }
+
+    public static CSE_HologramTransition hologramTransition
+    {
+        get => (CSE_HologramTransition)EditorPrefs.GetInt(_prefix + "HologramTransition", (int)CSE_HologramTransition.Fade);
+        set => EditorPrefs.SetInt(_prefix + "HologramTransition", (int)value);
+    }
+
+    // 使わない画像の番号を覚える(画像が増えた時は、増えた物も使う)
+    public static bool IsHologramUsed(int number)
+    {
+        return !EditorPrefs.GetBool(_prefix + "HologramOff" + number, false);
+    }
+
+    public static void SetHologramUsed(int number, bool used)
+    {
+        EditorPrefs.SetBool(_prefix + "HologramOff" + number, !used);
+    }
+
+    /// <summary>
+    /// 使う画像の番号(1から)を、若い順に返すメソッド
+    /// </summary>
+    public static System.Collections.Generic.List<int> GetHologramNumbers(int count)
+    {
+        System.Collections.Generic.List<int> numbers = new System.Collections.Generic.List<int>();
+        for (int number = 1; number <= count; number++)
+        {
+            if (IsHologramUsed(number)) numbers.Add(number);
+        }
+        return numbers;
+    }
+
     // ---- 置く先の親(シーンの一番上から、/ で区切ったパス。無ければ、置く時に作る) ----
 
     // 置く先の親を決める種類(道具ごとに、別の親を設定できる)
@@ -376,6 +445,7 @@ public static class CSED_PlacementState
         Laser,          // 防犯レーザー
         Light,          // セキュリティーライト
         Camera,         // 防犯カメラ
+        Hologram,       // ホログラム広告
     }
 
     private const string _fieldPath = "Field/Field_Solo1/";
@@ -397,6 +467,7 @@ public static class CSED_PlacementState
             case GroupKind.Drone: return _fieldPath + "SecurityDrones";
             case GroupKind.Laser: return _fieldPath + "SecurityLasers";
             case GroupKind.Light: return _fieldPath + "SecurityLights";
+            case GroupKind.Hologram: return _fieldPath + "Holograms";
             default: return _fieldPath + "SecurityCameras";
         }
     }

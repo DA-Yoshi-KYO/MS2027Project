@@ -64,8 +64,8 @@ Material:
     - _CelRimWidth: 0.7260274
     - _CelShadowSaturation: 1
     - _CelShadowSoftness: 0.2
-    - _CelShadowStrength: 0.3534245
-    - _CelShadowThreshold: 1
+    - _CelShadowStrength: 0.6
+    - _CelShadowThreshold: 0.5
     - _ConservativeDepthOffsetEnable: 0
     - _CullMode: 0
     - _CullModeForward: 0
@@ -124,7 +124,7 @@ Material:
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _CelRimColor: {r: 1, g: 1, b: 1, a: 1}
-    - _ChinPoint: {r: -0.00000001, g: 1.279908, b: 0.07843713, a: 0.22142288}
+    - _ChinPoint: {r: 0, g: 0, b: 0, a: 0}
     - _DeepShadowColor: {r: 0.5499999, g: 0.15999988, b: 0.15999988, a: 1}
     - _DoubleSidedConstants: {r: 1, g: 1, b: -1, a: 0}
     - _EmissionColor: {r: 1, g: 1, b: 1, a: 1}
@@ -132,7 +132,7 @@ Material:
     - _FaceFront: {r: 0, g: 0, b: 1, a: 0}
     - _FaceRight: {r: -1, g: 0, b: 0, a: 0}
     - _MainLightDirection: {r: 0, g: 1, b: 0, a: 0}
-    - _ShadowColor: {r: 0.9542857, g: 0.5943833, b: 0.5943833, a: 1}
+    - _ShadowColor: {r: 1, g: 0.6971427, b: 0.6971427, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
 --- !u!114 &4302863938637406755

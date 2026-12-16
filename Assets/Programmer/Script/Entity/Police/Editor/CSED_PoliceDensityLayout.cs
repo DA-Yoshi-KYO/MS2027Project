@@ -4,6 +4,8 @@
  * 制作者：宇留野陸斗
  * ------------------------------------------------
  * 2026-11-28 | 初回作成
+ * 2026-12-16 | SAObjectを、プレハブから置くようにした
+ * 2026-12-16 | SAObjectの着く高さを CS_SaObject から取るようにした
  * ================================================ */
 
 using System;
@@ -25,8 +27,6 @@ public static class CSED_PoliceDensityLayout
     private const string _fieldPrefabPath = "Assets/Programmer/Prefab/Field/Field.prefab";
     private const string _planPath = "Assets/Programmer/Script/Entity/Police/Editor/PoliceDensityPlan.json";
     private const string _squadPrefabPath = "Assets/Programmer/Prefab/Field/FieldElement/Police/PoliceSquad.prefab";
-    private const string _headMaterialPath = "Assets/Programmer/Material/MT_SAPoint.mat";
-    private const string _poleMaterialPath = "Assets/Programmer/PlaceholderAsset/Field/Material/Road.mat";
 
     private const string _soloName = "Field_Solo1";
     private const string _oldPoliceGroup = "Police";
@@ -38,8 +38,6 @@ public static class CSED_PoliceDensityLayout
 
     // SAの対の足場の高さと、頭の箱の大きさ(m。配置ツールと同じ)
     private const float _poleHeight = 8.0f;
-    private const float _headSize = 2.0f;
-    private const float _poleWidth = 0.5f;
 
     // SAの対の「SAできる範囲」は、向こうの足場の足元より、この距離(m)だけ外まで届くようにする
     private const float _pairReachMargin = 3.0f;
@@ -158,10 +156,6 @@ public static class CSED_PoliceDensityLayout
     private static Transform CreateCrossings(Transform solo, Plan plan)
     {
         Transform group = CreateGroup(solo, _crossingGroup);
-        Transform saObjects = solo.Find("SAObjects");
-        int layer = saObjects != null ? CSED_PlacementBuilder.FindSaLayer(saObjects) : 0;
-        Material head = AssetDatabase.LoadAssetAtPath<Material>(_headMaterialPath);
-        Material pole = AssetDatabase.LoadAssetAtPath<Material>(_poleMaterialPath);
 
         int number = 0;
         foreach (SaPair pair in plan.saPairs)
@@ -171,13 +165,9 @@ public static class CSED_PoliceDensityLayout
             foreach ((Vector3 root, Vector3 other) in new[] { (a, b), (b, a) })
             {
                 number++;
-                GameObject saObject = new GameObject($"CrossingSAObject_{number:00}");
-                saObject.transform.SetParent(group, false);
-                saObject.transform.position = root;
-                CSED_PlacementBuilder.CreateCube(saObject.transform, "Cube", root + Vector3.up * (_poleHeight + _headSize * 0.5f), Vector3.one * _headSize, head, layer);
-                CSED_PlacementBuilder.CreateCube(saObject.transform, "Cube (1)", root + Vector3.up * (_poleHeight * 0.5f), new Vector3(_poleWidth, _poleHeight, _poleWidth), pole, layer);
+                CS_SaObject saObject = CSED_PlacementBuilder.CreateSaObject(group, $"CrossingSAObject_{number:00}", root, _poleHeight);
 
-                Vector3 stand = root + Vector3.up * (_poleHeight + _headSize);
+                Vector3 stand = root + Vector3.up * saObject.standHeight;
                 GameObject hide = CSED_PlacementBuilder.CreateHidePoint(group, root, stand, root.y, false);
                 hide.name = $"CrossingHidePoint_{number:00}";
 

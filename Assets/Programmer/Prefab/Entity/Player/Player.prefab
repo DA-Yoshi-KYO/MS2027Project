@@ -84,6 +84,7 @@ GameObject:
   - component: {fileID: 8425183219256615090}
   - component: {fileID: 5852335877281563690}
   - component: {fileID: 5317240968815392214}
+  - component: {fileID: 4211430122996071286}
   - component: {fileID: 1648656626968873172}
   m_Layer: 31
   m_Name: Player
@@ -92,6 +93,21 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &4211430122996071286
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1825699444668748530}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: efde9a62927d4d76a95740cfb8db522a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerDeadPassThrough
+  _passThroughLayers:
+    serializedVersion: 2
+    m_Bits: 2147483648
 --- !u!114 &1648656626968873172
 MonoBehaviour:
   m_ObjectHideFlags: 0

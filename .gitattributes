@@ -76,6 +76,7 @@ Packages/packages-lock.json linguist-generated
 
 # Exceptions for .asset files such as lightning pre-baking
 LightingData.asset     binary
+NavMesh-*.asset        binary
 
 # Unity 側のバイナリは通常の Git で管理（改行変換などされないよう binary 指定）
 *.png                   binary

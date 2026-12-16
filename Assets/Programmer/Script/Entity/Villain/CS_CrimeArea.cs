@@ -67,7 +67,6 @@ public class CS_CrimeArea : MonoBehaviour
     public CSE_VillainCrimeMotion crimeMotion => _crimeMotion;
     public float points => _points;                                  // 今のゲージ(点)
     public float progress => Mathf.Clamp01(_points / _completeLine); // 犯罪完遂率(0〜1)
-    public bool isCompleted => _isCompleted;
 
     public event Action onCompleted;                         // このエリアが完遂した時
     public static event Action<CS_CrimeArea> onAnyAreaCompleted;   // どのエリアが完遂しても呼ばれる(スコア側などの購読用)

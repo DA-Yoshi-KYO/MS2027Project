@@ -48,6 +48,9 @@ using UnityEngine;
  *   自分のモーション(Animator)は、_playerMotionRealTimeがオンなら実時間、オフ(既定)ならスローのまま動かす
  *   物理の更新間隔(Time.fixedDeltaTime)も同じ倍率で縮める
  *   戻す時: 物理の更新間隔は必ず戻す。ゲームの速さは、自分が変えた値のまま(1%以内)の時だけ戻す(開始演出などが止めた後なら触らない)
+ *   ただし、ほかの演出が時間を止めて(0にして)いて戻せなかった時は、その演出が自分の入れた値(スローの値)へ戻した時点で、等倍へ戻す
+ *   等倍へ戻している途中に時間を止められた時も、やめずに待ち、自分の入れた値へ戻ってきたら続きから戻す
+ *   (スロー中に必殺技のムービー(CS_PlayerSpecialMovie)が時間を止め、終わった時にスローの値へ戻すため、スローが解除されないままになっていた)
  *   見た目(モノクロ・視点の重さ・ズーム)はCS_PlayerAmbushEffect・CS_PlayerCameraFovが isChainTime を見て行う
  * ・連続数(chainCount): 連続奇襲で何体目に当てたか(1体目は1)。連続奇襲でない奇襲を始めると0に戻す。見た目(連続数に応じたカメラ揺れ)用
  *   自分: 当ての段階のまま動けず、Animatorも止まる(Animatorを止めるのはCS_PlayerAmbushEffectがhitStopTimeを見て行う)
@@ -198,6 +201,7 @@ public class CS_PlayerAmbush : NetworkBehaviour
     private bool _isReturning;                   // スローから等倍へ戻っている途中か
     private float _returnElapsed;                // 戻り始めてからの時間(秒。実時間)
     private float _returnFrom;                   // 戻り始めた時のTime.timeScale
+    private bool _isRestorePending;              // スローを解除した時に、ほかの演出が時間を止めていて戻せなかった(自分の入れた値に戻ってきたら等倍へ戻す)
     private bool _holdBlowAway;                  // 今当てる悪人を、吹き飛ばさずに止めておくか(当てる処理の間だけ)
     private bool _playAmbushSeOnFinish;          // 当て終わった時に奇襲のSEを鳴らすか(スローにならなかった奇襲)
     private readonly List<CS_VillainKnockback> _heldVillains = new List<CS_VillainKnockback>();   // スロー中に止めている悪人
@@ -250,6 +254,8 @@ public class CS_PlayerAmbush : NetworkBehaviour
 
     private void Update()
     {
+        UpdatePendingRestore();
+
         // 当て終わってから受付時間が過ぎたら、スローを解除して止めていた悪人を吹き飛ばす
         if (_isChainTime && _phase == Phase.None && Time.unscaledTime >= _chainTimeEnd) ReleaseChainTime(0f);
         UpdateReturn();
@@ -712,6 +718,7 @@ public class CS_PlayerAmbush : NetworkBehaviour
             _savedFixedDeltaTime = Time.fixedDeltaTime;
         }
         _isReturning = false;
+        _isRestorePending = false;
         Time.timeScale = _savedTimeScale * _chainTimeScale;
         Time.fixedDeltaTime = _savedFixedDeltaTime * _chainTimeScale;
         _appliedTimeScale = Time.timeScale;   // 実際に入った値(戻す時に、他の演出が変えていないかを比べる)
@@ -769,8 +776,11 @@ public class CS_PlayerAmbush : NetworkBehaviour
         if (!_isReturning) return;
 
         // 他の演出がゲームの速さを変えたら、戻すのをやめる(物理の更新間隔だけは戻す)
+        // 時間を止めている(0の)間は、やめずに待つ(止めた演出が終わると、自分の入れた値に戻ってくるので、続きから戻す)
         if (!IsOwnTimeScale())
         {
+            if (Time.timeScale <= 0f) return;
+
             _isReturning = false;
             Time.fixedDeltaTime = _savedFixedDeltaTime;
             return;
@@ -809,8 +819,18 @@ public class CS_PlayerAmbush : NetworkBehaviour
     private void RestoreTimeScale()
     {
         if (IsOwnTimeScale()) Time.timeScale = _savedTimeScale;
+        else if (Time.timeScale <= 0f) _isRestorePending = true;   // ほかの演出が時間を止めている。戻ってきたら戻す(UpdatePendingRestore)
         Time.fixedDeltaTime = _savedFixedDeltaTime;
         _isReturning = false;
+    }
+
+    // 時間を止めていた演出が、自分の入れた値(スローの値)へ戻したら、等倍へ戻す。止めたまま別の値にされたら、何もしない
+    private void UpdatePendingRestore()
+    {
+        if (!_isRestorePending || Time.timeScale <= 0f) return;
+
+        _isRestorePending = false;
+        if (IsOwnTimeScale()) Time.timeScale = _savedTimeScale;
     }
 
     // ダメージを与える。スコア(CS_PlayerScoring)があればそれを通し、誰が倒したかをスコアに反映する

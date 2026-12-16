@@ -31,6 +31,17 @@ using UnityEngine.Rendering.HighDefinition;
           2026/12/10 Colour variations (variantOf) are made as materials too, but not remapped (not in the FBX)
           2026/12/15 Outlines and mask layers with blend shapes ("<mesh>_Outline", "<mesh>_Mask<n>") get
                      CS_MayaPreviewBlendFollow on the prefab: they follow the mesh's expressions
+          2026/12/16 Exports of version 5 (exes before 12/16): the material directions (_FaceFront, _FaceRight,
+                     _EyeGaze) turned here like the mesh; written unturned, the face came out red (lit from behind).
+                     The exe 2026_1216_09 already turns them but still writes version 5: a material is turned only
+                     when its front (_FaceFront, else _EyeGaze) looks to -Z (the live preview's front)
+          2026/12/16 Skinned meshes drawn in the mesh's space: a skinned renderer is drawn in its root bone's
+                     space, and Maya's root joint is turned (Jnt_Root: 90 degrees). The toon shaders read the
+                     face's front / right / up and the eyes in object space (measured on the mesh): in the
+                     exported model they turned with the joint (chin's underside lit, face shadow wrong).
+                     A "MeshFrame" under the root bone, where the mesh was at bind time, becomes the root bone:
+                     the mesh's space again, still moving with the root joint.
+                     Tools > Maya Preview > Fix Skinned Prefabs does it for prefabs exported before
 =====================================+
 */
 public class CSE_MayaPreviewExportImporter : AssetPostprocessor
@@ -131,10 +142,13 @@ public class CSE_MayaPreviewExportImporter : AssetPostprocessor
             }
         }
 
+        // Version 5: the mesh is turned (MayaTurn); the directions in its materials are not (exes before 12/16)
+        // or are (2026_1216_09): see NeedsTurn.
+        bool turnDirections = manifest.version >= CS_MayaPreviewExport.TurnedVersion && manifest.version < CS_MayaPreviewExport.DirectionsVersion;
         var materials = new List<Material>();
         if (buildMaterials && manifest.materials != null)
             foreach (CS_MayaPreviewExportMaterial data in manifest.materials)
-                materials.Add(data != null ? BuildMaterial(root, materialFolder, data) : null);
+                materials.Add(data != null ? BuildMaterial(root, materialFolder, data, turnDirections) : null);
         AssetDatabase.SaveAssets();
 
         // One object at the top (Chara_Test_UNLIT): it becomes the model root itself, no extra
@@ -152,6 +166,7 @@ public class CSE_MayaPreviewExportImporter : AssetPostprocessor
             SetupEyes(root + "/" + manifest.prefab);
             SetupShade(root + "/" + manifest.prefab);
         }
+        if (prefab) SetupSkinFrames(root + "/" + manifest.prefab);
         if (prefab) SetupBlendFollow(root + "/" + manifest.prefab);
         Debug.Log("Maya Preview Import : " + fbxPath +
                   (buildMaterials ? "  (" + materials.Count + " materials in " + materialFolder + ")" : "") +
@@ -325,6 +340,114 @@ public class CSE_MayaPreviewExportImporter : AssetPostprocessor
         finally { PrefabUtility.UnloadPrefabContents(contents); }
     }
 
+    // =========================================================
+    // Skinned meshes in the mesh's space
+    // =========================================================
+
+    public const string SkinFrameName = "MeshFrame";
+
+    // Prefabs exported before: fixed once per editor session, after the first load outside play mode.
+    private const string FixedKey = "MayaPreview.SkinFramesFixed";
+
+    [InitializeOnLoadMethod]
+    private static void FixOnLoad()
+    {
+        if (SessionState.GetBool(FixedKey, false)) return;
+        EditorApplication.delayCall += () =>
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode || SessionState.GetBool(FixedKey, false)) return;
+            SessionState.SetBool(FixedKey, true);
+            FixSkinnedPrefabs();
+        };
+    }
+
+    [MenuItem("Tools/Maya Preview/Fix Skinned Prefabs")]
+    private static void FixSkinnedPrefabs()
+    {
+        int prefabs = 0;
+        foreach (string guid in AssetDatabase.FindAssets("t:TextAsset"))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            if (!path.EndsWith(CS_MayaPreviewExport.ManifestExtension, StringComparison.OrdinalIgnoreCase)) continue;
+            CS_MayaPreviewExportManifest manifest;
+            try { manifest = JsonUtility.FromJson<CS_MayaPreviewExportManifest>(File.ReadAllText(path)); }
+            catch (Exception) { continue; }
+            if (manifest == null || manifest.version < 3 || string.IsNullOrEmpty(manifest.prefab)) continue;
+            if (SetupSkinFrames(RootOf(path, manifest) + "/" + manifest.prefab)) prefabs++;
+        }
+        Debug.Log("Maya Preview Import : Fix Skinned Prefabs  " + prefabs + " prefabs changed");
+    }
+
+    // Each skinned renderer whose root bone is not where its mesh was at bind time gets a frame under that bone.
+    private static bool SetupSkinFrames(string prefabPath)
+    {
+        var asset = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+        if (asset == null) return false;
+        bool missing = false;
+        foreach (SkinnedMeshRenderer renderer in asset.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            missing |= NeedsFrame(renderer, out _);
+        if (!missing) return false;
+        GameObject contents = PrefabUtility.LoadPrefabContents(prefabPath);
+        try
+        {
+            var report = new List<string>();
+            foreach (SkinnedMeshRenderer renderer in contents.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (!NeedsFrame(renderer, out Matrix4x4 bind)) continue;
+                Transform bone = renderer.rootBone;
+                Transform frame = FrameUnder(bone, bind);
+                renderer.localBounds = Moved(renderer.localBounds, bind.inverse);
+                renderer.rootBone = frame;
+                report.Add(renderer.name + " (" + bone.name + " " + bind.rotation.eulerAngles.ToString("F0") + ")");
+            }
+            PrefabUtility.SaveAsPrefabAsset(contents, prefabPath);
+            Debug.Log("Maya Preview Import : " + prefabPath + "  drawn in the mesh's space: " + string.Join(", ", report));
+            return true;
+        }
+        finally { PrefabUtility.UnloadPrefabContents(contents); }
+    }
+
+    // bind = the mesh's space in the root bone's space at bind time (Unity's bindpose of that bone).
+    private static bool NeedsFrame(SkinnedMeshRenderer renderer, out Matrix4x4 bind)
+    {
+        bind = Matrix4x4.identity;
+        Transform root = renderer != null ? renderer.rootBone : null;
+        if (root == null || root.name == SkinFrameName || renderer.sharedMesh == null) return false;
+        int index = Array.IndexOf(renderer.bones, root);
+        Matrix4x4[] bindposes = renderer.sharedMesh.bindposes;
+        bind = index >= 0 && index < bindposes.Length ? bindposes[index] : root.worldToLocalMatrix * renderer.transform.localToWorldMatrix;
+        for (int i = 0; i < 16; i++)
+            if (Mathf.Abs(bind[i] - Matrix4x4.identity[i]) > 1e-4f) return true;
+        return false;
+    }
+
+    // One frame per place under a bone: the mesh, its outline and its mask layers share it.
+    private static Transform FrameUnder(Transform bone, Matrix4x4 bind)
+    {
+        Vector3 position = bind.GetColumn(3);
+        Quaternion rotation = bind.rotation;
+        Vector3 scale = bind.lossyScale;
+        foreach (Transform child in bone)
+            if (child.name == SkinFrameName && (child.localPosition - position).sqrMagnitude < 1e-8f &&
+                Quaternion.Angle(child.localRotation, rotation) < 0.01f && (child.localScale - scale).sqrMagnitude < 1e-8f)
+                return child;
+        Transform frame = new GameObject(SkinFrameName).transform;
+        frame.SetParent(bone, false);
+        frame.localPosition = position;
+        frame.localRotation = rotation;
+        frame.localScale = scale;
+        return frame;
+    }
+
+    private static Bounds Moved(Bounds bounds, Matrix4x4 matrix)
+    {
+        Vector3 c = bounds.center, e = bounds.extents;
+        var result = new Bounds(matrix.MultiplyPoint3x4(c), Vector3.zero);
+        for (int i = 0; i < 8; i++)
+            result.Encapsulate(matrix.MultiplyPoint3x4(c + new Vector3((i & 1) != 0 ? e.x : -e.x, (i & 2) != 0 ? e.y : -e.y, (i & 4) != 0 ? e.z : -e.z)));
+        return result;
+    }
+
     // The outline and the mask layers of a mesh with blend shapes are other renderers with the same blend shapes:
     // an animation only moves the mesh's weights, so the script that copies them goes on those children.
     private static void SetupBlendFollow(string prefabPath)
@@ -395,8 +518,18 @@ public class CSE_MayaPreviewExportImporter : AssetPostprocessor
         if (changed) importer.SaveAndReimport();
     }
 
+    // A Maya model faces +Z in the written FBX and -Z in the live preview: the material's front still looking to
+    // -Z = written in the preview's space (not turned yet).
+    private static bool NeedsTurn(CS_MayaPreviewExportMaterial data)
+    {
+        foreach (string prop in new[] { "_FaceFront", "_EyeGaze" })
+            foreach (var v in data.vectors)
+                if (v.prop == prop) return v.value.z < 0f;
+        return false;
+    }
+
     // <Folder>/Material/MT_xxx.mat: made, or updated in place (references stay valid).
-    private static Material BuildMaterial(string root, string materialFolder, CS_MayaPreviewExportMaterial data)
+    private static Material BuildMaterial(string root, string materialFolder, CS_MayaPreviewExportMaterial data, bool turnDirections)
     {
         Shader shader = Shader.Find(data.shader);
         if (shader == null)
@@ -409,7 +542,13 @@ public class CSE_MayaPreviewExportImporter : AssetPostprocessor
         if (data.floats != null) foreach (var v in data.floats) if (material.HasProperty(v.prop)) material.SetFloat(v.prop, v.value);
         if (data.ints != null) foreach (var v in data.ints) if (material.HasProperty(v.prop)) material.SetInteger(v.prop, Mathf.RoundToInt(v.value));
         if (data.colors != null) foreach (var v in data.colors) if (material.HasProperty(v.prop)) material.SetColor(v.prop, v.value);
-        if (data.vectors != null) foreach (var v in data.vectors) if (material.HasProperty(v.prop)) material.SetVector(v.prop, v.value);
+        if (data.vectors != null)
+            foreach (var v in data.vectors)
+            {
+                if (!material.HasProperty(v.prop)) continue;
+                bool turn = turnDirections && data.maya && CS_MayaPreviewExport.IsMeshDirection(v.prop) && NeedsTurn(data);
+                material.SetVector(v.prop, turn ? CS_MayaPreviewExport.TurnedDirection(v.value) : v.value);
+            }
         if (data.textures != null)
         {
             foreach (CS_MayaPreviewExportTexture t in data.textures)

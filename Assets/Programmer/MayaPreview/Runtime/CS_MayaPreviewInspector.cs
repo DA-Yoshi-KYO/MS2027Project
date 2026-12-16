@@ -136,6 +136,7 @@ public partial class CS_MayaPreviewInspector : MonoBehaviour
         if (Time.unscaledTime >= _nextScan && UnityEngine.Rendering.OnDemandRendering.willCurrentFrameRender) Scan();
         _selection.Prune();
         TickPerformance();
+        TickShadowRange();
         TickLadder();
         TickExportRestore();
         TickContextMenu();

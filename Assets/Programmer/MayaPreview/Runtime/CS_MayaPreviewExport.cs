@@ -55,7 +55,8 @@ using UnityEngine.Rendering;
                      its outline and mask layers (CSE_MayaPreviewExportImporter puts it on the prefab)
           2026/12/16 The directions in the materials (_FaceFront, _FaceRight, _EyeGaze: object space) are turned
                      like the mesh (MayaTurn): the face's SDF map took the light for the one from the other
-                     side (front <-> back, left <-> right), the eyes looked backwards.
+                     side (front <-> back, left <-> right), the eyes looked backwards. Manifest version 6
+                     (DirectionsVersion): the importer turns them for version 5 exports (exes before this)
                      Model names (fbx / prefab / json) keep the "_" of the Maya name: "Grp_Mesh_Test_SDF"
                      came out "GrpMeshTestSDF". Material names stay UpperCamel (the existing MT_ assets)
 =====================================+
@@ -194,7 +195,8 @@ public static class CS_MayaPreviewExport
     private const string LivePrefix = "MayaLive_";
     public const float MayaUnitsToMetres = 0.01f;   // Maya sends centimetres, whatever the scene's unit is
     private const int MetresVersion = 4;            // manifests from this version: Maya node positions in metres
-    private const int TurnedVersion = 5;            // manifests from this version: Maya node transforms turned (MayaTurn)
+    public const int TurnedVersion = 5;             // manifests from this version: Maya node transforms turned (MayaTurn)
+    public const int DirectionsVersion = 6;         // manifests from this version: the material directions turned too
     // The preview shows Maya data as Maya (x, y, z) -> Unity (x, y, -z), but Maya's own FBX export comes into
     // Unity as (-x, y, z): the same model turned 180 degrees about Y. Maya data is turned by this on export, so
     // the FBX holds Maya's own coordinates and the model faces +Z in Unity like any FBX from Maya.
@@ -207,8 +209,8 @@ public static class CS_MayaPreviewExport
     // Directions in a material that are in the mesh's own space (set by the preview for the live mesh): the
     // written mesh is turned (MayaTurn), so these turn with it. w is kept (_EyeGaze: 1 = measured).
     private static readonly string[] MeshDirections = { "_FaceFront", "_FaceRight", "_EyeGaze" };
-    private static bool IsMeshDirection(string prop) => Array.IndexOf(MeshDirections, prop) >= 0;
-    private static Vector4 TurnedDirection(Vector4 v)
+    public static bool IsMeshDirection(string prop) => Array.IndexOf(MeshDirections, prop) >= 0;
+    public static Vector4 TurnedDirection(Vector4 v)
     {
         Vector3 turned = Turned(new Vector3(v.x, v.y, v.z));
         return new Vector4(turned.x, turned.y, turned.z, v.w);
@@ -677,7 +679,7 @@ public static class CS_MayaPreviewExport
 
             var manifest = new CS_MayaPreviewExportManifest
             {
-                version = TurnedVersion,
+                version = DirectionsVersion,
                 rig = w.joints.Count > 0,
                 name = name,
                 type = type.id,

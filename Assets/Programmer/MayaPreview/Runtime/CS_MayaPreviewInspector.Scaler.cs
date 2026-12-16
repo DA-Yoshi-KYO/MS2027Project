@@ -16,11 +16,12 @@ using UnityEngine.Rendering.HighDefinition;
           2026/11/06 Off was 1 cm = 1 m (100x too big) and On another 100x on top: Off is now
                      the real size and On is 100x
           2026/11/09 On by default
-          2026/12/16 Shadows for the 100x size: the camera stands 100x as far from the model, and the scene's
-                     shadow distance (CharacterShadowVolume: 30 m) was passed a few steps back (the hair's
-                     shadow on the face went out first). While on, a volume of the preview's own (above the
-                     scene's) gives the shadows 600 m (6 m at real size), the first cascade to 30 m: a
-                     close-up keeps the detail it had
+          2026/12/16 Shadow range from the camera's distance: at 100x the camera stands 100x as far, and the
+                     scene's shadow distance (CharacterShadowVolume: 30 m) was passed a few steps back (the
+                     hair's shadow on the face went out first). Range = 4 x the orbit distance (what is looked
+                     at falls in the scene's 3rd cascade, 0.6 - 1.2 x): the same detail on screen at any distance.
+                     Near (under the scene's 30 m) the scene's own settings, unchanged (a fixed 600 m made
+                     everything seen at real size blurred: the first cascade 30 m deep)
 =====================================+
 */
 public partial class CS_MayaPreviewInspector
@@ -34,9 +35,10 @@ public partial class CS_MayaPreviewInspector
     private bool _mayaScaler;
     private Rect _mayaScalerButton;
 
-    private const float ScalerShadowDistance = 600f;                         // m at 100x = 6 m at real size
-    private static readonly float[] ScalerShadowSplits = { 0.05f, 0.15f, 0.35f };   // 30 m, 90 m, 210 m
-    private Volume _scalerShadows;
+    private const float ShadowRangeScene = 30f;          // the scene's own range (CharacterShadowVolume): kept up to it
+    private const float ShadowRangePerDistance = 4f;     // x the orbit distance; the scene's splits 0.05 / 0.15 / 0.3
+    private Volume _shadowRange;
+    private HDShadowSettings _shadowRangeSettings;
 
     private void LoadMayaScaler()
     {
@@ -56,39 +58,38 @@ public partial class CS_MayaPreviewInspector
     // Also called from Scan (the root can be created after this component).
     private void ApplyMayaScaler()
     {
-        ApplyScalerShadows();
         Transform root = _scanModelRoot != null ? _scanModelRoot : CS_MayaPreviewExport.ModelRoot();
         if (root == null) return;
         Vector3 scale = Vector3.one * (MayaCentimetresToMetres * (_mayaScaler ? MayaScalerFactor : 1f));
         if (root.localScale != scale) root.localScale = scale;
     }
 
-    // On: the preview's own shadow range for the 100x size, above the scene's volumes. Off: the scene's.
-    private void ApplyScalerShadows()
+    // Every frame: the shadows reach 4 x as far as the camera's pivot (the scene's splits put what is looked at in
+    // the 3rd cascade). Under the scene's range: the scene's settings, this volume off.
+    private void TickShadowRange()
     {
-        if (_scalerShadows == null)
+        float range = _controller != null ? _controller.OrbitDistance * ShadowRangePerDistance : 0f;
+        bool on = range > ShadowRangeScene;
+        if (on && _shadowRange == null)
         {
-            if (!_mayaScaler) return;
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
-            profile.name = "MayaScaler Shadows";
+            profile.name = "Preview Shadow Range";
             profile.hideFlags = HideFlags.DontSave;
-            HDShadowSettings shadow = profile.Add<HDShadowSettings>(false);
-            shadow.maxShadowDistance.Override(ScalerShadowDistance);
-            shadow.cascadeShadowSplitCount.Override(4);
-            shadow.cascadeShadowSplit0.Override(ScalerShadowSplits[0]);
-            shadow.cascadeShadowSplit1.Override(ScalerShadowSplits[1]);
-            shadow.cascadeShadowSplit2.Override(ScalerShadowSplits[2]);
-            _owned.Add(shadow);
+            _shadowRangeSettings = profile.Add<HDShadowSettings>(false);
+            _shadowRangeSettings.maxShadowDistance.overrideState = true;
+            _owned.Add(_shadowRangeSettings);
             _owned.Add(profile);
 
-            var holder = new GameObject("MayaScaler Shadows");
+            var holder = new GameObject("Preview Shadow Range");
             holder.AddComponent<CS_MayaPreviewInternal>();
             holder.transform.SetParent(transform, false);
-            _scalerShadows = holder.AddComponent<Volume>();
-            _scalerShadows.isGlobal = true;
-            _scalerShadows.priority = 1000f;
-            _scalerShadows.sharedProfile = profile;
+            _shadowRange = holder.AddComponent<Volume>();
+            _shadowRange.isGlobal = true;
+            _shadowRange.priority = 1000f;
+            _shadowRange.sharedProfile = profile;
         }
-        _scalerShadows.enabled = _mayaScaler;
+        if (_shadowRange == null) return;
+        if (_shadowRange.enabled != on) _shadowRange.enabled = on;
+        if (on) _shadowRangeSettings.maxShadowDistance.value = range;
     }
 }

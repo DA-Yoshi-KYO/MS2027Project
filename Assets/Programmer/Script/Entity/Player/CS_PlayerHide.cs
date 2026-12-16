@@ -107,6 +107,7 @@ public class CS_PlayerHide : NetworkBehaviour
     private bool _wasHiddenForSe;           // 前のフレームで隠れていたか(SE用)
     private bool _isMufflingBgm;            // 自分が隠れていて、BGMをこもらせているか(消える時に戻すため)
     private float _muffleBgmProgress;       // BGMのこもりの進み具合(0〜1。隠れている間は増え、やめると減る。カーブの横軸)
+    private float _hiddenAmount;            // 隠れている深さ(0〜1。進み具合をカーブに通した値。BGMのこもり具合・画面の効果の強さに使う。本人の手元)
 
     private const int _sightHitBufferSize = 16;   // 視線の判定で一度に調べる当たりの上限
     private readonly RaycastHit[] _sightHits = new RaycastHit[_sightHitBufferSize];
@@ -139,6 +140,7 @@ public class CS_PlayerHide : NetworkBehaviour
 
     public bool isHiding => _isFlying;                      // SAでハイドポイントへ飛んでいる最中か(本人の手元)
     public bool isHidden => _isHidden.Value;                // 隠れている状態か(全員で分かる。サーバーが決める)
+    public float hiddenAmount => _hiddenAmount;             // 隠れている深さ(0〜1。BGMのこもり具合と同じカーブ・速さで増減する。本人の手元のみ)
     public bool isInHideBox => CS_HidePoint.IsInsideAny(bodyCenter);   // 体の中心が隠れられる箱の中にあるか(その場で調べる)
     public CS_SAPoint currentHidePoint => FindHidePoint(bodyCenter);   // 体の中心が入っている、隠れられる箱を持つSAポイント(無ければnull。その場で調べる。SAヒントUI用)
     // SAで着いたばかりのSAポイント(種類を問わない。着く位置から_arrivedHintLeaveDistanceより離れる・ジャンプする・次のSAを始める・SAポイントが無効になると、nullになる。SAヒントUI用)
@@ -187,6 +189,7 @@ public class CS_PlayerHide : NetworkBehaviour
 
         // 隠れたまま消えた・無効になった時は、こもらせたBGMを元に戻す
         _muffleBgmProgress = 0f;
+        _hiddenAmount = 0f;
         if (_isMufflingBgm)
         {
             _isMufflingBgm = false;
@@ -310,14 +313,18 @@ public class CS_PlayerHide : NetworkBehaviour
     // 隠れるのをやめたら、同じカーブを_unmuffleBgmSpeed倍の速さで逆にたどって戻す
     // 進み具合を0に戻さずに増減させるので、SAポイントを次々に移る間も、こもる・戻るがなめらかにつながる(やかましくならない)
     // 奇襲のスローなどでゲームの速さが変わっても同じ速さになるよう、実時間で進める
+    // こもり具合(hiddenAmount)は、画面の効果(CS_PlayerHideScreenEffect)も同じ値で強さを合わせる(BGMをこもらせない設定でも求める)
     private void UpdateBgmMuffle()
     {
-        if (!_muffleBgmWhileHidden || _player == null || !_player.isLocalPlayer || CS_SoundManager.instance == null) return;
+        if (_player == null || !_player.isLocalPlayer) return;
 
         float step = Time.unscaledDeltaTime / _muffleBgmTime;
         _muffleBgmProgress = Mathf.Clamp01(_muffleBgmProgress + (_isHidden.Value ? step : -step * _unmuffleBgmSpeed));
+        _hiddenAmount = _muffleBgmProgress <= 0f ? 0f : Mathf.Clamp01(_muffleBgmCurve.Evaluate(_muffleBgmProgress));
 
-        float amount = _muffleBgmProgress <= 0f ? 0f : Mathf.Clamp01(_muffleBgmCurve.Evaluate(_muffleBgmProgress));
+        if (!_muffleBgmWhileHidden || CS_SoundManager.instance == null) return;
+
+        float amount = _hiddenAmount;
         if (amount <= 0f && !_isMufflingBgm) return;
 
         _isMufflingBgm = amount > 0f;

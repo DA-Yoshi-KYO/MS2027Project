@@ -5,6 +5,7 @@
  * ------------------------------------------------
  * 2026-12-16 | 初回作成
  * 2026-12-17 | 「調整」で選んだ広告の設定を直せるようにした
+ * 2026-12-17 | 表示モードと画像の設定欄を、広告ドローンでも使えるようにした
  * ================================================ */
 
 using System.Collections.Generic;
@@ -27,12 +28,21 @@ public static class CSED_PlacementHologramSettings
 
     public static void Draw()
     {
-        DrawDisplay();
-        EditorGUILayout.Space();
         CSED_PlacementState.hologramSize = Mathf.Max(0.5f, EditorGUILayout.FloatField("大きさ(一辺 m)", CSED_PlacementState.hologramSize));
         CSED_PlacementState.hologramBottomHeight = Mathf.Max(0.0f, EditorGUILayout.FloatField(new GUIContent("床からの高さ(m)", "床・屋上に置く時の、下端の高さ。壁をクリックした時は、クリックした点が中心になる"), CSED_PlacementState.hologramBottomHeight));
 
-        DrawSymbols();
+        EditorGUILayout.Space();
+        DrawContent("1つ以上選んでください(選ばないと置けません)");
+    }
+
+    /// <summary>
+    /// 表示モードと使う画像の設定欄(ホログラム広告と、広告ドローンで使う)
+    /// </summary>
+    /// <param name="noImageMessage">画像が1つも選ばれていない時の注意</param>
+    public static void DrawContent(string noImageMessage)
+    {
+        DrawDisplay();
+        DrawSymbols(noImageMessage);
         DrawApplyButton();
     }
 
@@ -50,7 +60,7 @@ public static class CSED_PlacementHologramSettings
     }
 
     // 使う画像のチェックボックス(画像の一覧は、プレハブに登録してあるもの)
-    private static void DrawSymbols()
+    private static void DrawSymbols(string noImageMessage)
     {
         GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(CSED_PlacementBuilder.hologramPrefabPath);
         if (prefab == null)
@@ -69,7 +79,7 @@ public static class CSED_PlacementHologramSettings
         }
 
         DrawThumbnails(symbols, CSED_PlacementState.IsHologramUsed, CSED_PlacementState.SetHologramUsed);
-        if (CSED_PlacementState.GetHologramNumbers(symbols.Count).Count == 0) EditorGUILayout.HelpBox("1つ以上選んでください(選ばないと置けません)", MessageType.Warning);
+        if (CSED_PlacementState.GetHologramNumbers(symbols.Count).Count == 0) EditorGUILayout.HelpBox(noImageMessage, MessageType.Warning);
     }
 
     // 画像の一覧を、チェックボックス付きで並べる
@@ -202,12 +212,21 @@ public static class CSED_PlacementHologramSettings
 
     private static void DrawApplyButton()
     {
-        CS_HologramSymbol[] selected = Selection.GetFiltered<CS_HologramSymbol>(SelectionMode.Editable);
-        using (new EditorGUI.DisabledScope(selected.Length == 0))
+        // 選んだ物の中の広告(広告ドローンを選んでいる時は、付いている広告)
+        List<CS_HologramSymbol> selected = new List<CS_HologramSymbol>();
+        foreach (GameObject target in Selection.gameObjects)
+        {
+            if (!EditorUtility.IsPersistent(target)) selected.AddRange(target.GetComponentsInChildren<CS_HologramSymbol>(true));
+        }
+        using (new EditorGUI.DisabledScope(selected.Count == 0))
         {
             if (!GUILayout.Button("選んでいる広告へ、この画像と表示の設定を入れる")) return;
 
-            foreach (CS_HologramSymbol hologram in selected) CSED_PlacementBuilder.ApplyHologramValues(hologram);
+            foreach (CS_HologramSymbol hologram in selected)
+            {
+                CSED_PlacementBuilder.ApplyHologramValues(hologram);
+                CSED_PlacementState.RememberEdited(hologram.transform);
+            }
         }
     }
 }

@@ -40,7 +40,7 @@ using UnityEngine.InputSystem;
  * ・ゲームが始まるまでの扱い(CS_GameStartGate)はCS_PlayerIntroCameraが行う
  * ・カメラの動き・アニメーションは映像(Timeline)側で作る。ここでは決めない
  * ・オープニングの間は、本物の悪人・警察・ドローンを隠す(映らないように。ゲームが始まるまで止まっているだけなので)
- *   見た目(Renderer.forceRenderingOff)・頭上のUI(Canvasのオブジェクト)・ライトを消し、終わったら元に戻す
+ *   見た目(Renderer.forceRenderingOff)・頭上のUI(Canvasのオブジェクト)・ライト・視界の光(CS_VillainVisionLight・CS_PoliceVisionLight)を消し、終わったら元に戻す
  *   他のスクリプトがenabledを切り替えても戻らないよう、RendererはforceRenderingOff、頭上のUIはオブジェクトごと止める(CS_VillainHpUIが距離でCanvasを切り替えるため)
  * ・オープニングの間は、画面のUI(HUD)を隠す。CS_UIKeepVisibleのDuring Opening Waitが付いたUI(ハイドマーカー・ロックオン)だけ残す
  *   隠すUIには、無効にしたCanvasを付ける(GameObjectは止めない。UIのスクリプトが動いたままでよいように)。終わったら外す
@@ -486,6 +486,10 @@ public class CS_PlayerOpening : MonoBehaviour
             _hiddenWorldObjects.Add(target.gameObject);
         }
         foreach (Light target in character.GetComponentsInChildren<Light>()) HideBehaviour(target);
+
+        // 視界の光(地面の扇形)は、キャラの子ではない別のオブジェクトに描くので、上では消えない。スクリプトを止めると光も消え、戻すとまた出る
+        if (character.TryGetComponent(out CS_VillainVisionLight villainVision)) HideBehaviour(villainVision);
+        if (character.TryGetComponent(out CS_PoliceVisionLight policeVision)) HideBehaviour(policeVision);
     }
 
     private void HideBehaviour(Behaviour target)

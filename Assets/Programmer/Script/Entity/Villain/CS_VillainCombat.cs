@@ -87,15 +87,16 @@ using UnityEngine.AI;
  * ・ダメージを与えるのはプレイヤー(CS_PlayerHealth)のみ。悪人同士では当たらない(警察はそもそもダメージを受けない)
  * ・移動速度 = プレイヤーの通常移動速度(Player Base Stats) × CS_VillainStats.moveSpeedMultiplier
  * ・移動(経路探索)はCS_VillainMove(NavMeshAgent)に任せる。このクラスは目的地を決めるだけ
- * ・攻撃されたら、攻撃者が警察ならその警察を狙う。それ以外は近くのプレイヤー(いなければ警察)を狙う
+ * ・攻撃されたら、攻撃者が警察なら逃げる(下の「警察から逃げる」)。それ以外は近くのプレイヤーを狙う
  *   (プレイヤーの攻撃は攻撃者が渡されないことがあるため、プレイヤーは今まで通り近くから探す)
- * ・警察(CS_PoliceBrain)
- *   プレイヤーと同じように臨戦態勢範囲で気付き、追いかけて攻撃する(仕様: 警察に戦いを挑んで負ける)
- *   標的にする優先度は 陽動ホログラム > プレイヤー > 警察
- *   → 警察を追跡中に、臨戦態勢範囲にホログラム・プレイヤーが入ったら、そちらに切り替える
- *   警察は倒せない(IDamageableではない)ので、攻撃は当たってもダメージにならない。最後は警察に倒される
- *   警察が消える演出に入った(CS_PoliceBrainが無効になった)ら、近くに別の標的がいればそちらを狙い、いなければ帰還する
- *   見失う判定などは、プレイヤーを標的にしている時と同じ(警察が見えなくなったら追跡をやめる)
+ * ・警察から逃げる(CS_PoliceBrain。_fleeFromPolice)
+ *   警察には攻撃しに行かず、逃げる(標的にするのは 陽動ホログラム > プレイヤー だけ)
+ *   犯罪中・巡回中・帰還中・ホログラムを追っている間に、_fleeRange m以内に警察が来たら(攻撃された時も)、逃走(Flee)になる
+ *   プレイヤーを追っている・攻撃している間(プレイヤーと接敵している間)は、警察が来ても逃げずにプレイヤーとの戦闘を続ける
+ *   逃走中は、一番近い警察と反対の方へ_fleeStepDistance mずつ目的地を決めて、普段の_fleeSpeedMultiplier倍の速さで走る
+ *   逃走中に攻撃された・視界にプレイヤーが入った時は、プレイヤーとの戦闘に移る
+ *   _fleeSafeDistance m以内に警察がいない状態が_fleeCalmTime秒続いたら、帰還(Return)して犯罪に戻る
+ *   逃走中は犯罪を進めない(isCommittingCrimeはfalse)。臨戦態勢でもない(isEngagedはfalse。奇襲もできる)
  * ・陽動ホログラム(CS_Hologram)
  *   臨戦態勢範囲にホログラムがあると気付き、プレイヤーより優先して標的にする(追いかけて攻撃するが、ホログラムは消えない)
  *   気付くのは犯罪中と、プレイヤーを追跡中(攻撃中は攻撃が終わってから)。帰還中は気付かない
@@ -120,6 +121,7 @@ public class CS_VillainCombat : NetworkBehaviour
         Chase,      // ターゲットを追いかけている
         Attack,     // 攻撃中(溜め・攻撃判定)
         Return,     // スポーン位置へ戻っている
+        Flee,       // 警察から逃げている
     }
 
     private const float _scanInterval = 0.2f;     // 臨戦態勢範囲を確認する間隔(秒)
@@ -195,6 +197,31 @@ public class CS_VillainCombat : NetworkBehaviour
     [Tooltip("スポーン位置からこれ以上離れたら追跡をやめて戻る距離(m)")]
     private float _leashRange = 15f;
 
+    [Header("警察から逃げる")]
+    [SerializeField]
+    [Tooltip("警察が近くに来たら逃げるか(プレイヤーと接敵している間は逃げない)")]
+    private bool _fleeFromPolice = true;
+
+    [SerializeField, Min(0f)]
+    [Tooltip("この距離(m)以内に警察が来たら逃げ始める")]
+    private float _fleeRange = 8f;
+
+    [SerializeField, Min(0f)]
+    [Tooltip("この距離(m)以内に警察がいない状態が続いたら、逃げるのをやめて戻る")]
+    private float _fleeSafeDistance = 14f;
+
+    [SerializeField, Min(0f)]
+    [Tooltip("警察がいない状態がこの秒数続いたら、逃げるのをやめて戻る")]
+    private float _fleeCalmTime = 1f;
+
+    [SerializeField, Min(0f)]
+    [Tooltip("逃げる時の速さ(通常の移動速度に対する倍率)")]
+    private float _fleeSpeedMultiplier = 1.2f;
+
+    [SerializeField, Min(0.5f)]
+    [Tooltip("逃げる時、警察と反対の方へ一度に目的地を決める距離(m)")]
+    private float _fleeStepDistance = 6f;
+
     [Header("ランダムイベント")]
     [SerializeField, Min(0f)]
     [Tooltip("ターゲットがイベントの範囲の外に出てから、追跡をやめるまでの時間(秒)")]
@@ -225,6 +252,9 @@ public class CS_VillainCombat : NetworkBehaviour
     private Transform _target;               // 標的(プレイヤー、警察、または陽動ホログラム)
     private CS_PlayerHealth _targetPlayer;   // 標的がプレイヤーの時のHP(倒れたかの判定に使う)。それ以外の時はnull
     private CS_PoliceBrain _targetPolice;    // 標的が警察の時の行動(消える演出中かの判定に使う)。それ以外の時はnull
+    private Transform _fleeFrom;             // 逃げている相手(一番近い警察)
+    private float _fleeCalmTimer;            // 近くに警察がいない状態が続いている秒数
+    private float _fleeScanTimer;            // 次に近くの警察を調べるまでの時間(秒)
     private CS_PlayerHide _targetHide;       // 標的がプレイヤーの時の隠れている判定。それ以外の時・付いていない時はnull
     private Vector3 _homePosition;        // スポーンした位置(犯罪を行う場所)
     private Quaternion _homeRotation;
@@ -270,7 +300,6 @@ public class CS_VillainCombat : NetworkBehaviour
         ? Vector3.Distance(transform.position, _eventAreaCenter) + _eventAreaRadius
         : _stats.engageRange;
     private bool isTargetHologram => _target != null && _targetPlayer == null && _targetPolice == null;   // 陽動ホログラムを狙っているか
-    private bool isTargetPolice => _targetPolice != null;   // 警察を狙っているか
 
     private void Awake()
     {
@@ -373,6 +402,7 @@ public class CS_VillainCombat : NetworkBehaviour
             case State.Chase:  UpdateChase();  break;
             case State.Attack: UpdateAttack(); break;
             case State.Return: UpdateReturn(); break;
+            case State.Flee:   UpdateFlee();   break;
         }
     }
 
@@ -383,7 +413,8 @@ public class CS_VillainCombat : NetworkBehaviour
         bool isPatrolling = _patrol != null && _group != null && _patrol.Tick(this, _group, moveSpeed, Time.fixedDeltaTime);
         if (!isPatrolling) _move.Stop();
 
-        ScanEngageRange();
+        if (ScanEngageRange()) return;
+        TryStartFlee();
     }
 
     private void UpdateChase()
@@ -401,8 +432,11 @@ public class CS_VillainCombat : NetworkBehaviour
             return;
         }
 
-        // 追っている標的より優先度が高い標的(ホログラム、警察を追っている時はプレイヤーも)に気付いたら、そちらを狙う
+        // 追っている標的より優先度が高い標的(ホログラム)に気付いたら、そちらを狙う
         if (!isTargetHologram) ScanHigherPriorityTarget();
+
+        // プレイヤーと接敵していない時(ホログラムを追っている時)は、警察が来たら逃げる
+        if (_targetPlayer == null && TryStartFlee()) return;
 
         Vector3 toTarget = GetFlatDirection(_target.position);
         if (!TryAcquireAttackSlot())
@@ -456,6 +490,8 @@ public class CS_VillainCombat : NetworkBehaviour
     // 戻っている間は、プレイヤーが臨戦態勢範囲に入っても追跡しない(攻撃された時の反撃はHandleDamagedByで行う)
     private void UpdateReturn()
     {
+        if (TryStartFlee()) return;
+
         if (_patrol != null && _group != null)
         {
             bool hasRejoined = _patrol.TickReturn(this, _group, moveSpeed, out bool isPatrol);
@@ -623,10 +659,11 @@ public class CS_VillainCombat : NetworkBehaviour
     {
         if (isEngaged || _health.currentHp <= 0f) return;
 
+        // 警察に攻撃されたら逃げる(プレイヤーと接敵している間は、上で戻っているので逃げない)
         CS_PoliceBrain police = attacker != null ? attacker.GetComponentInParent<CS_PoliceBrain>() : null;
-        if (IsValidTarget(police) && !IsOutsideConfinedArea(police.transform.position))
+        if (IsValidTarget(police))
         {
-            SetTarget(police.transform, null);
+            if (_fleeFromPolice) StartFlee(police.transform);
             return;
         }
 
@@ -643,22 +680,13 @@ public class CS_VillainCombat : NetworkBehaviour
     }
 
     // 一定間隔ごとに、臨戦態勢範囲に今の標的より優先度が高い標的がないか確認し、あれば切り替える
-    // 陽動ホログラムは常に優先する。警察を追っている時は、プレイヤーも優先する
+    // 陽動ホログラムは常に優先する
     private void ScanHigherPriorityTarget()
     {
         if (!TickScanTimer()) return;
 
         Transform hologram = FindNearestHologram(engageRange);
-        if (hologram != null)
-        {
-            SetTarget(hologram, null);
-            return;
-        }
-
-        if (!isTargetPolice) return;
-
-        CS_PlayerHealth player = FindNearestPlayer(engageRange);
-        if (player != null) SetTarget(player.transform, player);
+        if (hologram != null) SetTarget(hologram, null);
     }
 
     // 確認する間隔(scanInterval)がたったか
@@ -672,7 +700,7 @@ public class CS_VillainCombat : NetworkBehaviour
     }
 
     // 指定範囲で一番近い標的を探し、見つかったら追跡を始める
-    // 優先度は 陽動ホログラム > プレイヤー > 警察
+    // 優先度は 陽動ホログラム > プレイヤー(警察は標的にせず、逃げる。TryStartFlee)
     // includeHolograms: 陽動ホログラムも探すか(見つかればプレイヤーより優先する)
     // useSight: プレイヤーは正面の視野(noticeAngle)にいる時だけ気付くか(犯罪中・巡回中の確認だけtrue)
     private bool TryEngageInRange(float range, bool includeHolograms, bool useSight = false)
@@ -685,16 +713,89 @@ public class CS_VillainCombat : NetworkBehaviour
         }
 
         CS_PlayerHealth player = FindNearestPlayer(range, useSight);
-        if (player != null)
-        {
-            SetTarget(player.transform, player);
-            return true;
-        }
+        if (player == null) return false;
 
-        CS_PoliceBrain police = FindNearestPolice(range);
+        SetTarget(player.transform, player);
+        return true;
+    }
+
+    // ========================================
+    // 警察から逃げる
+    // ========================================
+
+    // 一定間隔ごとに、_fleeRange m以内に警察がいないか確認し、いれば逃げ始める
+    private bool TryStartFlee()
+    {
+        if (!_fleeFromPolice || !TickFleeScanTimer()) return false;
+
+        CS_PoliceBrain police = FindNearestPolice(_fleeRange);
         if (police == null) return false;
 
-        SetTarget(police.transform, null);
+        StartFlee(police.transform);
+        return true;
+    }
+
+    // 逃走を始める(追っている標的・攻撃枠は手放す)
+    private void StartFlee(Transform from)
+    {
+        if (_state == State.Attack) SetAttackPhase(CSE_VillainAttackPhase.None);
+        ClearTarget();
+        ReleaseAttackSlot();
+        _fleeFrom = from;
+        _fleeCalmTimer = 0f;
+        _state = State.Flee;
+    }
+
+    // 逃走中。警察と反対の方へ走り、警察が離れたら戻る。プレイヤーが視界に入ったら、プレイヤーとの戦闘に移る
+    private void UpdateFlee()
+    {
+        // 視界に入ったプレイヤーとは戦う(接敵したら逃げない)
+        if (TickScanTimer())
+        {
+            CS_PlayerHealth player = FindNearestPlayer(engageRange, true);
+            if (player != null)
+            {
+                _fleeFrom = null;
+                SetTarget(player.transform, player);
+                return;
+            }
+        }
+
+        // 一番近い警察を調べ直す。いない状態が続いたら戻る
+        if (TickFleeScanTimer())
+        {
+            CS_PoliceBrain police = FindNearestPolice(_fleeSafeDistance);
+            _fleeFrom = police != null ? police.transform : null;
+        }
+        if (_fleeFrom == null || !_fleeFrom.gameObject.activeInHierarchy)
+        {
+            _fleeCalmTimer += Time.fixedDeltaTime;
+            if (_fleeCalmTimer >= _fleeCalmTime)
+            {
+                _fleeFrom = null;
+                _state = State.Return;
+            }
+            return;
+        }
+        _fleeCalmTimer = 0f;
+
+        // 警察と反対の方へ、_fleeStepDistance m先を目的地にして走る(NavMeshの上に収める)
+        Vector3 away = transform.position - _fleeFrom.position;
+        away.y = 0f;
+        if (away.sqrMagnitude < 0.0001f) away = -transform.forward;
+        Vector3 destination = transform.position + away.normalized * _fleeStepDistance;
+        if (NavMesh.SamplePosition(destination, out NavMeshHit hit, _fleeStepDistance, NavMesh.AllAreas)) destination = hit.position;
+
+        _move.MoveTo(ClampToEventArea(destination), moveSpeed * _fleeSpeedMultiplier);
+    }
+
+    // 近くの警察を調べる間隔(scanInterval)がたったか
+    private bool TickFleeScanTimer()
+    {
+        _fleeScanTimer -= Time.fixedDeltaTime;
+        if (_fleeScanTimer > 0f) return false;
+
+        _fleeScanTimer = _scanInterval;
         return true;
     }
 

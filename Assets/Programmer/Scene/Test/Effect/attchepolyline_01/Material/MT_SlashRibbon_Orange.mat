@@ -39,21 +39,26 @@ Material:
     m_Floats:
     - _Darken: 1
     - _Dissolve: 1.5
-    - _DissolveSoftness: 0.047
-    - _ExposureCompensate: 0.381
-    - _GlowEdgeFade: 0.15
+    - _DissolveSoftness: 0.5
+    - _ExposureCompensate: 0
+    - _GlowEdgeFade: 0.22
     - _GlowIntensity: 0
-    - _GlowSize: 3
-    - _GlowThreshold: 0.5
-    - _HotBoost: 20
-    - _HotThreshold: 0.234
-    - _Intensity: 0.63
-    - _NoiseHeat: 0.583
-    - _NoiseScroll: -3.91
+    - _GlowSize: 7
+    - _GlowThreshold: 0.626
+    - _HotBoost: 23.5
+    - _HotThreshold: 0.584
+    - _Intensity: 10.6
+    - _MinViewAngle: 10
+    - _NoiseHeat: 1
+    - _NoiseScroll: -10.41
     - _NoiseShape: 1
-    - _TailDissolve: 0.677
+    - _SideFade: 0.761
+    - _SideFadeAngle: 1
+    - _SideViewAngle: 45
+    - _TailDissolve: 0.367
+    - _ViewRaise: 1
     m_Colors:
-    - _GlowColor: {r: 1, g: 0.3, b: 0.15, a: 1}
-    - _Tint: {r: 1, g: 0, b: 0, a: 1}
+    - _GlowColor: {r: 1, g: 0, b: 0.01960802, a: 1}
+    - _Tint: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

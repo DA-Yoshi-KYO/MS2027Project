@@ -29,6 +29,39 @@ MonoBehaviour:
   _battleSpawnDelay: 5
   _battleSpawnDistance: 60
   _battleWatchRadius: 40
+  _useDispatchLottery: 1
+  _dispatchChances:
+  - area: 0
+    oneIn: 0
+  - area: 1
+    oneIn: 5
+  - area: 2
+    oneIn: 3
+  _dispatchOneInDefault: 3
+  _dispatchLotteryLog: 0
+  _useRoutePatrol: 1
+  _routePatrolDebug: 0
+  _routePatrolTrigger: 0
+  _routePatrolCooldown: 20
+  _routePatrolWaitDuration: 3
+  _routePatrolPassDistance: 20
+  _routePatrolPoliceNearby: 15
+  _routePatrolTimingTolerance: 1.5
+  _routePatrolRoadNames:
+  - BG_Road
+  - BG_Sidewalk
+  - Highway_Roaf
+  - Road
+  _exitPatrolCountPerExit: 1
+  _exitPatrolMaxExits: 6
+  _exitPatrolSearchRadius: 40
+  _exitPatrolArriveTime: 4
+  _exitPatrolPlayerDistance: 20
+  _routePatrolCount: 2
+  _routePatrolMinAhead: 15
+  _routePatrolLookAhead: 60
+  _routePatrolArriveEarly: 1.5
+  _routePatrolMinPlayerSpeed: 2
   _useSquadRange: 1
   _squadSpawnDistance: 80
   _squadDespawnDistance: 100

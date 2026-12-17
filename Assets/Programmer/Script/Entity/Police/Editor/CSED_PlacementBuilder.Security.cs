@@ -7,6 +7,7 @@
  * 2026-12-04 | 防犯カメラを置けるようにした
  * 2026-12-06 | 防犯カメラの視線の動き(範囲を塗りつぶす・ルート)を選べるようにした
  * 2026-12-14 | 悪人を置く区域を、ゲームと同じ区域分け(CS_CrimeAreaLayout)で決めるようにした
+ * 2026-12-17 | 削除したツールを指すコメントを直した
  * ================================================ */
 
 using System.Collections.Generic;
@@ -16,7 +17,6 @@ using UnityEngine.AI;
 
 /// <summary>
 /// 配置ツールの、敵(悪人の出現点)・警察のグループ・巡回ドローン・防犯レーザー・セキュリティーライト・防犯カメラを、作る・探す処理
-/// 作りは、配置ツール(CSED_FieldMultiLayoutGenerator)が置く物と同じ
 /// </summary>
 public static partial class CSED_PlacementBuilder
 {

@@ -4,6 +4,7 @@
  * 制作者：宇留野陸斗
  * ------------------------------------------------
  * 2026-12-16 | 初回作成
+ * 2026-12-17 | 「調整」で選んだ広告の設定を直せるようにした
  * ================================================ */
 
 using System.Collections.Generic;
@@ -17,8 +18,10 @@ public static class CSED_PlacementHologramSettings
 {
     private const int _columns = 4;
     private const float _thumbnailSize = 56.0f;
+    private const float _boardSize = 5.0f;   // 板の一辺(m。根のScaleが1の時)
 
     private static readonly string[] _modeNames = { "固定(選んだ中からランダムに1つ)", "順番に流す" };
+    private static readonly string[] _editModeNames = { "固定", "順番に流す" };
     private static readonly string[] _orderNames = { "番号の若い順", "番号の古い(大きい)順" };
     private static readonly string[] _transitionNames = { "なし", "フェード", "スライド(横)", "スライド(上)", "ワイプ", "フリップ" };
 
@@ -65,19 +68,24 @@ public static class CSED_PlacementHologramSettings
             if (GUILayout.Button("全部外す")) SetAll(symbols.Count, false);
         }
 
+        DrawThumbnails(symbols, CSED_PlacementState.IsHologramUsed, CSED_PlacementState.SetHologramUsed);
+        if (CSED_PlacementState.GetHologramNumbers(symbols.Count).Count == 0) EditorGUILayout.HelpBox("1つ以上選んでください(選ばないと置けません)", MessageType.Warning);
+    }
+
+    // 画像の一覧を、チェックボックス付きで並べる
+    private static void DrawThumbnails(IReadOnlyList<Texture2D> symbols, System.Func<int, bool> isUsed, System.Action<int, bool> setUsed)
+    {
         for (int row = 0; row * _columns < symbols.Count; row++)
         {
             using (new EditorGUILayout.HorizontalScope())
             {
-                for (int i = row * _columns; i < Mathf.Min((row + 1) * _columns, symbols.Count); i++) DrawSymbol(symbols[i], i + 1);
+                for (int i = row * _columns; i < Mathf.Min((row + 1) * _columns, symbols.Count); i++) DrawSymbol(symbols[i], i + 1, isUsed, setUsed);
                 GUILayout.FlexibleSpace();
             }
         }
-
-        if (CSED_PlacementState.GetHologramNumbers(symbols.Count).Count == 0) EditorGUILayout.HelpBox("1つ以上選んでください(選ばないと置けません)", MessageType.Warning);
     }
 
-    private static void DrawSymbol(Texture2D texture, int number)
+    private static void DrawSymbol(Texture2D texture, int number, System.Func<int, bool> isUsed, System.Action<int, bool> setUsed)
     {
         using (new EditorGUILayout.VerticalScope(GUILayout.Width(_thumbnailSize + 8.0f)))
         {
@@ -85,11 +93,106 @@ public static class CSED_PlacementHologramSettings
             EditorGUI.DrawRect(rect, Color.black);
             if (texture != null) GUI.DrawTexture(rect, texture, ScaleMode.ScaleToFit);
 
-            bool used = CSED_PlacementState.IsHologramUsed(number);
+            bool used = isUsed(number);
             bool next = EditorGUILayout.ToggleLeft(number.ToString("00"), used, GUILayout.Width(_thumbnailSize));
             if (GUI.Button(rect, GUIContent.none, GUIStyle.none)) next = !used;
-            if (next != used) CSED_PlacementState.SetHologramUsed(number, next);
+            if (next != used) setUsed(number, next);
         }
+    }
+
+    /// <summary>
+    /// 「調整」で選んでいる広告の、今の設定を出して、直すメソッド(変えた値は、すぐに広告へ入る)
+    /// </summary>
+    public static void DrawSelected(CS_HologramSymbol hologram)
+    {
+        EditorGUILayout.LabelField($"選んでいる広告: {hologram.name}", EditorStyles.boldLabel);
+
+        float size = hologram.transform.localScale.x * _boardSize;
+        float newSize = EditorGUILayout.DelayedFloatField("大きさ(一辺 m)", size);
+        if (!Mathf.Approximately(size, newSize)) CSED_PlacementHologramEdit.SetScale(hologram.transform, newSize / _boardSize);
+
+        SerializedObject serialized = new SerializedObject(hologram);
+        SerializedProperty mode = serialized.FindProperty("_displayMode");
+        mode.enumValueIndex = EditorGUILayout.Popup("表示モード", mode.enumValueIndex, _editModeNames);
+        bool sequence = mode.enumValueIndex == (int)CSE_HologramDisplayMode.Sequence;
+        if (sequence) DrawSelectedSequence(serialized);
+
+        List<int> numbers = ReadNumbers(serialized.FindProperty("_selectedNumbers"), hologram.symbolCount);
+        SerializedProperty shown = serialized.FindProperty("_symbolNumber");
+        if (!sequence)
+        {
+            int index = Mathf.Max(0, numbers.IndexOf(shown.intValue));
+            index = EditorGUILayout.Popup("表示する画像", index, numbers.ConvertAll(number => "Symbol" + number.ToString("00")).ToArray());
+            shown.intValue = numbers[index];
+        }
+
+        EditorGUILayout.Space();
+        EditorGUILayout.LabelField($"使う画像({numbers.Count} / {hologram.symbolCount})", EditorStyles.boldLabel);
+        if (GUILayout.Button("全部選ぶ"))
+        {
+            for (int number = 1; number <= hologram.symbolCount; number++)
+            {
+                if (!numbers.Contains(number)) numbers.Add(number);
+            }
+        }
+        DrawThumbnails(hologram.symbols, numbers.Contains, (number, used) =>
+        {
+            if (used) numbers.Add(number);
+            else if (numbers.Count > 1) numbers.Remove(number);   // 最後の1つは外せない
+        });
+        WriteNumbers(serialized, numbers);
+
+        if (serialized.ApplyModifiedProperties())
+        {
+            CSED_PlacementState.RememberEdited(hologram.transform);
+            SceneView.RepaintAll();
+        }
+    }
+
+    private static void DrawSelectedSequence(SerializedObject serialized)
+    {
+        SerializedProperty order = serialized.FindProperty("_order");
+        order.enumValueIndex = EditorGUILayout.Popup("流す順番", order.enumValueIndex, _orderNames);
+        SerializedProperty interval = serialized.FindProperty("_switchInterval");
+        interval.floatValue = Mathf.Max(0.1f, EditorGUILayout.FloatField("SwitchInterval(秒)", interval.floatValue));
+        SerializedProperty transition = serialized.FindProperty("_transition");
+        transition.enumValueIndex = EditorGUILayout.Popup("切り替わり方", transition.enumValueIndex, _transitionNames);
+        if (transition.enumValueIndex == (int)CSE_HologramTransition.None) return;
+
+        SerializedProperty time = serialized.FindProperty("_transitionTime");
+        time.floatValue = Mathf.Max(0.05f, EditorGUILayout.FloatField("切り替わりの時間(秒)", time.floatValue));
+    }
+
+    // 広告に入っている画像の番号を返す(空なら全部)
+    private static List<int> ReadNumbers(SerializedProperty selected, int count)
+    {
+        List<int> numbers = new List<int>();
+        for (int i = 0; i < selected.arraySize; i++)
+        {
+            int number = selected.GetArrayElementAtIndex(i).intValue;
+            if (number >= 1 && number <= count) numbers.Add(number);
+        }
+        if (numbers.Count == 0)
+        {
+            for (int number = 1; number <= count; number++) numbers.Add(number);
+        }
+        return numbers;
+    }
+
+    // 選んだ番号を広告へ書く(変わっていなければ、何もしない)。表示中の画像が外れたら、先頭の画像にする
+    private static void WriteNumbers(SerializedObject serialized, List<int> numbers)
+    {
+        SerializedProperty selected = serialized.FindProperty("_selectedNumbers");
+        numbers.Sort();
+        List<int> current = ReadNumbers(selected, serialized.FindProperty("_symbols").arraySize);
+        current.Sort();
+        if (current.Count == numbers.Count && System.Linq.Enumerable.SequenceEqual(current, numbers)) return;
+
+        selected.arraySize = numbers.Count;
+        for (int i = 0; i < numbers.Count; i++) selected.GetArrayElementAtIndex(i).intValue = numbers[i];
+
+        SerializedProperty shown = serialized.FindProperty("_symbolNumber");
+        if (!numbers.Contains(shown.intValue)) shown.intValue = numbers[0];
     }
 
     private static void SetAll(int count, bool used)

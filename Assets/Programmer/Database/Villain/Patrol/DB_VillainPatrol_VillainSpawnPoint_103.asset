@@ -14,19 +14,27 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CSO_VillainPatrolPattern
   _routes: []
   _executors:
-  - _localPosition: {x: 1.5, y: -4.9, z: 2.5}
-    _angle: -45
+  - _localPosition: {x: 3.8, y: -4.9, z: 2.4}
+    _angle: 90
     _motion: 0
-    _carryLocalPosition: {x: 1.5, y: -4.9, z: 2.5}
-  - _localPosition: {x: 1.5, y: -4.9, z: -2.5}
+    _carryLocalPosition: {x: 3.8, y: -4.9, z: 2.4}
+  - _localPosition: {x: -2.6, y: -4.9, z: -1.6}
+    _angle: -135
+    _motion: 4
+    _carryLocalPosition: {x: -2.6, y: -4.9, z: -1.6}
+  - _localPosition: {x: -2.8, y: -4.9, z: 5.8}
     _angle: -35
-    _motion: 0
-    _carryLocalPosition: {x: 1.5, y: -4.9, z: -2.5}
-  - _localPosition: {x: -2.5, y: -4.9, z: 2}
-    _angle: 135
-    _motion: 0
-    _carryLocalPosition: {x: -2.5, y: -4.9, z: 2}
-  - _localPosition: {x: -2, y: -4.9, z: -2.5}
-    _angle: 40
-    _motion: 0
-    _carryLocalPosition: {x: -2, y: -4.9, z: -2.5}
+    _motion: 4
+    _carryLocalPosition: {x: -2.8, y: -4.9, z: 5.8}
+  - _localPosition: {x: 0.8, y: -4.9, z: 7}
+    _angle: 0
+    _motion: 4
+    _carryLocalPosition: {x: 0.8, y: -4.9, z: 7}
+  - _localPosition: {x: 1.1, y: -4.9, z: -2.5}
+    _angle: -180
+    _motion: 4
+    _carryLocalPosition: {x: 1.1, y: -4.9, z: -2.5}
+  - _localPosition: {x: -4.5, y: -4.9, z: 2.4}
+    _angle: -90
+    _motion: 4
+    _carryLocalPosition: {x: -4.5, y: -4.9, z: 2.4}

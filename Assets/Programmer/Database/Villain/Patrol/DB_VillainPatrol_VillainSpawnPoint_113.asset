@@ -12,21 +12,43 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fa4b329add8b2ab489f636ec9ceceace, type: 3}
   m_Name: DB_VillainPatrol_VillainSpawnPoint_113
   m_EditorClassIdentifier: Assembly-CSharp::CSO_VillainPatrolPattern
-  _routes: []
+  _routes:
+  - _color: {r: 0.8392157, g: 0.27058825, b: 0.23137255, a: 1}
+    _loopMode: 0
+    _speed: 1.5
+    _startAngle: -90.7
+    _points:
+    - _localPosition: {x: -2.9, y: -6.021, z: -0.3}
+      _actions: []
+    - _localPosition: {x: -8.8, y: -6.021, z: -0.6}
+      _actions: []
+    _formation:
+      _followerCount: 0
+      _shape: 1
+      _spacing: 1.5
+  - _color: {r: 0.18431373, g: 0.43529412, b: 0.8392157, a: 1}
+    _loopMode: 0
+    _speed: 1.5
+    _startAngle: -0.9
+    _points:
+    - _localPosition: {x: 1, y: -6.021, z: 5}
+      _actions: []
+    - _localPosition: {x: 1, y: -6.021, z: 11.4}
+      _actions: []
+    _formation:
+      _followerCount: 0
+      _shape: 1
+      _spacing: 1.5
   _executors:
-  - _localPosition: {x: 2, y: -6.021, z: -0.5}
+  - _localPosition: {x: 2, y: -6.021, z: 0.3}
     _angle: 90
     _motion: 0
-    _carryLocalPosition: {x: 2, y: -6.021, z: 4.5}
-  - _localPosition: {x: -1, y: -6.021, z: 1.5}
-    _angle: -45
-    _motion: 0
-    _carryLocalPosition: {x: -1, y: -6.021, z: 6.5}
-  - _localPosition: {x: 2, y: -6.021, z: 2.5}
-    _angle: 79.2
-    _motion: 0
-    _carryLocalPosition: {x: 2, y: -6.021, z: 7.5}
-  - _localPosition: {x: -1, y: -6.021, z: -1.5}
-    _angle: -95.2
+    _carryLocalPosition: {x: 2, y: -6.021, z: 0.3}
+  - _localPosition: {x: 0.5, y: -6.021, z: -2}
+    _angle: 30
     _motion: 4
-    _carryLocalPosition: {x: -1, y: -6.021, z: 3.5}
+    _carryLocalPosition: {x: 0.5, y: -6.021, z: -2}
+  - _localPosition: {x: 0.6, y: -6.021, z: 2.4}
+    _angle: 125
+    _motion: 4
+    _carryLocalPosition: {x: 0.6, y: -6.021, z: 2.4}

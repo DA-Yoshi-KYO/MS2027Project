@@ -45,6 +45,12 @@ MonoBehaviour:
   _faceMoveDirection: 1
   _arcHeight: 0
   _fieldOfView: 0
+  _followTarget:
+    exposedName: 
+    defaultValue: {fileID: 0}
+  _followOffset: {x: 0.5, y: 0.6, z: -2.5}
+  _followLookOffset: {x: 0, y: 1.2, z: 1.5}
+  _followHeight: 0.6
 --- !u!114 &-9038896412641465947
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -90,6 +96,12 @@ MonoBehaviour:
   _faceMoveDirection: 0
   _arcHeight: 0
   _fieldOfView: 55
+  _followTarget:
+    exposedName: 
+    defaultValue: {fileID: 0}
+  _followOffset: {x: 0.5, y: 0.6, z: -2.5}
+  _followLookOffset: {x: 0, y: 1.2, z: 1.5}
+  _followHeight: 0.6
 --- !u!114 &-8820383093196998129
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -386,9 +398,9 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 030f85c3f73729f4f976f66ffb23b875, type: 3}
-  m_Name: mixamo.com
+  m_Name: AnimationPlayableAsset of mixamo.com
   m_EditorClassIdentifier: Unity.Timeline::UnityEngine.Timeline.AnimationPlayableAsset
-  m_Clip: {fileID: -203655887218126122, guid: ec6df1b484c306f98b37b28221ee224d, type: 3}
+  m_Clip: {fileID: -203655887218126122, guid: 524b2d6868a14979ad1de998fec9ec5c, type: 3}
   m_Position: {x: 0, y: 0, z: 0}
   m_EulerAngles: {x: 0, y: 0, z: 0}
   m_UseTrackMatchFields: 1
@@ -443,6 +455,12 @@ MonoBehaviour:
   _faceMoveDirection: 1
   _arcHeight: 0
   _fieldOfView: 0
+  _followTarget:
+    exposedName: 
+    defaultValue: {fileID: 0}
+  _followOffset: {x: 0.5, y: 0.6, z: -2.5}
+  _followLookOffset: {x: 0, y: 1.2, z: 1.5}
+  _followHeight: 0.6
 --- !u!114 &-5100957794068994597
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -488,6 +506,12 @@ MonoBehaviour:
   _faceMoveDirection: 1
   _arcHeight: 0
   _fieldOfView: 0
+  _followTarget:
+    exposedName: 
+    defaultValue: {fileID: 0}
+  _followOffset: {x: 0.5, y: 0.6, z: -2.5}
+  _followLookOffset: {x: 0, y: 1.2, z: 1.5}
+  _followHeight: 0.6
 --- !u!114 &-4292633349929534443
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -533,6 +557,12 @@ MonoBehaviour:
   _faceMoveDirection: 1
   _arcHeight: 0
   _fieldOfView: 0
+  _followTarget:
+    exposedName: 
+    defaultValue: {fileID: 0}
+  _followOffset: {x: 0.5, y: 0.6, z: -2.5}
+  _followLookOffset: {x: 0, y: 1.2, z: 1.5}
+  _followHeight: 0.6
 --- !u!114 &-4257459266235245054
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -698,6 +728,12 @@ MonoBehaviour:
   _faceMoveDirection: 1
   _arcHeight: 0
   _fieldOfView: 0
+  _followTarget:
+    exposedName: 
+    defaultValue: {fileID: 0}
+  _followOffset: {x: 0.5, y: 0.6, z: -2.5}
+  _followLookOffset: {x: 0, y: 1.2, z: 1.5}
+  _followHeight: 0.6
 --- !u!114 &-1508508926983651893
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -826,6 +862,12 @@ MonoBehaviour:
   _faceMoveDirection: 0
   _arcHeight: 0
   _fieldOfView: 0
+  _followTarget:
+    exposedName: 
+    defaultValue: {fileID: 0}
+  _followOffset: {x: 0.5, y: 0.6, z: -2.5}
+  _followLookOffset: {x: 0, y: 1.2, z: 1.5}
+  _followHeight: 0.6
 --- !u!114 &1479915424519141550
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -1406,6 +1448,12 @@ MonoBehaviour:
   _faceMoveDirection: 0
   _arcHeight: 0
   _fieldOfView: 60
+  _followTarget:
+    exposedName: 
+    defaultValue: {fileID: 0}
+  _followOffset: {x: 0.5, y: 0.6, z: -2.5}
+  _followLookOffset: {x: 0, y: 1.2, z: 1.5}
+  _followHeight: 0.6
 --- !u!114 &3633899966750887595
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -1783,6 +1831,12 @@ MonoBehaviour:
   _faceMoveDirection: 0
   _arcHeight: 0
   _fieldOfView: 60
+  _followTarget:
+    exposedName: 
+    defaultValue: {fileID: 0}
+  _followOffset: {x: 0.5, y: 0.6, z: -2.5}
+  _followLookOffset: {x: 0, y: 1.2, z: 1.5}
+  _followHeight: 0.6
 --- !u!114 &8816445702271844502
 MonoBehaviour:
   m_ObjectHideFlags: 1

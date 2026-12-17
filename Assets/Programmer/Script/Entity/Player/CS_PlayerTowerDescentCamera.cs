@@ -20,7 +20,9 @@ using UnityEngine.Rendering.HighDefinition;
  * メモ
  * ・流れ(自分のプレイヤー(isLocalPlayer)の画面だけ)
  *   0. 助走(onRunUpStarted): 走り出す位置の後ろの低い所に置いて動かさず、向きだけ走っていくギロを追う
- *   1. 飛び始め(onFlightStarted): 引きの絵(飛んだ所の足元から_wideCameraOffset。置いたら動かない)へカットで切り替え、向きだけギロを追う
+ *   1. 飛び始め(onFlightStarted): 引きの絵(置いたら動かない)へカットで切り替え、向きだけギロを追う
+ *      置く所: 飛んだ所の足元から_wideCameraOffsetの所を、軌道の方へまっすぐ寄せ、軌道(見る所の通り道)から_wideCameraPathDistanceの所に置く
+ *      (見る向きは_wideCameraOffsetの所から見た時とほぼ同じまま、ギロが目の前まで飛んでくる。0なら寄せない)
  *      ギロが引きの絵のカメラに一番近づいた時(FindPassRate。目の前を通り過ぎた時)に、向きを補間せずに、2の位置へ瞬間移動する
  *      (_useWideShotがfalseなら、飛び始めから2にする)
  *   2. 飛んでいる間: カメラはプレイヤーの足元から_cameraOffsetの所にぴったり付いて一緒に落ち、足元から_lookOffsetの所を見る
@@ -67,6 +69,7 @@ public class CS_PlayerTowerDescentCamera : MonoBehaviour
     [Header("飛んだ後の引きの絵(付いて落ちる時。固定カメラの時は使わない)")]
     [SerializeField] private bool _useWideShot = true;                    // 飛んだ後、ギロが目の前を通り過ぎるまで引きの絵で映すか
     [SerializeField] private Vector3 _wideCameraOffset = new Vector3(10f, -20f, 25f);  // 引きの絵のカメラを置く所(飛んだ所の足元から。x: 右、y: 上、z: 進む方。m。置いたら動かない。既定はタワーの斜め下)
+    [SerializeField][Min(0f)] private float _wideCameraPathDistance = 3f;             // 引きの絵のカメラを、軌道(見る所の通り道)からこの距離まで寄せる(m。0なら寄せずに_wideCameraOffsetの所)
     [SerializeField] private Vector3 _wideLookOffset = new Vector3(0f, 1f, 0f);       // 引きの絵で見る所(今の足元から。向きだけギロを追う)
     [SerializeField][Range(10f, 120f)] private float _wideFieldOfView = 40f;          // 引きの絵の画角(度。縦)
     [SerializeField][Min(0f)] private float _handShakeAngle = 0.8f;       // 手ぶれ: 後ろの斜め上へ移ってから、いつものカメラへ戻るまでの揺れの強さ(度。戻る間に_returnTime秒で消す)
@@ -292,7 +295,7 @@ public class CS_PlayerTowerDescentCamera : MonoBehaviour
         if (_fixedCamera == null && _useWideShot)
         {
             Vector3 startFoot = new Vector3(transform.position.x, GetFootY(), transform.position.z);
-            _wideCameraPosition = startFoot + GetFrame(_flight.travelDirection) * _wideCameraOffset;
+            _wideCameraPosition = GetWideCameraPosition(startFoot, _flight.EvaluateFoot, _flight.travelDirection);
             _widePassRate = FindWidePassRate(_flight.EvaluateFoot, _wideCameraPosition, _flight.travelDirection);
             _isWideShot = true;
             SetFocusHeld(true);
@@ -458,13 +461,43 @@ public class CS_PlayerTowerDescentCamera : MonoBehaviour
         return Quaternion.Euler(pitch, yaw, roll);
     }
 
-    // 引きの絵: カメラは飛んだ所の近くに置いたまま動かさず、向きだけギロ(見る所)を追う
+    // 引きの絵: カメラは軌道のすぐ横に置いたまま動かさず、向きだけギロ(見る所)を追う
     private void ApplyWideShot(Vector3 foot, ref Vector3 position, ref Quaternion rotation, ref float fieldOfView)
     {
         position = _wideCameraPosition;
-        Vector3 toTarget = foot + GetFrame(_flight.travelDirection) * _wideLookOffset - position;
-        if (toTarget.sqrMagnitude > 0.0001f) rotation = Quaternion.LookRotation(toTarget, Vector3.up);
+        rotation = GetWideRotation(_wideCameraPosition, foot, _flight.travelDirection, rotation);
         fieldOfView = _wideFieldOfView;
+    }
+
+    public bool useWideShot => _useWideShot;             // 飛んだ後に引きの絵で映すか(エディタのプレビューも使う)
+    public float wideFieldOfView => _wideFieldOfView;    // 引きの絵の画角(エディタのプレビューも使う)
+
+    // 引きの絵のカメラを置く所(ゲームとエディタのプレビューで同じ計算を使う)
+    // 飛んだ所の足元から_wideCameraOffsetの所を、軌道(見る所の通り道)の一番近い点の方へまっすぐ寄せ、そこから_wideCameraPathDistanceの所にする
+    public Vector3 GetWideCameraPosition(Vector3 startFoot, Func<float, Vector3> footAt, Vector3 travelDirection)
+    {
+        Quaternion frame = GetFrame(travelDirection);
+        Vector3 basePosition = startFoot + frame * _wideCameraOffset;
+        if (_wideCameraPathDistance <= 0f) return basePosition;
+
+        // 軌道の上で、置く所に一番近い点
+        Vector3 nearest = footAt(0f) + frame * _wideLookOffset;
+        for (int i = 1; i <= _passSamples; i++)
+        {
+            Vector3 point = footAt((float)i / _passSamples) + frame * _wideLookOffset;
+            if ((point - basePosition).sqrMagnitude < (nearest - basePosition).sqrMagnitude) nearest = point;
+        }
+
+        Vector3 away = basePosition - nearest;
+        if (away.magnitude <= _wideCameraPathDistance) return basePosition;   // もう十分近い
+        return nearest + away.normalized * _wideCameraPathDistance;
+    }
+
+    // 引きの絵のカメラの向き(見る所へ向ける。ゲームとエディタのプレビューで同じ計算を使う)
+    public Quaternion GetWideRotation(Vector3 cameraPosition, Vector3 foot, Vector3 travelDirection, Quaternion fallback)
+    {
+        Vector3 toTarget = foot + GetFrame(travelDirection) * _wideLookOffset - cameraPosition;
+        return toTarget.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(toTarget, Vector3.up) : fallback;
     }
 
     // 引きの絵をやめる
@@ -475,7 +508,7 @@ public class CS_PlayerTowerDescentCamera : MonoBehaviour
     }
 
     // 引きの絵のカメラの前を通り過ぎる時(見る所が引きの絵のカメラに一番近づく時。飛ぶ時間の割合0〜1)
-    private float FindWidePassRate(Func<float, Vector3> footAt, Vector3 cameraPosition, Vector3 travelDirection)
+    public float FindWidePassRate(Func<float, Vector3> footAt, Vector3 cameraPosition, Vector3 travelDirection)
     {
         Quaternion frame = GetFrame(travelDirection);
         float closest = float.PositiveInfinity;

@@ -225,7 +225,7 @@ public static class CSED_TowerDescentPreview
         }
         else
         {
-            state = "(後ろの斜め上から付いて落ちる時の絵。引きの絵はPlayで確かめる)";
+            state = TryGetWidePose(flight, camera, foot, GetTravelDirection(flight, _timeRate), out _, out _) ? "(引きの絵)" : "(後ろの斜め上から付いて落ちる)";
         }
         return $"{_timeRate * flight.duration:0.00}秒 / 地面から{height:0.0}m {state}";
     }
@@ -307,9 +307,14 @@ public static class CSED_TowerDescentPreview
 
         Vector3 cameraPosition;
         Quaternion cameraRotation;
+        float fieldOfView = camera.fieldOfView;
         if (fixedCamera != null)
         {
             camera.TryGetFixedPose(fixedCamera, foot, direction, GetSincePass(flight, camera, _timeRate), out cameraPosition, out cameraRotation);
+        }
+        else if (TryGetWidePose(flight, camera, foot, direction, out cameraPosition, out cameraRotation))
+        {
+            fieldOfView = camera.wideFieldOfView;
         }
         else if (!camera.TryGetPose(foot, direction, _point.standPosition.y, out cameraPosition, out cameraRotation))
         {
@@ -318,12 +323,27 @@ public static class CSED_TowerDescentPreview
 
         sceneView.orthographic = false;
         SceneView.CameraSettings settings = sceneView.cameraSettings;
-        settings.fieldOfView = camera.fieldOfView;
+        settings.fieldOfView = fieldOfView;
         sceneView.cameraSettings = settings;
 
         // シーンビューのカメラは「注視点(pivot)からcameraDistanceだけ後ろ」にあるので、カメラの位置から前へずらした所を注視点にする
         sceneView.LookAtDirect(cameraPosition, cameraRotation, 1f);
         sceneView.LookAtDirect(cameraPosition + cameraRotation * Vector3.forward * sceneView.cameraDistance, cameraRotation, 1f);
+    }
+
+    // 引きの絵: ギロが引きの絵のカメラの前を通り過ぎるまでは、そのカメラから見た絵にする(ゲームと同じ計算。GetWideCameraPosition・FindWidePassRate)
+    private static bool TryGetWidePose(CS_PlayerTowerDescentFlight flight, CS_PlayerTowerDescentCamera camera, Vector3 foot, Vector3 direction, out Vector3 position, out Quaternion rotation)
+    {
+        position = Vector3.zero;
+        rotation = Quaternion.identity;
+        if (!camera.useWideShot) return false;
+
+        Vector3 widePosition = camera.GetWideCameraPosition(GetFoot(flight, 0f), rate => GetFoot(flight, rate), direction);
+        if (_timeRate >= camera.FindWidePassRate(rate => GetFoot(flight, rate), widePosition, direction)) return false;
+
+        position = widePosition;
+        rotation = camera.GetWideRotation(widePosition, foot, direction, Quaternion.identity);
+        return true;
     }
 
     // 飛んだ時間の割合から、足元の位置(飛び始めは軌道の始まりとして計算する)

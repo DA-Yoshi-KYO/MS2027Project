@@ -11,6 +11,7 @@
  * 2026-12-14 | 道具の並びを「オブジェクト」「エンティティ」に整理し、表示名を変えた。ハイドポイントだけ・信号機を削除した
  * 2026-12-14 | 悪人の区域の表示・選択を、今の区域分けに合わせた
  * 2026-12-16 | ホログラム広告の配置を追加
+ * 2026-12-17 | 「調整」で、選んだホログラム広告の設定を出すようにした
  * ================================================ */
 
 using UnityEditor;
@@ -88,7 +89,7 @@ public class CSED_PlacementWindow : EditorWindow
         using (new EditorGUILayout.HorizontalScope())
         {
             bool isEdit = CSED_PlacementState.tool == CSED_PlacementState.Tool.EditRoute;
-            if (GUILayout.Toggle(isEdit, new GUIContent("調整", "置いてある警察・ドローンの巡回ポイントを、動かす・足す・消す"), "Button") != isEdit) SelectTool(isEdit ? CSED_PlacementState.Tool.None : CSED_PlacementState.Tool.EditRoute);
+            if (GUILayout.Toggle(isEdit, new GUIContent("調整", "置いてある警察・ドローンの巡回ポイントと、ホログラム広告を直す"), "Button") != isEdit) SelectTool(isEdit ? CSED_PlacementState.Tool.None : CSED_PlacementState.Tool.EditRoute);
             bool isDelete = CSED_PlacementState.tool == CSED_PlacementState.Tool.Delete;
             if (GUILayout.Toggle(isDelete, "削除", "Button") != isDelete) SelectTool(isDelete ? CSED_PlacementState.Tool.None : CSED_PlacementState.Tool.Delete);
             using (new EditorGUI.DisabledScope(CSED_PlacementState.tool == CSED_PlacementState.Tool.None))
@@ -179,14 +180,14 @@ public class CSED_PlacementWindow : EditorWindow
                 DrawCameraSettings();
                 break;
             case CSED_PlacementState.Tool.EditRoute:
-                EditorGUILayout.HelpBox("置いてある警察のグループ(青)・巡回ドローン(紫)の巡回ポイントを直します。点をドラッグで動かし、選んだルートの線の途中の「+」(緑)をクリックすると点が増えます(そのままドラッグで位置を決める)。Ctrl+クリックで、点を消します(2つ以下には減らせません)。点をクリックすると、そのルートが選ばれます(Hierarchyで選んでもよい)。Ctrl+Zで戻せます", MessageType.Info);
+                EditorGUILayout.HelpBox("置いてある警察のグループ(青)・巡回ドローン(紫)の巡回ポイントを直します。点をドラッグで動かし、選んだルートの線の途中の「+」(緑)をクリックすると点が増えます(そのままドラッグで位置を決める)。Ctrl+クリックで、点を消します(2つ以下には減らせません)。点をクリックすると、そのルートが選ばれます(Hierarchyで選んでもよい)。Ctrl+Zで戻せます。ホログラム広告は、板をクリックして選ぶと、移動(矢印)・向き(輪)・大きさ(右上の四角)と、下の設定で直せます", MessageType.Info);
                 DrawRouteEditSettings();
                 break;
             case CSED_PlacementState.Tool.Delete:
                 EditorGUILayout.HelpBox("置いた物をクリックすると消します(Ctrl+Zで戻せます)。SAオブジェクトを消すと、同じ根元のハイドポイントも、ハイドポイントを消すと、同じ根元のSAオブジェクトも、一緒に消えます。警察のグループ・ドローン・悪人の出現点は、見えないので、マウスの近くの物(赤く光る)を消します", MessageType.Info);
                 break;
             default:
-                EditorGUILayout.HelpBox("上の道具を選ぶと、Sceneビューのクリックで置けます。Field.prefab のインスタンス(MainScene)の上に置くと、シーンの上書きとして残ります。「プレハブへ反映」で Field.prefab に入れてください。置いてある警察・ドローンの巡回ポイントを直す時は、「調整」を選びます", MessageType.None);
+                EditorGUILayout.HelpBox("上の道具を選ぶと、Sceneビューのクリックで置けます。Field.prefab のインスタンス(MainScene)の上に置くと、シーンの上書きとして残ります。「プレハブへ反映」で Field.prefab に入れてください。置いてある警察・ドローンの巡回ポイントや、ホログラム広告を直す時は、「調整」を選びます", MessageType.None);
                 break;
         }
         DrawParentPaths();
@@ -374,6 +375,13 @@ public class CSED_PlacementWindow : EditorWindow
     // 「調整」: 選んでいるルートの情報と、ルート全体への操作(向きを逆にする・歩ける場所へ合わせる・高さをそろえる)
     private static void DrawRouteEditSettings()
     {
+        CS_HologramSymbol hologram = CSED_PlacementHologramEdit.GetSelected();
+        if (hologram != null)
+        {
+            CSED_PlacementHologramSettings.DrawSelected(hologram);
+            return;
+        }
+
         CSED_PlacementState.policeSnapNavMesh = EditorGUILayout.Toggle(new GUIContent("警察の点を歩ける場所へ", "警察の点を動かす時に、近く(3m以内)の、NavMeshの上へ合わせる"), CSED_PlacementState.policeSnapNavMesh);
         CSED_PlacementState.droneHeight = Mathf.Max(0.0f, EditorGUILayout.FloatField(new GUIContent("ドローンの高さ(m)", "下のボタンで、選んだドローンの全ての点を、真下の地面からこの高さにそろえる(点を動かす時は、元の高さを保つ)"), CSED_PlacementState.droneHeight));
 

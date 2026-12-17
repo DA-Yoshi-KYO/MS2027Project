@@ -11,6 +11,7 @@
  * 2026-12-14 | 道具の整理(ハイドポイントだけ・信号機を削除。動くSAポイントは広告ドローンだけにした)
  * 2026-12-14 | 悪人の置き先を、今の区域分け(CrimeAreaLayout の下の、区域ごとの親)に合わせた。出現点の高さの初期値を6.4mにした
  * 2026-12-16 | ホログラム広告の配置を追加
+ * 2026-12-17 | 「調整」の対象に、ホログラム広告を足した
  * ================================================ */
 
 using System.Collections.Generic;
@@ -39,7 +40,7 @@ public static class CSED_PlacementState
         Light,          // セキュリティーライトを置く(クリックするたびに、経路の点を足す)
         Camera,         // 防犯カメラを置く(壁をクリック。続けて床をクリックすると、視線のルートの点を足す)
         Hologram,       // ホログラム広告を置く(床・屋上・壁をクリック)
-        EditRoute,      // 置いてある警察・ドローンの巡回ポイントを直す(点をドラッグで動かす・線の「+」で足す・Ctrl+クリックで消す)
+        EditRoute,      // 置いてある警察・ドローンの巡回ポイントと、ホログラム広告を直す
         Delete,         // 置いた物を消す
     }
 
@@ -589,7 +590,7 @@ public static class CSED_PlacementState
         _edited.Clear();
     }
 
-    // 「調整」で、点を動かした・足した・消したルート(動かした点・消した点も、プレハブへ反映するために覚えておく)
+    // 「調整」で直した物(巡回ルートと、ホログラム広告)。プレハブへ反映するために覚えておく
     private static readonly List<Transform> _edited = new List<Transform>();
 
     public static void RememberEdited(Transform route)

@@ -12,6 +12,7 @@
  * 2026-12-14 | 悪人の予告の区域を、今の区域分けに合わせた
  * 2026-12-16 | ホログラム広告の配置を追加
  * 2026-12-16 | SAObjectの予告を、プレハブの着く高さに合わせた
+ * 2026-12-17 | 「調整」の表示に、ホログラム広告を足した
  * ================================================ */
 
 using UnityEditor;
@@ -22,7 +23,7 @@ using UnityEngine;
 /// 道具が選ばれている間だけ、何も無い所のクリックを、このツールが受け取る(Unityの選択操作にならない)
 /// 操作: 左クリック = 置く(消す) / Esc = 道具を外す(作業中は、取り消し・確定) / Enter = 巡回ポイントの確定
 /// 置き方の種類: 1クリック(SAオブジェクト・グラップル・悪人) / 続けてクリック(広告ドローン・警察・ドローン。Enterで確定) / 2クリック(レーザー) / 壁をクリックしてから床を続けてクリック(防犯カメラ。Enterで確定)
-/// 調整: 置いてある巡回ポイントを、ドラッグで動かす・「+」で足す・Ctrl+クリックで消す(CSED_PlacementRouteEdit)
+/// 調整: 置いてある巡回ポイントを、ドラッグで動かす・「+」で足す・Ctrl+クリックで消す(CSED_PlacementRouteEdit)。ホログラム広告は、クリックして選び、ハンドルで直す(CSED_PlacementHologramEdit)
 /// </summary>
 [InitializeOnLoad]
 public static class CSED_PlacementSceneGUI
@@ -444,7 +445,7 @@ public static class CSED_PlacementSceneGUI
             case CSED_PlacementState.Tool.Laser: name = CSED_PlacementState.activeLaser != null ? "レーザー(棒の向きを決める。クリックで確定 / Y・Zで回す軸を切り替え / Escで標準の向きに戻す)" : (CSED_PlacementState.hasPendingStart ? "レーザー(終点をクリック。Escで取り消し)" : "レーザー(始点をクリック)"); break;
             case CSED_PlacementState.Tool.Light: name = CSED_PlacementState.activeLight != null ? "セキュリティーライト(経路の点を足している。Enter / Escで確定)" : "セキュリティーライト(最初の経路の点をクリック)"; break;
             case CSED_PlacementState.Tool.Camera: name = CSED_PlacementState.activeCamera != null ? "カメラ(床をクリックして視線の点を足す。Enter / Escで確定)" : "カメラ(取り付ける壁をクリック)"; break;
-            case CSED_PlacementState.Tool.EditRoute: name = "調整(点をドラッグ=動かす / 選んだルートの「+」をクリック=点を足す / Ctrl+クリック=点を消す。青=警察 / 紫=ドローン)"; break;
+            case CSED_PlacementState.Tool.EditRoute: name = "調整(点をドラッグ=動かす / 選んだルートの「+」をクリック=点を足す / Ctrl+クリック=点を消す。青=警察 / 紫=ドローン。広告はクリックで選ぶ)"; break;
             default: name = "削除(置いた物をクリック。青=警察 / 橙=悪人 / 紫=ドローン)"; break;
         }
 

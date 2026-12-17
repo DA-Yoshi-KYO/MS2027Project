@@ -10,7 +10,10 @@
  * 2026-12-11 | 広告ドローンの次の点の表示を、広告ドローンの高さのそろえ方に合わせた(秋野翔太)
  * 2026-12-14 | 道具の整理に合わせて、表示名を変えた
  * 2026-12-14 | 悪人の予告の区域を、今の区域分けに合わせた
+ * 2026-12-16 | ホログラム広告の配置を追加
  * 2026-12-16 | SAObjectの予告を、プレハブの着く高さに合わせた
+ * 2026-12-17 | 「調整」の表示に、ホログラム広告を足した
+ * 2026-12-17 | 広告ドローンの予告に、制御点の高さと大きさを出すようにした
  * ================================================ */
 
 using UnityEditor;
@@ -21,7 +24,7 @@ using UnityEngine;
 /// 道具が選ばれている間だけ、何も無い所のクリックを、このツールが受け取る(Unityの選択操作にならない)
 /// 操作: 左クリック = 置く(消す) / Esc = 道具を外す(作業中は、取り消し・確定) / Enter = 巡回ポイントの確定
 /// 置き方の種類: 1クリック(SAオブジェクト・グラップル・悪人) / 続けてクリック(広告ドローン・警察・ドローン。Enterで確定) / 2クリック(レーザー) / 壁をクリックしてから床を続けてクリック(防犯カメラ。Enterで確定)
-/// 調整: 置いてある巡回ポイントを、ドラッグで動かす・「+」で足す・Ctrl+クリックで消す(CSED_PlacementRouteEdit)
+/// 調整: 置いてある巡回ポイントを、ドラッグで動かす・「+」で足す・Ctrl+クリックで消す(CSED_PlacementRouteEdit)。ホログラム広告は、クリックして選び、ハンドルで直す(CSED_PlacementHologramEdit)
 /// </summary>
 [InitializeOnLoad]
 public static class CSED_PlacementSceneGUI
@@ -192,6 +195,9 @@ public static class CSED_PlacementSceneGUI
             case CSED_PlacementState.Tool.Moving:
                 if (CSED_PlacementState.activeFollower == null) CSED_PlacementState.activeFollower = CSED_PlacementBuilder.BeginMoving(hit.point);
                 else CSED_PlacementBuilder.AddMovingPoint(CSED_PlacementState.activeFollower, hit.point);
+                break;
+            case CSED_PlacementState.Tool.Hologram:
+                CSED_PlacementBuilder.PlaceHologram(hit.point, hit.normal, sceneView.camera.transform.position);
                 break;
             case CSED_PlacementState.Tool.Villain:
                 // 置いた後は、既存の巡回エディタへ引き継ぐ(続けてクリックして、巡回ポイントを足す)
@@ -433,13 +439,14 @@ public static class CSED_PlacementSceneGUI
             case CSED_PlacementState.Tool.SaObject: name = "SAオブジェクト"; break;
             case CSED_PlacementState.Tool.Grapple: name = "グラップル"; break;
             case CSED_PlacementState.Tool.Moving: name = CSED_PlacementState.activeFollower != null ? "広告ドローン(制御点を足している。Enter / Escで確定)" : "広告ドローン(最初の点をクリック)"; break;
+            case CSED_PlacementState.Tool.Hologram: name = "ホログラム広告(床・屋上・壁をクリック)"; break;
             case CSED_PlacementState.Tool.Villain: name = "悪人(置いた後は巡回エディタで、巡回ポイントを足す)"; break;
             case CSED_PlacementState.Tool.Police: name = CSED_PlacementState.activeSquad != null ? "警察(巡回ポイントを足している。Enter / Escで確定)" : "警察(最初の巡回ポイントをクリック)"; break;
             case CSED_PlacementState.Tool.Drone: name = CSED_PlacementState.activeDrone != null ? "ドローン(巡回ポイントを足している。Enter / Escで確定)" : "ドローン(最初の巡回ポイントをクリック)"; break;
             case CSED_PlacementState.Tool.Laser: name = CSED_PlacementState.activeLaser != null ? "レーザー(棒の向きを決める。クリックで確定 / Y・Zで回す軸を切り替え / Escで標準の向きに戻す)" : (CSED_PlacementState.hasPendingStart ? "レーザー(終点をクリック。Escで取り消し)" : "レーザー(始点をクリック)"); break;
             case CSED_PlacementState.Tool.Light: name = CSED_PlacementState.activeLight != null ? "セキュリティーライト(経路の点を足している。Enter / Escで確定)" : "セキュリティーライト(最初の経路の点をクリック)"; break;
             case CSED_PlacementState.Tool.Camera: name = CSED_PlacementState.activeCamera != null ? "カメラ(床をクリックして視線の点を足す。Enter / Escで確定)" : "カメラ(取り付ける壁をクリック)"; break;
-            case CSED_PlacementState.Tool.EditRoute: name = "調整(点をドラッグ=動かす / 選んだルートの「+」をクリック=点を足す / Ctrl+クリック=点を消す。青=警察 / 紫=ドローン)"; break;
+            case CSED_PlacementState.Tool.EditRoute: name = "調整(点をドラッグ=動かす / 選んだルートの「+」をクリック=点を足す / Ctrl+クリック=点を消す。青=警察 / 紫=ドローン。広告はクリックで選ぶ)"; break;
             default: name = "削除(置いた物をクリック。青=警察 / 橙=悪人 / 紫=ドローン)"; break;
         }
 
@@ -467,7 +474,10 @@ public static class CSED_PlacementSceneGUI
                 Handles.DrawWireDisc(hit.point, Vector3.forward, 0.4f);
                 break;
             case CSED_PlacementState.Tool.Moving:
-                if (CSED_PlacementState.activeFollower != null) DrawNextSegment(CSED_PlacementState.activeFollower.transform.Find("PathPoints"), CSED_PlacementBuilder.GetMovingPointPosition(CSED_PlacementState.activeFollower, hit.point), false);
+                DrawMovingPreview(hit.point);
+                break;
+            case CSED_PlacementState.Tool.Hologram:
+                DrawHologramPreview(hit);
                 break;
             case CSED_PlacementState.Tool.Villain:
                 DrawVillainPreview(hit.point);
@@ -506,6 +516,57 @@ public static class CSED_PlacementSceneGUI
         float height = CSED_PlacementBuilder.GetStandHeight(basePosition);
         Handles.DrawWireCube(basePosition + Vector3.up * (height * 0.5f), new Vector3(2.0f, height, 2.0f));
         DrawReachPreview(basePosition, basePosition + Vector3.up * height, basePosition.y - CSED_PlacementState.reachDown);
+    }
+
+    // ホログラム広告の板の予告を描く
+    private static void DrawHologramPreview(RaycastHit hit)
+    {
+        CSED_PlacementBuilder.GetHologramPose(hit.point, hit.normal, SceneView.currentDrawingSceneView.camera.transform.position, out Vector3 position, out Quaternion rotation);
+        float half = CSED_PlacementState.hologramSize * 0.5f;
+        Vector3 x = rotation * Vector3.right * half;
+        Vector3 y = Vector3.up * half;
+        Handles.DrawAAPolyLine(3.0f, position - x - y, position + x - y, position + x + y, position - x + y, position - x - y);
+        Handles.DrawLine(position, position + rotation * Vector3.forward);
+    }
+
+    // 広告ドローンの予告(制御点の高さの線と、そこに置かれるドローンの大きさの枠)を描く
+    private static void DrawMovingPreview(Vector3 ground)
+    {
+        CS_PathFollower follower = CSED_PlacementState.activeFollower;
+        Vector3 position = CSED_PlacementBuilder.GetMovingPointPosition(follower, ground);
+        if (follower != null) DrawNextSegment(follower.transform.Find("PathPoints"), position, false);
+
+        Handles.color = _pathColor;
+        Handles.DrawDottedLine(ground, position, 4.0f);
+        if (TryGetAdDroneBounds(out Bounds bounds)) Handles.DrawWireCube(position + bounds.center, bounds.size);
+        Handles.Label(position, $"制御点の高さ {position.y - ground.y:0.#}m");
+    }
+
+    // 広告ドローンのプレハブの見た目の範囲(根からの相対位置)を返す
+    private static bool TryGetAdDroneBounds(out Bounds bounds)
+    {
+        bounds = new Bounds();
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(CSED_PlacementBuilder.adDronePrefabPath);
+        if (prefab == null) return false;
+
+        bool found = false;
+        Matrix4x4 toRoot = prefab.transform.worldToLocalMatrix;
+        foreach (MeshFilter filter in prefab.GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (filter.sharedMesh == null) continue;
+
+            Bounds mesh = filter.sharedMesh.bounds;
+            Matrix4x4 matrix = toRoot * filter.transform.localToWorldMatrix;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 sign = new Vector3((i & 1) == 0 ? -1.0f : 1.0f, (i & 2) == 0 ? -1.0f : 1.0f, (i & 4) == 0 ? -1.0f : 1.0f);
+                Vector3 corner = matrix.MultiplyPoint3x4(mesh.center + Vector3.Scale(mesh.extents, sign));
+                if (found) bounds.Encapsulate(corner);
+                else bounds = new Bounds(corner, Vector3.zero);
+                found = true;
+            }
+        }
+        return found;
     }
 
     // SAできる範囲(足元の箱)の予告を描く

@@ -24,6 +24,12 @@ using UnityEngine;
  *   (JSONに height がある物は屋根の上など。そのワールドの高さにする)。ゲーム中にNavMeshの上に合わせる
  * ・Field.prefab は LoadPrefabContents で開いて保存する(Undoは無い。戻す時はgitで戻す)
  * ・マルチのフィールド(Field_Multi)には反映しない。必要ならマルチの配置を作り直す
+ * ・候補セット(JSONの spawnClusters。路地プランナーで、近くの悪人グループをまとめた物)
+ *   「候補セットを反映する」がオンなら、Field_Solo1 の中の全部のスポーン位置の候補セット(CS_VillainSpawnPoint.spawnCluster)を一度空にしてから、
+ *   JSONのとおりに名前を入れる(ゲーム中は、候補セットごとにランダムな1か所、入っていない位置は必ず湧く。CS_VillainSpawner)
+ *   メンバーは spawnPoint(スポーン位置の名前)で探す。spawnPoint が無い物(プランナーで新しく作った陣形)は、formation(陣形の名前)で、
+ *   同じ読み込みで足した・使ったスポーン位置を探す(その陣形もチェックして配置する必要がある)
+ *   陣形が無く、候補セットだけのファイルも読める
  */
 // ========================================
 
@@ -38,7 +44,9 @@ public class CSED_VillainPlannerImport : EditorWindow
     private const float _defaultGroundOffset = -6.35f; // 高さが分からない時の、地面のスポーン位置からの高さ(m)
 
     // ---- JSONの形(路地プランナーの exportForm と同じ名前) ----
-    [Serializable] private class PlannerFile { public string format; public int version; public FormationData[] formations; }
+    [Serializable] private class PlannerFile { public string format; public int version; public FormationData[] formations; public ClusterData[] spawnClusters; }
+    [Serializable] private class ClusterData { public string name; public ClusterMember[] members; }
+    [Serializable] private class ClusterMember { public string spawnPoint; public string formation; }
     [Serializable] private class FormationData { public string name; public string change; public string spawnPoint; public string patternAsset; public string memo; public string[] insideBuildings; public SpawnData spawn; public RouteData[] routes; public ExecutorData[] executors; }
     [Serializable] private class SpawnData { public float x; public float z; public float yaw; }
     [Serializable] private class XZ { public float x; public float z; }
@@ -51,6 +59,7 @@ public class CSED_VillainPlannerImport : EditorWindow
     private string _path;
     private PlannerFile _file;
     private bool[] _checked;
+    private bool _applyClusters;   // 候補セットを反映するか(ファイルに候補セットが入っている時だけ)
     private readonly List<string> _log = new List<string>();
     private Vector2 _scroll;
 
@@ -66,12 +75,13 @@ public class CSED_VillainPlannerImport : EditorWindow
         EditorGUILayout.LabelField(Path.GetFileName(_path), EditorStyles.boldLabel);
         _scroll = EditorGUILayout.BeginScrollView(_scroll);
         for (int i = 0; i < _file.formations.Length; i++) DrawFormation(i);
+        DrawClusters();
         DrawLog();
         EditorGUILayout.EndScrollView();
 
-        using (new EditorGUI.DisabledScope(Array.IndexOf(_checked, true) < 0))
+        using (new EditorGUI.DisabledScope(Array.IndexOf(_checked, true) < 0 && !_applyClusters))
         {
-            if (GUILayout.Button("チェックした陣形を Field.prefab に配置する", GUILayout.Height(32))) ConfirmAndApply();
+            if (GUILayout.Button("チェックした陣形・候補セットを Field.prefab に反映する", GUILayout.Height(32))) ConfirmAndApply();
         }
     }
 
@@ -82,15 +92,19 @@ public class CSED_VillainPlannerImport : EditorWindow
         PlannerFile file = null;
         try { file = JsonUtility.FromJson<PlannerFile>(File.ReadAllText(path)); }
         catch (Exception e) { Debug.LogError("路地プランナーの作業ファイルを読めませんでした: " + e.Message); }
-        if (file == null || file.format != "alley-planner" || file.formations == null || file.formations.Length == 0)
+        bool hasFormations = file != null && file.formations != null && file.formations.Length > 0;
+        bool hasClusters = file != null && file.spawnClusters != null;
+        if (file == null || file.format != "alley-planner" || (!hasFormations && !hasClusters))
         {
-            EditorUtility.DisplayDialog("陣形の配置", "陣形が入っていないファイルです。路地プランナーで陣形を作ってから「作業を保存」したファイルを選んでください。", "OK");
+            EditorUtility.DisplayDialog("陣形の配置", "陣形も候補セットも入っていないファイルです。路地プランナーで陣形・候補セットを作ってから「作業を保存」したファイルを選んでください。", "OK");
             return;
         }
+        if (file.formations == null) file.formations = new FormationData[0];
         _path = path;
         _file = file;
         _checked = new bool[file.formations.Length];
         for (int i = 0; i < _checked.Length; i++) _checked[i] = true;
+        _applyClusters = hasClusters;
         _log.Clear();
     }
 
@@ -110,6 +124,23 @@ public class CSED_VillainPlannerImport : EditorWindow
         EditorGUILayout.EndVertical();
     }
 
+    // 候補セットの一覧と、反映するかのチェック
+    private void DrawClusters()
+    {
+        if (_file.spawnClusters == null) return;
+
+        EditorGUILayout.Space();
+        EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+        _applyClusters = EditorGUILayout.ToggleLeft($"候補セットを反映する({_file.spawnClusters.Length}個。今の候補セットは全部消してから入れ直す)", _applyClusters, EditorStyles.boldLabel);
+        foreach (ClusterData c in _file.spawnClusters)
+        {
+            List<string> names = new List<string>();
+            if (c.members != null) foreach (ClusterMember m in c.members) names.Add(string.IsNullOrEmpty(m.spawnPoint) ? $"{m.formation}(新しい陣形)" : m.spawnPoint);
+            EditorGUILayout.LabelField($"{c.name}: {names.Count}か所の中から1つ … {string.Join("・", names)}", EditorStyles.wordWrappedLabel);
+        }
+        EditorGUILayout.EndVertical();
+    }
+
     private void DrawLog()
     {
         if (_log.Count == 0) return;
@@ -122,7 +153,8 @@ public class CSED_VillainPlannerImport : EditorWindow
     {
         int count = 0;
         foreach (bool c in _checked) if (c) count++;
-        string message = $"{count}個の陣形を Field.prefab(ソロ)とパターンのアセットに反映します。\n\nUndoはできません(戻す時はgitで戻してください)。マルチのフィールドには反映しません。";
+        string clusters = _applyClusters ? $"\n候補セット {_file.spawnClusters.Length}個も反映します(今の候補セットは全部消してから入れ直します)。" : "";
+        string message = $"{count}個の陣形を Field.prefab(ソロ)とパターンのアセットに反映します。{clusters}\n\nUndoはできません(戻す時はgitで戻してください)。マルチのフィールドには反映しません。";
         if (!EditorUtility.DisplayDialog("陣形の配置", message, "配置する", "やめる")) return;
         Apply();
     }
@@ -139,6 +171,7 @@ public class CSED_VillainPlannerImport : EditorWindow
             if (solo == null) { _log.Add($"Field.prefab の中に {_soloName} が見つかりません"); return; }
 
             List<CS_VillainSpawnPoint> spawns = new List<CS_VillainSpawnPoint>(solo.GetComponentsInChildren<CS_VillainSpawnPoint>(true));
+            Dictionary<string, CS_VillainSpawnPoint> byFormation = new Dictionary<string, CS_VillainSpawnPoint>();   // 陣形の名前 → 反映したスポーン位置
             for (int i = 0; i < _file.formations.Length; i++)
             {
                 if (!_checked[i]) continue;
@@ -146,7 +179,9 @@ public class CSED_VillainPlannerImport : EditorWindow
                 CS_VillainSpawnPoint spawn = string.IsNullOrEmpty(f.spawnPoint) ? FindOrCreateSpawn(f, spawns, spawnPrefab) : spawns.Find(s => s.name == f.spawnPoint);
                 if (spawn == null) { _log.Add($"× {f.name}: スポーン位置 {f.spawnPoint} が {_soloName} の中に見つかりません"); continue; }
                 ApplyFormation(f, spawn, spawns);
+                if (!string.IsNullOrEmpty(f.name)) byFormation[f.name] = spawn;
             }
+            if (_applyClusters) ApplyClusters(spawns, byFormation);
             PrefabUtility.SaveAsPrefabAsset(root, _fieldPrefabPath);
             AssetDatabase.SaveAssets();
         }
@@ -159,6 +194,44 @@ public class CSED_VillainPlannerImport : EditorWindow
         {
             PrefabUtility.UnloadPrefabContents(root);
         }
+    }
+
+    // 候補セットを反映する(全部のスポーン位置を一度空にしてから、JSONのとおりに名前を入れる)
+    private void ApplyClusters(List<CS_VillainSpawnPoint> spawns, Dictionary<string, CS_VillainSpawnPoint> byFormation)
+    {
+        foreach (CS_VillainSpawnPoint s in spawns) SetCluster(s, "");
+
+        int assigned = 0;
+        foreach (ClusterData c in _file.spawnClusters)
+        {
+            if (c.members == null) continue;
+            int count = 0;
+            foreach (ClusterMember m in c.members)
+            {
+                CS_VillainSpawnPoint spawn = !string.IsNullOrEmpty(m.spawnPoint) ? spawns.Find(s => s.name == m.spawnPoint)
+                    : !string.IsNullOrEmpty(m.formation) && byFormation.TryGetValue(m.formation, out CS_VillainSpawnPoint found) ? found : null;
+                if (spawn == null)
+                {
+                    _log.Add($"× 候補セット {c.name}: {(string.IsNullOrEmpty(m.spawnPoint) ? m.formation + "(新しい陣形。陣形もチェックして配置してください)" : m.spawnPoint)} が見つかりません");
+                    continue;
+                }
+                SetCluster(spawn, c.name);
+                count++;
+            }
+            assigned += count;
+            _log.Add($"○ 候補セット {c.name}: {count}か所(ゲーム中はこの中から1つ湧く)");
+        }
+        _log.Add($"○ 候補セット {_file.spawnClusters.Length}個・{assigned}か所を入れました(ほかの {spawns.Count - assigned}か所は必ず湧く)");
+    }
+
+    private static void SetCluster(CS_VillainSpawnPoint spawn, string clusterName)
+    {
+        SerializedObject serialized = new SerializedObject(spawn);
+        SerializedProperty property = serialized.FindProperty("_spawnCluster");
+        if (property.stringValue == clusterName) return;
+
+        property.stringValue = clusterName;
+        serialized.ApplyModifiedPropertiesWithoutUndo();
     }
 
     // 1つの陣形を反映する(スポーン位置の位置・向きと、パターン)

@@ -7,8 +7,12 @@
  * 2026-12-09 | 「プレハブへ反映」の反映先を、Field_Solo1.prefab から Field.prefab に変えた
  * 2026-12-11 | 動くSAポイントで、広告ドローンを置けるようにした(秋野翔太)
  * 2026-12-14 | ハイドポイントだけ・信号機を置く処理を削除し、動くSAポイントは広告ドローンだけにした
+ * 2026-12-16 | ホログラム広告の配置を追加
  * 2026-12-16 | SAObjectを、プレハブ(SAObject.prefab)から置くようにした
  * 2026-12-16 | SAObjectの高さを CS_SaObject で扱い、見た目の名前に頼らないようにした
+ * 2026-12-17 | 削除したツールを指すコメントを直した
+ * 2026-12-17 | 広告ドローンの「制御点の高さ」が効いていなかったのを直した
+ * 2026-12-17 | 広告ドローンを置く時に、ホログラム広告の画像と表示モードを入れるようにした
  * ================================================ */
 
 using System.Collections.Generic;
@@ -20,7 +24,7 @@ using UnityEngine.SceneManagement;
 /// <summary>
 /// 配置ツールの、SAオブジェクト(ハイドポイント付き)・グラップル・広告ドローンを、作る・消す処理
 /// 置く場所(親)は、道具ごとに、シーンの一番上からのパス(例: Field/Field_Solo1/Police)で決める(CSED_PlacementState.GetParentPath)。無ければ、置く時に作る
-/// SAObjectとハイドポイントの作りは、配置ツール(CSED_FieldMultiLayoutGenerator)と同じ(ハイドポイントは、SAObjectの根元と同じ位置に置く)
+/// ハイドポイントは、SAObjectの根元と同じ位置に置く
 /// すべてUndoできる
 /// </summary>
 public static partial class CSED_PlacementBuilder
@@ -489,6 +493,8 @@ public static partial class CSED_PlacementBuilder
         GameObject sa = (GameObject)PrefabUtility.InstantiatePrefab(saPrefab, root.transform);
         sa.transform.localPosition = Vector3.zero;
         sa.transform.localRotation = Quaternion.identity;
+        // ドローンに付いているホログラム広告へ、設定の画像と表示モードを入れる
+        foreach (CS_HologramSymbol hologram in sa.GetComponentsInChildren<CS_HologramSymbol>(true)) ApplyHologramValues(hologram);
 
         GameObject pathPoints = new GameObject("PathPoints");
         pathPoints.transform.SetParent(root.transform, false);
@@ -514,15 +520,25 @@ public static partial class CSED_PlacementBuilder
         Transform pathPoints = follower.transform.Find("PathPoints");
         if (pathPoints == null) return;
 
+        // 点を足す前に位置を決める(足した後だと、新しい点が「最初の点」になり、高さが効かない)
+        Vector3 pointPosition = GetMovingPointPosition(follower, position);
         GameObject point = new GameObject($"Point_{pathPoints.childCount}");
         point.transform.SetParent(pathPoints, false);
-        point.transform.position = GetMovingPointPosition(follower, position);
+        point.transform.position = pointPosition;
         CS_PathFollowerPoint component = point.AddComponent<CS_PathFollowerPoint>();
         SerializedObject serialized = new SerializedObject(component);
         serialized.FindProperty("_waitTime").floatValue = Mathf.Max(0.0f, CSED_PlacementState.movingWait);
         serialized.FindProperty("_speedToNext").floatValue = Mathf.Max(0.1f, CSED_PlacementState.movingSpeed);
         serialized.ApplyModifiedPropertiesWithoutUndo();
         Undo.RegisterCreatedObjectUndo(point, "広告ドローンの制御点を足す");
+
+        // 最初の点を置いた時は、置いた後の見た目が分かるように、ドローンをその点へ移す(再生中は、CS_PathFollowerが動かす)
+        CS_AdDroneSAPoint drone = follower.GetComponentInChildren<CS_AdDroneSAPoint>(true);
+        if (drone != null && pathPoints.childCount == 1)
+        {
+            drone.transform.position = pointPosition;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(drone.transform);
+        }
         if (CountMovingPoints(follower) >= 2) follower.RefreshForEditor();     // 制御点が1つだけの時は、CS_PathFollowerが読み込めない(2つ以上必要)ので、呼ばない
         EditorUtility.SetDirty(follower);
     }
@@ -568,6 +584,7 @@ public static partial class CSED_PlacementBuilder
         {
             if (t.GetComponent<CS_PathFollower>() != null) return t;
             if (IsSecurityRoot(t)) return t;
+            if (t.GetComponent<CS_HologramSymbol>() != null) return t;
             if (saPoint == null && t.GetComponent<CS_SAPoint>() != null) saPoint = t;
             if (IsInGroup(t.parent, CSED_PlacementState.GroupKind.SaObject)) return t;
         }

@@ -4,6 +4,7 @@
  * 制作者：宇留野陸斗
  * ------------------------------------------------
  * 2026-11-09 | 初回作成
+ * 2026-12-16 | SAObjectの埋まりの確認を、見た目の名前に頼らない形にした
  * ================================================ */
 
 using System.Collections.Generic;
@@ -418,23 +419,22 @@ public static class CSED_FieldPlacementCheck
 
     public static string FindBuriedCollider(Transform saObject)
     {
-        Transform pole = saObject.Find("Cube (1)");
-        if (pole != null && IsPoleInsideSolid(saObject.position, pole.lossyScale.y, saObject)) return "建物の中に入っている";
+        CS_SaObject info = saObject.GetComponent<CS_SaObject>();
+        if (info != null && IsPoleInsideSolid(saObject.position, info.standHeight - 2.0f, saObject)) return "建物の中に入っている";
 
-        const float groundContact = 0.4f;   // 柱の下側は、地面や縁石に触れていても埋まっているとはみなさない長さ(m)
-        foreach (Transform cube in saObject)
+        // 根元の近くは、地面や縁石に触れていても埋まっているとはみなさない
+        const float groundContact = 0.4f;
+        foreach (Collider part in saObject.GetComponentsInChildren<Collider>())
         {
-            Vector3 center = cube.position;
-            Vector3 half = cube.lossyScale * 0.5f;
-            if (cube.name == "Cube (1)")
-            {
-                center += Vector3.up * (groundContact * 0.5f);
-                half.y = Mathf.Max(0.05f, half.y - groundContact * 0.5f);
-            }
+            if (part.isTrigger) continue;
 
-            foreach (Collider hit in Physics.OverlapBox(center, half, cube.rotation, ~0, QueryTriggerInteraction.Ignore))
+            Bounds bounds = part.bounds;
+            float bottom = saObject.position.y + groundContact;
+            if (bounds.min.y < bottom) bounds.SetMinMax(new Vector3(bounds.min.x, Mathf.Min(bottom, bounds.max.y), bounds.min.z), bounds.max);
+
+            foreach (Collider hit in Physics.OverlapBox(bounds.center, bounds.extents, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore))
             {
-                if (!hit.transform.IsChildOf(saObject)) return $"{cube.name} が {hit.name} に埋まっている";
+                if (!hit.transform.IsChildOf(saObject)) return $"{part.name} が {hit.name} に埋まっている";
             }
         }
         return null;

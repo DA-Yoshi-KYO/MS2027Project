@@ -10,6 +10,7 @@
  * 2026-12-11 | 動くSAポイントで広告ドローンを選んだ時の説明を足した(秋野翔太)
  * 2026-12-14 | 道具の並びを「オブジェクト」「エンティティ」に整理し、表示名を変えた。ハイドポイントだけ・信号機を削除した
  * 2026-12-14 | 悪人の区域の表示・選択を、今の区域分けに合わせた
+ * 2026-12-16 | ホログラム広告の配置を追加
  * ================================================ */
 
 using UnityEditor;
@@ -17,7 +18,7 @@ using UnityEngine;
 
 /// <summary>
 /// 配置ツールのウィンドウ。置く物(道具)を選び、置く物ごとの設定を変える
-/// Sceneビューをクリックして、SAオブジェクト・グラップル・広告ドローン・悪人・警察・巡回ドローン・防犯レーザー・セキュリティーライト・防犯カメラを置く(CSED_PlacementSceneGUI)
+/// Sceneビューをクリックして、SAオブジェクト・グラップル・広告ドローン・ホログラム広告・悪人・警察・巡回ドローン・防犯レーザー・セキュリティーライト・防犯カメラを置く(CSED_PlacementSceneGUI)
 /// 置いてある警察・ドローンの巡回ポイントは、「調整」で、動かす・足す・消す(CSED_PlacementRouteEdit)
 /// 開き方: Tools/配置/配置ツールを開く
 /// </summary>
@@ -29,6 +30,7 @@ public class CSED_PlacementWindow : EditorWindow
         ("SAオブジェクト", CSED_PlacementState.Tool.SaObject),
         ("グラップル", CSED_PlacementState.Tool.Grapple),
         ("広告ドローン", CSED_PlacementState.Tool.Moving),
+        ("ホログラム広告", CSED_PlacementState.Tool.Hologram),
     };
 
     private static readonly (string label, CSED_PlacementState.Tool tool)[] _entityTools =
@@ -140,6 +142,10 @@ public class CSED_PlacementWindow : EditorWindow
                 EditorGUILayout.HelpBox("最初のクリックで、広告ドローンを作り、クリックするたびに、制御点を足します。Enter または Esc で確定します(制御点は2つ以上必要)", MessageType.Info);
                 DrawMovingSettings();
                 break;
+            case CSED_PlacementState.Tool.Hologram:
+                EditorGUILayout.HelpBox("床・屋上をクリックすると、カメラの方を向けて立てます。壁をクリックすると、壁に沿わせて置きます。画像と表示モードは、置く前に下で選びます", MessageType.Info);
+                CSED_PlacementHologramSettings.Draw();
+                break;
             case CSED_PlacementState.Tool.Villain:
                 EditorGUILayout.HelpBox("クリックした地面に、悪人の出現点を置きます。置く先の区域(生活・エネルギー・インフラ)は、置いた位置から自動で決まります。置くと、巡回パターンと最初のポイントができ、巡回エディタ(出現点を選ぶと出るツールバー)に引き継ぎます。続けてクリックすると、巡回ポイントが足せます", MessageType.Info);
                 DrawVillainSettings();
@@ -241,6 +247,7 @@ public class CSED_PlacementWindow : EditorWindow
             case CSED_PlacementState.Tool.SaObject: return new[] { CSED_PlacementState.GroupKind.SaObject, CSED_PlacementState.GroupKind.HidePoint };
             case CSED_PlacementState.Tool.Grapple:
             case CSED_PlacementState.Tool.Moving: return new[] { CSED_PlacementState.GroupKind.Action };
+            case CSED_PlacementState.Tool.Hologram: return new[] { CSED_PlacementState.GroupKind.Hologram };
             case CSED_PlacementState.Tool.Villain: return new[] { CSED_PlacementState.GroupKind.VillainDowntown, CSED_PlacementState.GroupKind.VillainEnergy, CSED_PlacementState.GroupKind.VillainInfrastructure };
             case CSED_PlacementState.Tool.Police: return new[] { CSED_PlacementState.GroupKind.Police };
             case CSED_PlacementState.Tool.Drone: return new[] { CSED_PlacementState.GroupKind.Drone };
@@ -265,6 +272,7 @@ public class CSED_PlacementWindow : EditorWindow
             case CSED_PlacementState.GroupKind.Drone: return "ドローン";
             case CSED_PlacementState.GroupKind.Laser: return "レーザー";
             case CSED_PlacementState.GroupKind.Light: return "セキュリティーライト";
+            case CSED_PlacementState.GroupKind.Hologram: return "ホログラム広告";
             default: return "カメラ";
         }
     }

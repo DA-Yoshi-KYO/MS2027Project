@@ -10,6 +10,8 @@
  * 2026-12-11 | 広告ドローンの次の点の表示を、広告ドローンの高さのそろえ方に合わせた(秋野翔太)
  * 2026-12-14 | 道具の整理に合わせて、表示名を変えた
  * 2026-12-14 | 悪人の予告の区域を、今の区域分けに合わせた
+ * 2026-12-16 | ホログラム広告の配置を追加
+ * 2026-12-16 | SAObjectの予告を、プレハブの着く高さに合わせた
  * ================================================ */
 
 using UnityEditor;
@@ -191,6 +193,9 @@ public static class CSED_PlacementSceneGUI
             case CSED_PlacementState.Tool.Moving:
                 if (CSED_PlacementState.activeFollower == null) CSED_PlacementState.activeFollower = CSED_PlacementBuilder.BeginMoving(hit.point);
                 else CSED_PlacementBuilder.AddMovingPoint(CSED_PlacementState.activeFollower, hit.point);
+                break;
+            case CSED_PlacementState.Tool.Hologram:
+                CSED_PlacementBuilder.PlaceHologram(hit.point, hit.normal, sceneView.camera.transform.position);
                 break;
             case CSED_PlacementState.Tool.Villain:
                 // 置いた後は、既存の巡回エディタへ引き継ぐ(続けてクリックして、巡回ポイントを足す)
@@ -432,6 +437,7 @@ public static class CSED_PlacementSceneGUI
             case CSED_PlacementState.Tool.SaObject: name = "SAオブジェクト"; break;
             case CSED_PlacementState.Tool.Grapple: name = "グラップル"; break;
             case CSED_PlacementState.Tool.Moving: name = CSED_PlacementState.activeFollower != null ? "広告ドローン(制御点を足している。Enter / Escで確定)" : "広告ドローン(最初の点をクリック)"; break;
+            case CSED_PlacementState.Tool.Hologram: name = "ホログラム広告(床・屋上・壁をクリック)"; break;
             case CSED_PlacementState.Tool.Villain: name = "悪人(置いた後は巡回エディタで、巡回ポイントを足す)"; break;
             case CSED_PlacementState.Tool.Police: name = CSED_PlacementState.activeSquad != null ? "警察(巡回ポイントを足している。Enter / Escで確定)" : "警察(最初の巡回ポイントをクリック)"; break;
             case CSED_PlacementState.Tool.Drone: name = CSED_PlacementState.activeDrone != null ? "ドローン(巡回ポイントを足している。Enter / Escで確定)" : "ドローン(最初の巡回ポイントをクリック)"; break;
@@ -468,6 +474,9 @@ public static class CSED_PlacementSceneGUI
             case CSED_PlacementState.Tool.Moving:
                 if (CSED_PlacementState.activeFollower != null) DrawNextSegment(CSED_PlacementState.activeFollower.transform.Find("PathPoints"), CSED_PlacementBuilder.GetMovingPointPosition(CSED_PlacementState.activeFollower, hit.point), false);
                 break;
+            case CSED_PlacementState.Tool.Hologram:
+                DrawHologramPreview(hit);
+                break;
             case CSED_PlacementState.Tool.Villain:
                 DrawVillainPreview(hit.point);
                 break;
@@ -502,10 +511,20 @@ public static class CSED_PlacementSceneGUI
 
     private static void DrawSaObjectPreview(Vector3 basePosition)
     {
-        float pole = CSED_PlacementBuilder.GetPoleHeight(basePosition);
-        Handles.DrawWireCube(basePosition + Vector3.up * (pole * 0.5f), new Vector3(0.5f, pole, 0.5f));
-        Handles.DrawWireCube(basePosition + Vector3.up * (pole + 1.0f), Vector3.one * 2.0f);
-        DrawReachPreview(basePosition, basePosition + Vector3.up * (pole + 2.0f), basePosition.y - CSED_PlacementState.reachDown);
+        float height = CSED_PlacementBuilder.GetStandHeight(basePosition);
+        Handles.DrawWireCube(basePosition + Vector3.up * (height * 0.5f), new Vector3(2.0f, height, 2.0f));
+        DrawReachPreview(basePosition, basePosition + Vector3.up * height, basePosition.y - CSED_PlacementState.reachDown);
+    }
+
+    // ホログラム広告の板の予告を描く
+    private static void DrawHologramPreview(RaycastHit hit)
+    {
+        CSED_PlacementBuilder.GetHologramPose(hit.point, hit.normal, SceneView.currentDrawingSceneView.camera.transform.position, out Vector3 position, out Quaternion rotation);
+        float half = CSED_PlacementState.hologramSize * 0.5f;
+        Vector3 x = rotation * Vector3.right * half;
+        Vector3 y = Vector3.up * half;
+        Handles.DrawAAPolyLine(3.0f, position - x - y, position + x - y, position + x + y, position - x + y, position - x - y);
+        Handles.DrawLine(position, position + rotation * Vector3.forward);
     }
 
     // SAできる範囲(足元の箱)の予告を描く

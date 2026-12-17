@@ -18,14 +18,20 @@ using UnityEngine.UI;
 /// AreaGauge
 /// ├─ GaugeBack
 /// ├─ Gauge
+/// ├─ Gauge50%Back    (1本目の暗い画像)
+/// ├─ Gauge50%        (1本目の色付きの画像)
+/// ├─ Gauge100%Back   (2本目の暗い画像)
+/// ├─ Gauge100%       (2本目の色付きの画像)
 /// ├─ Icon
 /// └─ Value
 ///
-/// ・現在地では100サイズ相当で表示する
-/// ・現在地以外では50サイズ相当で表示する
+/// ・現在地では既存の素材サイズ(倍率1)で表示する
+/// ・現在地以外では70%のサイズ(倍率0.7)で表示する
 /// ・現在地の場合だけValueを表示する
-/// ・エリア移動時に滑らかに拡縮する
+/// ・エリア移動時に拡縮する(イージングは切り替えられる)
 /// ・拡縮時は左端を固定し、右方向へ拡大、縮小する
+/// ・色付きの三角のゲージは、下から上へ溜まる
+/// ・右端の小さなバーは、決めた割合に達すると、色付きの画像が表示されて染まる
 /// </summary>
 public sealed class CS_UICrimeProgressGaugeView :
     MonoBehaviour
@@ -62,19 +68,50 @@ public sealed class CS_UICrimeProgressGaugeView :
     [SerializeField]
     private TextMeshProUGUI _valueText;
 
+    [Header("エリアの色")]
+
+    [Tooltip(
+        "このエリアの色。三角のゲージと、染まったバーに使う"
+    )]
+    [SerializeField]
+    private Color _areaColor = Color.white;
+
+    [Tooltip(
+        "ON: 三角のゲージ(Gauge)の色を、エリアの色にする。" +
+        "素材にすでに色が付いていて、そのまま使うときはOFF"
+    )]
+    [SerializeField]
+    private bool _tintGaugeWithAreaColor = true;
+
+    [Header("染まるバー(右端の小さなバー。左から順に入れる)")]
+
+    [Tooltip(
+        "完遂率が、各バーのThresholdに達すると、色付きの画像が表示される。" +
+        "達していない間は、暗い画像(Back)だけが見える"
+    )]
+    [SerializeField]
+    private StepBar[] _stepBars;
+
+    [Tooltip(
+        "ON: 色付きの画像を、エリアの色にする(白い素材のとき)。" +
+        "素材にすでに色が付いているときはOFF"
+    )]
+    [SerializeField]
+    private bool _tintStepsWithAreaColor = false;
+
     [Header("拡縮設定")]
 
     [Tooltip(
         "現在地ではないゲージの倍率。" +
-        "基準サイズ100の場合、0.5で50になる"
+        "既存の素材サイズを1として、0.7で70%になる"
     )]
     [Range(0.01f, 1f)]
     [SerializeField]
-    private float _inactiveScale = 0.5f;
+    private float _inactiveScale = 0.7f;
 
     [Tooltip(
         "現在地のゲージの倍率。" +
-        "基準サイズ100の場合、1で100になる"
+        "1で、既存の素材サイズのまま"
     )]
     [Min(0.01f)]
     [SerializeField]
@@ -84,6 +121,43 @@ public sealed class CS_UICrimeProgressGaugeView :
     [Min(0.01f)]
     [SerializeField]
     private float _scaleDuration = 0.25f;
+
+    [Tooltip(
+        "ON: 拡縮の始まりと終わりを滑らかにする。" +
+        "OFF: 一定の速さで拡縮する"
+    )]
+    [SerializeField]
+    private bool _useScaleEasing = true;
+
+    // =========================================================
+    // 染まるバー
+    // =========================================================
+
+    /// <summary>
+    /// 右端の小さなバー1本分の設定。
+    /// </summary>
+    [System.Serializable]
+    private sealed class StepBar
+    {
+        [Tooltip("暗い画像(Gauge50%Backなど)。いつも表示される")]
+        [SerializeField]
+        private Image _backImage;
+
+        [Tooltip("色付きの画像(Gauge50%など)。割合に達すると表示される")]
+        [SerializeField]
+        private Image _fillImage;
+
+        [Tooltip("このバーが染まる完遂率(0〜100)。例: 1本目=50、2本目=100")]
+        [Range(0f, 100f)]
+        [SerializeField]
+        private float _threshold = 50f;
+
+        public Image backImage => _backImage;
+
+        public Image fillImage => _fillImage;
+
+        public float threshold => _threshold;
+    }
 
     // =========================================================
     // 内部フィールド
@@ -134,8 +208,26 @@ public sealed class CS_UICrimeProgressGaugeView :
 
         if (_gaugeImage != null)
         {
+            // 三角のゲージを、下から上へ溜まる形にする(マスクをかけたように見える)。
+            _gaugeImage.type =
+                Image.Type.Filled;
+
+            _gaugeImage.fillMethod =
+                Image.FillMethod.Vertical;
+
+            _gaugeImage.fillOrigin =
+                (int)Image.OriginVertical.Bottom;
+
             _gaugeImage.fillAmount = 0f;
+
+            if (_tintGaugeWithAreaColor)
+            {
+                _gaugeImage.color =
+                    GetAreaColor();
+            }
         }
+
+        UpdateStepBars();
 
         if (_valueText != null)
         {
@@ -172,6 +264,90 @@ public sealed class CS_UICrimeProgressGaugeView :
         if (_valueText != null)
         {
             _valueText.raycastTarget = false;
+        }
+
+        if (_stepBars != null)
+        {
+            for (int i = 0;
+                 i < _stepBars.Length;
+                 i++)
+            {
+                if (_stepBars[i] == null)
+                {
+                    continue;
+                }
+
+                if (_stepBars[i].backImage != null)
+                {
+                    _stepBars[i].backImage.raycastTarget = false;
+                }
+
+                if (_stepBars[i].fillImage != null)
+                {
+                    _stepBars[i].fillImage.raycastTarget = false;
+                }
+            }
+        }
+    }
+
+    // =========================================================
+    // 色
+    // =========================================================
+
+    /// <summary>
+    /// エリアの色を返す。透明(Alpha 0)になっていたら、不透明に直す。
+    /// </summary>
+    private Color GetAreaColor()
+    {
+        Color color =
+            _areaColor;
+
+        if (color.a <= 0f)
+        {
+            color.a = 1f;
+        }
+
+        return color;
+    }
+
+    /// <summary>
+    /// 完遂率に応じて、右端の小さなバーの、色付きの画像を表示/非表示にする。
+    /// </summary>
+    private void UpdateStepBars()
+    {
+        if (_stepBars == null)
+        {
+            return;
+        }
+
+        Color areaColor =
+            GetAreaColor();
+
+        for (int i = 0;
+             i < _stepBars.Length;
+             i++)
+        {
+            StepBar stepBar =
+                _stepBars[i];
+
+            if (stepBar == null ||
+                stepBar.fillImage == null)
+            {
+                continue;
+            }
+
+            bool reached =
+                _currentProgress >=
+                stepBar.threshold - 0.0001f;
+
+            stepBar.fillImage.enabled =
+                reached;
+
+            if (_tintStepsWithAreaColor)
+            {
+                stepBar.fillImage.color =
+                    areaColor;
+            }
         }
     }
 
@@ -211,6 +387,8 @@ public sealed class CS_UICrimeProgressGaugeView :
             _valueText.text =
                 $"{displayValue}%";
         }
+
+        UpdateStepBars();
     }
 
     // =========================================================
@@ -320,11 +498,11 @@ public sealed class CS_UICrimeProgressGaugeView :
                     _scaleDuration
                 );
 
-            // 開始と終了を滑らかにする。
+            // イージングONのときは、開始と終了を滑らかにする。
             float smoothRate =
-                rate *
-                rate *
-                (3f - 2f * rate);
+                _useScaleEasing
+                    ? rate * rate * (3f - 2f * rate)
+                    : rate;
 
             _animationRoot.localScale =
                 Vector3.LerpUnclamped(

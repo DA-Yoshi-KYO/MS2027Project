@@ -34,6 +34,9 @@ using UnityEngine.AI;
  *   Patrol Areaが空なら、親のNavMeshModifierVolume、無ければこの位置を真上から見て含む路地裏
  *   (BackAlleyのNavMeshModifierVolume)を探して使う
  *   出現点はField_Multi・Field_Solo1などに直接置き、路地裏(Field_Common)とは別のプレハブになるため
+ * ・候補セット(spawnCluster)
+ *   近くの複数のスポーン位置に同じ名前を付けると、1つの候補セットになる。エリアの悪人を生成する時、候補セットごとに、その中からランダムな1か所だけに湧く
+ *   名前が空のスポーン位置は、必ず湧く(生成の仕方はCS_VillainSpawner。名前は路地プランナーで決めて、CSED_VillainPlannerImportで入れる)
  * ・Sceneビューで選択すると、生成範囲が赤い円、巡回パターンが無ければ路地裏の両端が黄色い線で表示される
  *   (巡回パターンは巡回エディタが表示する)
  */
@@ -46,6 +49,10 @@ public class CS_VillainSpawnPoint : MonoBehaviour
     [SerializeField, Min(0f)]
     [Tooltip("グループのメンバーを並べる円の半径(m)")]
     private float _groupRadius = 1.5f;
+
+    [SerializeField]
+    [Tooltip("候補セットの名前。同じ名前のスポーン位置の中から、ランダムな1か所だけに湧く(空なら必ず湧く)")]
+    private string _spawnCluster = "";
 
     [Header("巡回(巡回パターンが無い時)")]
     [SerializeField, Min(0f)]
@@ -74,6 +81,7 @@ public class CS_VillainSpawnPoint : MonoBehaviour
     private float _cooldownEndTime;   // リスポーンの待ちが終わる時刻(Time.time)
 
     public float groupRadius => _groupRadius;
+    public string spawnCluster => _spawnCluster;   // 候補セットの名前(空なら候補セットに入っていない)
     public float lookAroundTime => _lookAroundTime;
     public float patrolSpacing => _patrolSpacing;
 

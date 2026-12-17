@@ -50,6 +50,11 @@ using UnityEngine.AI;
  *   (無ければ、既に湧いたどれかのグループから chainSpawnDistance m 以内。それも無ければどこでも)
  *   → 湧いたグループが鎖のようにつながり、1グループ倒すと次のグループがスキャンの範囲にいやすくなる
  *   マルチ(CS_SoloAreaProgressionが無い)は今まで通り
+ * ・候補セット(_useSpawnClusters。ソロのエリア制の時)
+ *   エリアの最初の生成では、上の「同時にいるグループ数」の代わりに、スポーン位置の候補セット(CS_VillainSpawnPoint.spawnCluster)で湧く場所を決める
+ *   候補セットごとに、その中からランダムな1か所(使用中・リスポーン待ちでない所)に湧かせる。候補セットに入っていないスポーン位置には、必ず湧かせる
+ *   → 湧く数 = 候補セットの数 + 候補セットに入っていないスポーン位置の数(場所ごとのバランスを保ちつつ、沸き数を調節する)
+ *   候補セットは路地プランナーで決めて、CSED_VillainPlannerImportでスポーン位置に入れる
  * ・ランダムイベント(大量発生)用に、スポーン位置を使わずにグループを生成する SpawnEventGroup がある
  *   イベントのグループは通常のグループ数に数えず、犯罪も進めない(時間経過の段階の反映は通常と同じ)
  * ・エリアの犯罪完遂ゲージ(ソロ。スポーン位置の親のCS_CrimeArea)
@@ -103,6 +108,11 @@ public class CS_VillainSpawner : MonoBehaviour
     [SerializeField, Min(0f)]
     [Tooltip("グループがいなくなった(全滅・犯罪完遂)位置に、次のグループを生成しない時間(秒)。同時にいるグループ数を保てない場合は例外")]
     private float _respawnCooldown = 20f;
+
+    [Header("ソロ: 候補セット")]
+    [SerializeField]
+    [Tooltip("ソロのエリアで、スポーン位置の候補セットごとにランダムな1か所、候補セットに入っていない位置には必ず湧かせるか(オフなら、湧ける場所の数 × スポーン数(%)だけ湧かせる)")]
+    private bool _useSpawnClusters = true;
 
     [Header("ソロ: グループのつながり")]
     [SerializeField]
@@ -418,6 +428,12 @@ public class CS_VillainSpawner : MonoBehaviour
 
             _filledArea = current;
             _lastChainPoint = null;   // エリアが変わったら、つながりの基準を最初から
+
+            if (_useSpawnClusters)
+            {
+                SpawnByClusters();
+                return;
+            }
         }
 
         while (_groups.Count < requiredGroupCount)
@@ -478,13 +494,48 @@ public class CS_VillainSpawner : MonoBehaviour
         }
 
         _hasWarnedNoPoint = false;
+        SpawnAt(point);
+        return true;
+    }
+
+    // 候補セットで湧く場所を決めて、今のエリアに生成する(ソロのエリアの最初の生成)
+    // 候補セットごとにランダムな1か所、候補セットに入っていない位置は全部に湧かせる
+    private void SpawnByClusters()
+    {
+        Dictionary<string, List<CS_VillainSpawnPoint>> clusters = new Dictionary<string, List<CS_VillainSpawnPoint>>();
+        foreach (CS_VillainSpawnPoint point in _spawnPoints)
+        {
+            if (point == null || point.isOccupied || point.isCoolingDown || !IsUsablePoint(point)) continue;
+
+            if (string.IsNullOrEmpty(point.spawnCluster))
+            {
+                SpawnAt(point);
+                continue;
+            }
+
+            if (!clusters.TryGetValue(point.spawnCluster, out List<CS_VillainSpawnPoint> members))
+            {
+                members = new List<CS_VillainSpawnPoint>();
+                clusters.Add(point.spawnCluster, members);
+            }
+            members.Add(point);
+        }
+
+        foreach (List<CS_VillainSpawnPoint> members in clusters.Values)
+        {
+            SpawnAt(members[Random.Range(0, members.Count)]);
+        }
+    }
+
+    // スポーン位置にグループを生成し、湧いている間の煙・路地裏の光を付ける
+    private void SpawnAt(CS_VillainSpawnPoint point)
+    {
         _lastChainPoint = point;
         CS_VillainGroup spawned = SpawnGroup(point);
         _groups.Add(spawned);
         AddSpawnedCount(spawned);
         SetSmoke(point, true);
         SetAlleyLight(point, true);
-        return true;
     }
 
     private CS_VillainGroup SpawnGroup(CS_VillainSpawnPoint point)

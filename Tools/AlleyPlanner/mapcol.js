@@ -10,7 +10,9 @@
 const fs = require("fs"), zlib = require("zlib"), path = require("path");
 const [file, meshDir, groundDir] = process.argv.slice(2);
 // 区域の仕切り(高さ300mの見えない壁)は建物ではないので描かない
-const all = JSON.parse(fs.readFileSync(file, "utf8")).filter(e => !/^Wall(Energy|Downtown|Infrastructure)Side$/.test(e.name || "")), boxes = all.filter(e => e.kind === "box"), meshes = all.filter(e => e.kind === "mesh");
+// SAの街灯(SAObject の StreetLight/Collider。細い柱と頭の板)は、道に点・枠が散らばって見にくいので描かない
+const isStreetLight = e => e.name === "Collider" && ((e.kind === "capsule" && Math.abs(e.r - 0.2) < 1e-3 && Math.abs(e.h - 7.6) < 1e-3) || (e.kind === "box" && Math.abs(e.size.x - 1.25) < 1e-3 && Math.abs(e.size.y - 0.3) < 1e-3 && Math.abs(e.size.z - 1.25) < 1e-3));
+const all = JSON.parse(fs.readFileSync(file, "utf8")).filter(e => !isStreetLight(e) && !/^Wall(Energy|Downtown|Infrastructure)Side$/.test(e.name || "")), boxes = all.filter(e => e.kind === "box"), meshes = all.filter(e => e.kind === "mesh");
 
 const N = 2800, C = 0.25, X0 = -350, Z0 = -350, n = N * N;
 const BODY0 = 0.9, BODY1 = 1.9, OVER = 3, GROUND0 = -1.5, GROUND1 = 0.8;

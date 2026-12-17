@@ -10,6 +10,7 @@
  * 2026-12-16 | ホログラム広告の配置を追加
  * 2026-12-16 | SAObjectを、プレハブ(SAObject.prefab)から置くようにした
  * 2026-12-16 | SAObjectの高さを CS_SaObject で扱い、見た目の名前に頼らないようにした
+ * 2026-12-17 | 削除したツールを指すコメントを直した
  * ================================================ */
 
 using System.Collections.Generic;
@@ -21,7 +22,7 @@ using UnityEngine.SceneManagement;
 /// <summary>
 /// 配置ツールの、SAオブジェクト(ハイドポイント付き)・グラップル・広告ドローンを、作る・消す処理
 /// 置く場所(親)は、道具ごとに、シーンの一番上からのパス(例: Field/Field_Solo1/Police)で決める(CSED_PlacementState.GetParentPath)。無ければ、置く時に作る
-/// SAObjectとハイドポイントの作りは、配置ツール(CSED_FieldMultiLayoutGenerator)と同じ(ハイドポイントは、SAObjectの根元と同じ位置に置く)
+/// ハイドポイントは、SAObjectの根元と同じ位置に置く
 /// すべてUndoできる
 /// </summary>
 public static partial class CSED_PlacementBuilder

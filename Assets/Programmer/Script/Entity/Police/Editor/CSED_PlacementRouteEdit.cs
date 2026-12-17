@@ -4,6 +4,7 @@
  * 制作者：宇留野陸斗
  * ------------------------------------------------
  * 2026-12-09 | 初回作成
+ * 2026-12-17 | 「調整」で、ホログラム広告も選んで直せるようにした
  * ================================================ */
 
 using System.Collections.Generic;
@@ -103,6 +104,7 @@ public static class CSED_PlacementRouteEdit
         if (_dragPoint != null && GUIUtility.hotControl != controlId) _dragPoint = null;
 
         if (e.type == EventType.Repaint) Draw(selected);
+        CSED_PlacementHologramEdit.Handle();
 
         if (e.type == EventType.MouseMove || clicked) FindHover(e.mousePosition, selected);
 
@@ -130,6 +132,11 @@ public static class CSED_PlacementRouteEdit
             Transform inserted = InsertPoint(_hoverInsertUnit, _hoverInsertIndex, _hoverInsertPosition);
             if (inserted != null) BeginDrag(inserted, controlId);
             _hoverInsertUnit = null;
+        }
+        else
+        {
+            // 巡回ポイントが無い所は、ホログラム広告を選ぶ
+            CSED_PlacementHologramEdit.Pick(e.mousePosition);
         }
     }
 
@@ -371,6 +378,13 @@ public static class CSED_PlacementRouteEdit
         failed = 0;
         foreach (Transform route in CSED_PlacementState.GetEdited())
         {
+            CS_HologramSymbol hologram = route.GetComponent<CS_HologramSymbol>();
+            if (hologram != null)
+            {
+                CSED_PlacementHologramEdit.ApplyToPrefab(hologram, prefabPath, ref applied, ref failed);
+                continue;
+            }
+
             GameObject root = PrefabUtility.GetOutermostPrefabInstanceRoot(route.gameObject);
             if (root == null) continue;
 

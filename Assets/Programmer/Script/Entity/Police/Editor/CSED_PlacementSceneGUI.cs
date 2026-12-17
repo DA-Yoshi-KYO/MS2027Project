@@ -13,6 +13,7 @@
  * 2026-12-16 | ホログラム広告の配置を追加
  * 2026-12-16 | SAObjectの予告を、プレハブの着く高さに合わせた
  * 2026-12-17 | 「調整」の表示に、ホログラム広告を足した
+ * 2026-12-17 | 広告ドローンの予告に、制御点の高さと大きさを出すようにした
  * ================================================ */
 
 using UnityEditor;
@@ -473,7 +474,7 @@ public static class CSED_PlacementSceneGUI
                 Handles.DrawWireDisc(hit.point, Vector3.forward, 0.4f);
                 break;
             case CSED_PlacementState.Tool.Moving:
-                if (CSED_PlacementState.activeFollower != null) DrawNextSegment(CSED_PlacementState.activeFollower.transform.Find("PathPoints"), CSED_PlacementBuilder.GetMovingPointPosition(CSED_PlacementState.activeFollower, hit.point), false);
+                DrawMovingPreview(hit.point);
                 break;
             case CSED_PlacementState.Tool.Hologram:
                 DrawHologramPreview(hit);
@@ -526,6 +527,46 @@ public static class CSED_PlacementSceneGUI
         Vector3 y = Vector3.up * half;
         Handles.DrawAAPolyLine(3.0f, position - x - y, position + x - y, position + x + y, position - x + y, position - x - y);
         Handles.DrawLine(position, position + rotation * Vector3.forward);
+    }
+
+    // 広告ドローンの予告(制御点の高さの線と、そこに置かれるドローンの大きさの枠)を描く
+    private static void DrawMovingPreview(Vector3 ground)
+    {
+        CS_PathFollower follower = CSED_PlacementState.activeFollower;
+        Vector3 position = CSED_PlacementBuilder.GetMovingPointPosition(follower, ground);
+        if (follower != null) DrawNextSegment(follower.transform.Find("PathPoints"), position, false);
+
+        Handles.color = _pathColor;
+        Handles.DrawDottedLine(ground, position, 4.0f);
+        if (TryGetAdDroneBounds(out Bounds bounds)) Handles.DrawWireCube(position + bounds.center, bounds.size);
+        Handles.Label(position, $"制御点の高さ {position.y - ground.y:0.#}m");
+    }
+
+    // 広告ドローンのプレハブの見た目の範囲(根からの相対位置)を返す
+    private static bool TryGetAdDroneBounds(out Bounds bounds)
+    {
+        bounds = new Bounds();
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(CSED_PlacementBuilder.adDronePrefabPath);
+        if (prefab == null) return false;
+
+        bool found = false;
+        Matrix4x4 toRoot = prefab.transform.worldToLocalMatrix;
+        foreach (MeshFilter filter in prefab.GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (filter.sharedMesh == null) continue;
+
+            Bounds mesh = filter.sharedMesh.bounds;
+            Matrix4x4 matrix = toRoot * filter.transform.localToWorldMatrix;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 sign = new Vector3((i & 1) == 0 ? -1.0f : 1.0f, (i & 2) == 0 ? -1.0f : 1.0f, (i & 4) == 0 ? -1.0f : 1.0f);
+                Vector3 corner = matrix.MultiplyPoint3x4(mesh.center + Vector3.Scale(mesh.extents, sign));
+                if (found) bounds.Encapsulate(corner);
+                else bounds = new Bounds(corner, Vector3.zero);
+                found = true;
+            }
+        }
+        return found;
     }
 
     // SAできる範囲(足元の箱)の予告を描く

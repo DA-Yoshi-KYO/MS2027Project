@@ -10,6 +10,7 @@
  * 2026-12-16 | ホログラム広告の配置を追加
  * 2026-12-16 | SAObjectを、プレハブ(SAObject.prefab)から置くようにした
  * 2026-12-16 | SAObjectの高さを CS_SaObject で扱い、見た目の名前に頼らないようにした
+ * 2026-12-17 | 広告ドローンの「制御点の高さ」が効いていなかったのを直した
  * ================================================ */
 
 using System.Collections.Generic;
@@ -515,15 +516,25 @@ public static partial class CSED_PlacementBuilder
         Transform pathPoints = follower.transform.Find("PathPoints");
         if (pathPoints == null) return;
 
+        // 点を足す前に位置を決める(足した後だと、新しい点が「最初の点」になり、高さが効かない)
+        Vector3 pointPosition = GetMovingPointPosition(follower, position);
         GameObject point = new GameObject($"Point_{pathPoints.childCount}");
         point.transform.SetParent(pathPoints, false);
-        point.transform.position = GetMovingPointPosition(follower, position);
+        point.transform.position = pointPosition;
         CS_PathFollowerPoint component = point.AddComponent<CS_PathFollowerPoint>();
         SerializedObject serialized = new SerializedObject(component);
         serialized.FindProperty("_waitTime").floatValue = Mathf.Max(0.0f, CSED_PlacementState.movingWait);
         serialized.FindProperty("_speedToNext").floatValue = Mathf.Max(0.1f, CSED_PlacementState.movingSpeed);
         serialized.ApplyModifiedPropertiesWithoutUndo();
         Undo.RegisterCreatedObjectUndo(point, "広告ドローンの制御点を足す");
+
+        // 最初の点を置いた時は、置いた後の見た目が分かるように、ドローンをその点へ移す(再生中は、CS_PathFollowerが動かす)
+        CS_AdDroneSAPoint drone = follower.GetComponentInChildren<CS_AdDroneSAPoint>(true);
+        if (drone != null && pathPoints.childCount == 1)
+        {
+            drone.transform.position = pointPosition;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(drone.transform);
+        }
         if (CountMovingPoints(follower) >= 2) follower.RefreshForEditor();     // 制御点が1つだけの時は、CS_PathFollowerが読み込めない(2つ以上必要)ので、呼ばない
         EditorUtility.SetDirty(follower);
     }

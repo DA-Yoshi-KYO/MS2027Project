@@ -221,12 +221,31 @@ public class CS_UILockOnPresenter : CS_BasePresenter
         _model.target
             .Subscribe(HandleTargetChanged)
             .AddTo(ref _disposables);
+
+        // 奇襲が確定したら、確定の動きを再生する
+        _model.isAmbushConfirmed
+            .Subscribe(HandleAmbushConfirmedChanged)
+            .AddTo(ref _disposables);
     }
 
     private void HandleTargetChanged(Transform target)
     {
         if (target == null)
+        {
             _view.SetVisible(false, false);
+            return;
+        }
+
+        // 表示中に別の悪人へ変わった時は、出現の動きを最初から再生する
+        _view.RestartAppear();
+    }
+
+    private void HandleAmbushConfirmedChanged(bool isConfirmed)
+    {
+        if (isConfirmed)
+            _view.PlayConfirm();
+        else
+            _view.ResetAmbush();
     }
 
     private void UnbindModel()

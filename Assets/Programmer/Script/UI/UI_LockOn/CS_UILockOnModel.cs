@@ -14,6 +14,7 @@ using UnityEngine;
 /// <summary>
 /// ローカルPlayerのロックオン対象を保持するModel。
 /// Player側でnewし、Player番号を指定してBindする。
+/// 追加: 奇襲が確定したかどうか(Xボタンで確定した状態)も保持する。
 /// </summary>
 public sealed class CS_UILockOnModel : CS_BaseModel
 {
@@ -23,6 +24,10 @@ public sealed class CS_UILockOnModel : CS_BaseModel
     private static int _localPlayerNumber = -1;
 
     private readonly ReactiveProperty<Transform> _target = new(null);
+
+    // 追加: 奇襲が確定したか。対象が変わる・解除されると、falseに戻る
+    private readonly ReactiveProperty<bool> _isAmbushConfirmed = new(false);
+
     private int _boundPlayerNumber = -1;
     private bool _isBound;
 
@@ -36,6 +41,10 @@ public sealed class CS_UILockOnModel : CS_BaseModel
     public bool isLockedOn => _target.Value != null;
     public bool isBound => _isBound;
     public int boundPlayerNumber => _boundPlayerNumber;
+
+    /// <summary>追加: 奇襲が確定したか。</summary>
+    public ReadOnlyReactiveProperty<bool> isAmbushConfirmed =>
+        _isAmbushConfirmed;
 
     [RuntimeInitializeOnLoadMethod(
         RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -96,6 +105,7 @@ public sealed class CS_UILockOnModel : CS_BaseModel
 
         _boundPlayerNumber = -1;
         _isBound = false;
+        _isAmbushConfirmed.Value = false;
         _target.Value = null;
 
         OnUnbound?.Invoke(playerNumber);
@@ -103,17 +113,43 @@ public sealed class CS_UILockOnModel : CS_BaseModel
 
     public void SetTarget(Transform targetTransform)
     {
+        // 別の対象になったら、確定は解除する(対象の通知より先に戻す)
+        if (_target.Value != targetTransform)
+            _isAmbushConfirmed.Value = false;
+
         _target.Value = targetTransform;
     }
 
     public void ClearTarget()
     {
+        _isAmbushConfirmed.Value = false;
         _target.Value = null;
+    }
+
+    /// <summary>
+    /// 追加: 奇襲を確定する(Xボタンで奇襲が確定した時に、攻撃の処理から呼ぶ)。
+    /// ロックオン対象がいない時は、何もしない。
+    /// </summary>
+    public void ConfirmAmbush()
+    {
+        if (_target.Value == null)
+            return;
+
+        _isAmbushConfirmed.Value = true;
+    }
+
+    /// <summary>
+    /// 追加: 奇襲の確定だけを解除する(奇襲が中止された時など。対象はそのまま)。
+    /// </summary>
+    public void ClearAmbushConfirm()
+    {
+        _isAmbushConfirmed.Value = false;
     }
 
     public override void Dispose()
     {
         Unbind();
         _target.Dispose();
+        _isAmbushConfirmed.Dispose();
     }
 }

@@ -12,6 +12,7 @@
  * 2026-12-16 | SAObjectの高さを CS_SaObject で扱い、見た目の名前に頼らないようにした
  * 2026-12-17 | 削除したツールを指すコメントを直した
  * 2026-12-17 | 広告ドローンの「制御点の高さ」が効いていなかったのを直した
+ * 2026-12-17 | 広告ドローンを置く時に、ホログラム広告の画像と表示モードを入れるようにした
  * ================================================ */
 
 using System.Collections.Generic;
@@ -492,6 +493,8 @@ public static partial class CSED_PlacementBuilder
         GameObject sa = (GameObject)PrefabUtility.InstantiatePrefab(saPrefab, root.transform);
         sa.transform.localPosition = Vector3.zero;
         sa.transform.localRotation = Quaternion.identity;
+        // ドローンに付いているホログラム広告へ、設定の画像と表示モードを入れる
+        foreach (CS_HologramSymbol hologram in sa.GetComponentsInChildren<CS_HologramSymbol>(true)) ApplyHologramValues(hologram);
 
         GameObject pathPoints = new GameObject("PathPoints");
         pathPoints.transform.SetParent(root.transform, false);

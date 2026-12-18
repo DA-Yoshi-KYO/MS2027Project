@@ -1633,7 +1633,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f0f1a9bf5268f0947bac886ec5df1312, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerTowerDescentFlight
-  _standTime: 1
+  _standTime: 0
   _runSpeed: 14
   _runAccelerateTime: 0.4
   _duration: 3
@@ -1674,41 +1674,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bdafe10461b799d4f9df2321775a8c72, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerTowerDescentCamera
-  _cameraOffset: {x: -0.15, y: -1.9, z: 1.8}
-  _lookOffset: {x: 0, y: 1, z: 0}
-  _screenUp: 0
-  _fieldOfView: 30
+  _cameraOffset: {x: 0, y: 7, z: -3.5}
+  _lookOffset: {x: 0, y: 0.5, z: 1.5}
+  _screenUp: 1
+  _fieldOfView: 55
   _groundClearance: 1
   _useWideShot: 1
   _wideCameraOffset: {x: 10, y: -20, z: 25}
   _wideLookOffset: {x: 0, y: 1, z: 0}
   _wideFieldOfView: 40
-  _slowMotionTime: 2
-  _slowMotionCurve:
-    serializedVersion: 2
-    m_Curve:
-    - serializedVersion: 3
-      time: 0
-      value: 0
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0
-      outWeight: 0
-    - serializedVersion: 3
-      time: 1
-      value: 1
-      inSlope: 2
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0
-      outWeight: 0
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
-  _zoomInTime: 0.3
   _handShakeAngle: 0.8
   _handShakeFrequency: 3
   _useWideShotFocus: 1
@@ -1724,6 +1698,7 @@ MonoBehaviour:
   _liftReturnTime: 0.3
   _runCameraOffset: {x: 0, y: 0.3, z: -3.5}
   _runLookOffset: {x: 0, y: 1.5, z: 3}
+  _runFieldOfView: 30
   _windShakeAngle: 0.2
   _windShakeFrequency: 10
   _windSwayAngle: 0.7
@@ -1734,7 +1709,8 @@ MonoBehaviour:
   _shakeFrequency: 18
   _shakeTime: 0.6
   _fixedReturnDelay: 0.8
-  _returnHeight: 115
+  _landingZoomTime: 0.5
+  _landingZoomRate: 0.5
   _returnTime: 1
   _activePriority: 100
   _idlePriority: -100

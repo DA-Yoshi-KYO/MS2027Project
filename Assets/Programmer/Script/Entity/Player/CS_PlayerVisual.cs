@@ -263,7 +263,9 @@ public class CS_PlayerVisual : NetworkBehaviour
     {
         if (_player.isLocalPlayer)
         {
-            _isSprintVisual = _player.isSprinting && speed > moveSpeed * _sprintMinMoveRate;
+            // 降下の助走は操作を止めて自動で走らせるので、走るボタンを押していなくても走りのモーションにする
+            bool isSprinting = _player.isSprinting || (_descentFlight != null && _descentFlight.isRunning);
+            _isSprintVisual = isSprinting && speed > moveSpeed * _sprintMinMoveRate;
             _sprintBelowTime = 0f;
             return _isSprintVisual;
         }

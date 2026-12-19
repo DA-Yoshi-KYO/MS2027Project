@@ -35,6 +35,9 @@ public static class CSED_CityPreview
     static CSED_CityPreview()
     {
         EditorSceneManager.sceneOpened += (scene, mode) => RefreshScene(scene);
+
+        // 保存しない物はシーンを閉じても消えず、次に開いたシーンに重なって見えるので、閉じる前に消す
+        EditorSceneManager.sceneClosing += (scene, removing) => RemovePreviews(scene);
         PrefabStage.prefabStageOpened += stage => RefreshScene(stage.scene);
         EditorSceneManager.sceneSaving += (scene, path) => HidePartsBeforeSave(scene);
         PrefabStage.prefabSaving += root => HidePartsBeforeSave(root.scene);

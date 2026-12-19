@@ -189,6 +189,7 @@ public static class CSED_HdaTopOutputBaker
             {
                 string prefabPath = AssetDatabase.GetAssetPath(prefab);
                 BuildColliders(prefabPath);
+                CSED_BuildingWallPainter.ApplySaved(prefabPath);    // 前に決めた壁の色を付け直す
                 districtPrefabs.Add(AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath));
             }
             else

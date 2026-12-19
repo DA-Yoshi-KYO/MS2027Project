@@ -607,14 +607,18 @@ float3 NTE_HairShade(NTEToonInput i, float3 posWS, float sharpness, float sky, f
     float hmShift, float hmOn)
 {
     float shade = NTE_ShadeAmount(posWS);
+    // The moon's shadow, read here as on skin (NTE_SkinMoonShadow: looked up 2 cm off the hair, soft edge), not by
+    // HDRP's Shadow Matte (NTE_HairCastShadow tints nothing): the strands shading each other's grooves came out as
+    // the shadow map's saw-teeth along every strand. Real overhangs and the shadows of other things still fall.
+    float moon = NTE_SkinMoonShadow(posWS, i.N, sharpness, 0.0);
     float hl = dot(i.N, i.L) * 0.5 + 0.5 + hmShift;
-    float band = smoothstep(i.threshold - i.softness, i.threshold + i.softness, hl);
+    float band = min(smoothstep(i.threshold - i.softness, i.threshold + i.softness, hl), moon);
     float lit = NTE_ShadeBand(band, shade);
     float3 col = NTE_Diffuse(i, lit);
     float3 punctual = NTE_PunctualLights(i, posWS, 1.0, sharpness);
     col = NTE_Environment(i, col, lit, 1.0, sky * (1.0 - shade), bottom, 0.0)     // crown catches the moonlight, underside darker
         + punctual;
-    highlight *= (1.0 - shade) * lerp(1.0, band, hmOn);
+    highlight *= (1.0 - shade) * lerp(moon, band, hmOn);
     // The article adds the highlight to the colour as it is shown (a gamma space project). Added to the linear
     // colour here it would come out twice as wide and as bright.
     if (any(highlight > 0.0))
@@ -749,6 +753,23 @@ void NTE_CastShadow_half(half3 Albedo, half3 BaseColor, half3 Tint, half Strengt
 {
     float4 tint;
     NTE_CastShadow_float(Albedo, BaseColor, Tint, Strength, Brightness, NormalWS, LightDir, PositionWS, tint);
+    ShadowTint = tint;
+}
+
+// Hair: as NTE_CastShadow, but where the shader reads the moon's shadow itself (NTE_HairShade) this tints nothing.
+void NTE_HairCastShadow_float(float3 Albedo, float3 BaseColor, float3 Tint, float Strength, float Brightness, float3 NormalWS,
+    float3 LightDir, float3 PositionWS, out float4 ShadowTint)
+{
+    NTE_CastShadow_float(Albedo, BaseColor, Tint, Strength, Brightness, NormalWS, LightDir, PositionWS, ShadowTint);
+#ifdef NTE_HDRP_LIGHTS
+    ShadowTint.a = 0.0;
+#endif
+}
+void NTE_HairCastShadow_half(half3 Albedo, half3 BaseColor, half3 Tint, half Strength, half Brightness, half3 NormalWS,
+    half3 LightDir, float3 PositionWS, out half4 ShadowTint)
+{
+    float4 tint;
+    NTE_HairCastShadow_float(Albedo, BaseColor, Tint, Strength, Brightness, NormalWS, LightDir, PositionWS, tint);
     ShadowTint = tint;
 }
 
@@ -927,6 +948,9 @@ void NTE_FaceSkin_float(float4 Tex, float4 BaseColor, float3 ShadowColor, float3
         under = smoothstep(lerp(-0.55, -0.80, front), lerp(-0.65, -0.92, front), ny);
         lit = sdf.x;
         on *= sdf.y * (1.0 - under);    // B of an RGB map: the ordinary shading there (blends on its blurred edge)
+        // The chin's underside keeps the depth of the map's shade (SDF影の濃さ), not 影の濃さ: else, with the two
+        // set apart, a lighter (or darker) strip shows along the jaw where the map hands over.
+        i.shadowStrength = lerp(i.shadowStrength, saturate(SDFStrength), under);
     }
     float2 neck = NTE_NeckShade(i, PositionWS, ChinPoint, NeckShadow, NTE_TurnY(FaceFront.xyz, FaceAngle), DetailStrength,
         LightSharpness, under, Part < NTE_PART_BODY - 0.5);

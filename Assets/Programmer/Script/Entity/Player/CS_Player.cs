@@ -701,6 +701,14 @@ public class CS_Player : NetworkBehaviour
     // 足音と着地音を、見えている動きから各クライアントが自分のPCで鳴らす(全員のプレイヤー分。通信しない)
     private void UpdateMovementSe()
     {
+        // スタート時の演出(オープニング)の間は鳴らさない。映像の裏で、見えないプレイヤーが落ちて着地するため
+        // 終わったら、その時の状態から数え直す
+        if (isPlayingIntro)
+        {
+            ResetMovementSe();
+            return;
+        }
+
         Vector3 position = transform.position;
         bool grounded = IsGrounded();
 
@@ -750,6 +758,17 @@ public class CS_Player : NetworkBehaviour
 
         UpdateFallWindSe(grounded, verticalDelta, isTeleported || Mathf.Abs(verticalDelta) > 3f, position);
         _wasGroundedForSe = grounded;
+    }
+
+    // 足音・着地音・風切り音の、数えている途中の状態を消す
+    private void ResetMovementSe()
+    {
+        _hasMovementSeBaseline = false;
+        _airTime = 0f;
+        _footstepSpeed = 0f;
+        _fallSpeed = 0f;
+        _fallWindLevel = 0f;
+        if (_fallWindSource != null && _fallWindSource.isPlaying) _fallWindSource.Stop();
     }
 
     // 落下して重力で加速している間だけ、風切り音をループで鳴らす(速く落ちるほど大きく・少し高くする)

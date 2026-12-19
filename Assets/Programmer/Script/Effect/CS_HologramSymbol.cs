@@ -5,6 +5,7 @@
  * ------------------------------------------------
  * 2026-12-16 | 初回作成
  * 2026-12-16 | 表示モード(固定・順番に流す)と、切り替わり方を追加
+ * 2026-12-17 | 再生していない時も、配置ツールから動きを進められるようにした
  * ================================================ */
 
 using System.Collections.Generic;
@@ -95,10 +96,18 @@ public class CS_HologramSymbol : MonoBehaviour
 
     private void Update()
     {
-        if (!Application.isPlaying || _displayMode != CSE_HologramDisplayMode.Sequence) return;
+        if (Application.isPlaying) Advance(Time.deltaTime);
+    }
+
+    /// <summary>
+    /// 順番に流す時の表示を、指定した時間だけ進めるメソッド(再生中はUpdate、再生していない時は配置ツールのプレビューが呼ぶ)
+    /// </summary>
+    public void Advance(float deltaTime)
+    {
+        if (_displayMode != CSE_HologramDisplayMode.Sequence) return;
         if (_switchInterval <= 0.0f || _playList.Count < 2) return;
 
-        _timer += Time.deltaTime;
+        _timer += deltaTime;
         float duration = _transition == CSE_HologramTransition.None ? 0.0f : Mathf.Min(_transitionTime, _switchInterval);
         float start = _switchInterval - duration;
         if (_timer >= _switchInterval)
@@ -113,8 +122,10 @@ public class CS_HologramSymbol : MonoBehaviour
         }
     }
 
-    // 流す順番を作り直して、最初の画像を出す
-    private void Restart()
+    /// <summary>
+    /// 流す順番を作り直して、最初の画像を出すメソッド
+    /// </summary>
+    public void Restart()
     {
         _playList.Clear();
         if (_selectedNumbers.Length == 0)

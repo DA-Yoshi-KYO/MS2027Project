@@ -63,6 +63,13 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; min-height: 0
 aside { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; display: flex; flex-direction: column; }
 section { padding: 12px 14px; border-bottom: 1px solid var(--line); display: grid; gap: 8px; align-content: start; }
 section h2 { margin: 0; font-size: 14px; font-weight: 700; }
+.ctable { border-collapse: collapse; width: 100%; font-size: 12px; }
+.ctable th, .ctable td { text-align: left; padding: 3px 4px; border-bottom: 1px solid var(--line); }
+.clist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.clist li { display: flex; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 4px; }
+.clist li.on { background: rgba(47,93,138,.1); }
+.clist .sw { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.clist input { flex: 1; min-width: 0; font: inherit; padding: 3px 5px; }
 .toolPanel { background: #fffdf8; }
 .toolPanel > .note { margin: 0; }
 .listPanel { border-bottom: 0; flex: 1; }
@@ -95,6 +102,9 @@ button.danger.solid { background: var(--close); color: #fff; }
 .chk .sw { width: 12px; height: 12px; border-radius: 2px; flex: none; }
 dialog { border: 1px solid var(--line); border-top: 4px solid var(--close); border-radius: 6px; padding: 18px 20px; width: min(420px, 90vw); background: var(--panel); color: var(--ink); font: inherit; }
 dialog.plain { border-top-color: var(--ink); }
+dialog.wide { width: min(640px, 92vw); }
+#fbText { width: 100%; height: 40vh; box-sizing: border-box; font: 12px/1.4 ui-monospace, Consolas, monospace; border: 1px solid var(--line); border-radius: 3px; padding: 6px; resize: vertical; }
+#fbImg { display: block; max-width: 100%; max-height: 50vh; margin: 0 auto; border: 1px solid var(--line); }
 dialog::backdrop { background: rgba(20,23,28,.55); }
 dialog h2 { margin: 0 0 12px; font-size: 16px; }
 dialog p { margin: 0 0 8px; }
@@ -127,6 +137,10 @@ dialog .field input, dialog .field select { width: 100%; padding: 6px 8px; borde
 #formPanel .plist li.on { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
 #formPanel .flist { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
 #formPanel .flist li { display: grid; }
+#clusterPanel { display: grid; gap: 8px; }
+#clusterPanel h3 { margin: 4px 0 0; font-size: 13px; }
+#clusterPanel button.link { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: var(--accent); cursor: pointer; white-space: nowrap; }
+.clist input { border: 1px solid var(--line); border-radius: 3px; }
 #formPanel button.link { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: var(--accent); cursor: pointer; text-align: left; }
 #formPanel .row.act select { width: 110px; }
 /* 道具の名前は狭い時は隠す(アイコンと番号だけ) */
@@ -145,6 +159,7 @@ dialog .field input, dialog .field select { width: 100%; padding: 6px 8px; borde
     <button class="tool" id="t-space" data-tool="space" aria-pressed="false" title="悪人のスペース (4)"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="5" width="13" height="10" rx="1" fill="#f3cf8d" stroke="var(--space)" stroke-width="2"/></svg><span>スペース</span><kbd>4</kbd></button>
     <button class="tool" id="t-formation" data-tool="formation" aria-pressed="false" title="悪人の陣形 (5)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 15L10 6l6 9" stroke="#d6453b" stroke-width="1.6" fill="none" stroke-dasharray="2 2"/><circle cx="10" cy="6" r="3" fill="#d6453b"/><circle cx="4.5" cy="15" r="2.4" fill="none" stroke="#d6453b" stroke-width="1.6"/><circle cx="15.5" cy="15" r="2.4" fill="none" stroke="#d6453b" stroke-width="1.6"/></svg><span>陣形</span><kbd>5</kbd></button>
     <button class="tool" id="t-stamp" data-tool="stamp" aria-pressed="false" title="スタンプ (6)"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="#fff" stroke="var(--open)" stroke-width="2"/><path d="M6.5 10l2.5 2.6 4.6-5" stroke="var(--open)" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>スタンプ</span><kbd>6</kbd></button>
+    <button class="tool" id="t-cluster" data-tool="cluster" aria-pressed="false" title="候補セット (7)"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="rgba(196,64,126,.15)" stroke="#c4407e" stroke-width="1.5" stroke-dasharray="3 2"/><circle cx="6.5" cy="8" r="2.2" fill="#c4407e"/><circle cx="13" cy="7" r="2.2" fill="#c4407e"/><circle cx="10" cy="13.5" r="2.2" fill="#c4407e"/></svg><span>候補セット</span><kbd>7</kbd></button>
   </div>
   <div class="files">
     <button class="hbtn" id="undoBtn" title="元に戻す (Ctrl+Z)" disabled>↶ 元に戻す</button>
@@ -165,6 +180,7 @@ dialog .field input, dialog .field select { width: 100%; padding: 6px 8px; borde
         <label class="chk"><input type="checkbox" data-show="close" checked><span class="sw" style="background:var(--close)"></span>路地を閉じる</label>
         <label class="chk"><input type="checkbox" data-show="space" checked><span class="sw" style="background:var(--space)"></span>悪人のスペース</label>
         <label class="chk"><input type="checkbox" id="f-show" checked><span class="sw" style="background:#d6453b;border-radius:50%"></span>作った陣形</label>
+        <label class="chk"><input type="checkbox" id="c-show" checked><span class="sw" style="background:rgba(196,64,126,.25);border:2px dashed #c4407e;border-radius:50%"></span>候補セット</label>
         <label class="chk"><input type="checkbox" id="s-show" checked><span class="sw" style="background:#fff;border:2px solid var(--open);border-radius:50%"></span>スタンプ</label>
         <p class="lh">地図</p>
         <label class="chk"><input type="checkbox" id="l-villain" checked>今の悪人</label>
@@ -194,6 +210,7 @@ dialog .field input, dialog .field select { width: 100%; padding: 6px 8px; borde
       </div>
       <div id="stampSection" hidden><div id="stampPanel"></div></div>
       <div id="formSection" hidden><div id="formPanel"></div></div>
+      <div id="clusterSection" hidden><div id="clusterPanel"></div></div>
     </section>
     <section class="listPanel">
       <div class="lhead">
@@ -219,6 +236,14 @@ dialog .field input, dialog .field select { width: 100%; padding: 6px 8px; borde
   </div>
   <p class="note">表示している物だけが画像に入ります（左上の「表示」で切り替え）。右側に凡例と、指示・陣形の一覧とメモが付きます。</p>
   <div class="row"><button class="sub" id="exportNo">やめる</button><button class="act" id="export">書き出す</button></div>
+</dialog>
+<dialog id="fbDlg" aria-labelledby="fbTitle" class="plain wide">
+  <h2 id="fbTitle">ファイルとして保存できませんでした</h2>
+  <p id="fbText1"></p>
+  <textarea id="fbText" readonly hidden></textarea>
+  <img id="fbImg" alt="書き出した画像" hidden>
+  <p class="note" id="fbNote"></p>
+  <div class="row"><button class="sub" id="fbClose">閉じる</button><button class="act" id="fbCopy">コピー</button></div>
 </dialog>
 <dialog id="clearDlg" aria-labelledby="clearTitle">
   <h2 id="clearTitle">置いた道具を全部消しますか？</h2>
@@ -348,7 +373,7 @@ function labelPoint(g) {
 }
 
 // ===== 保存 =====
-function persist() { try { localStorage.setItem(STORE_KEY, JSON.stringify({ marks, memos, forms, stamps, title: exTitle.value })); } catch (e) {} }
+function persist() { try { localStorage.setItem(STORE_KEY, JSON.stringify({ marks, memos, forms, stamps, clusters, title: exTitle.value })); } catch (e) {} }
 function restore() {
   try {
     const d = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
@@ -359,14 +384,15 @@ function restore() {
     if (d.title) exTitle.value = d.title;
     if (Array.isArray(d.forms)) forms = d.forms.filter(f => f && f.id && validForm(f));
     if (Array.isArray(d.stamps)) stamps = d.stamps.filter(validStamp).map(importStamp);
+    if (Array.isArray(d.clusters)) clusters = d.clusters.filter(validCluster);
   } catch (e) {}
 }
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 function validMark(m) { return m && KIND[m.type] && Array.isArray(m.a) && Array.isArray(m.b) && m.a.length === 2 && m.b.length === 2 && m.a.concat(m.b).every(Number.isFinite); }
-function pushUndo() { undo.push(JSON.stringify({ marks, memos, forms, stamps })); if (undo.length > 100) undo.shift(); undoBtn.disabled = false; }
+function pushUndo() { undo.push(JSON.stringify({ marks, memos, forms, stamps, clusters })); if (undo.length > 100) undo.shift(); undoBtn.disabled = false; }
 const undoBtn = document.getElementById("undoBtn");
 function doUndo() { const prev = undo.pop(); if (prev) { undoTo(prev); changed(); fRender(); } undoBtn.disabled = !undo.length; }
-function undoTo(prev) { const d = JSON.parse(prev); marks = d.marks; memos = d.memos; if (d.forms) forms = d.forms; if (d.stamps) stamps = d.stamps; if (fsel && !selForm()) fsel = null; if (stampSel && !stamps.some(o => o.id === stampSel)) stampSel = null; renderStampPanel(); pick([]); }
+function undoTo(prev) { const d = JSON.parse(prev); marks = d.marks; memos = d.memos; if (d.forms) forms = d.forms; if (d.stamps) stamps = d.stamps; if (d.clusters) clusters = d.clusters; if (clusterSel && !clusters.some(o => o.id === clusterSel)) clusterSel = null; renderClusterPanel(); if (fsel && !selForm()) fsel = null; if (stampSel && !stamps.some(o => o.id === stampSel)) stampSel = null; renderStampPanel(); pick([]); }
 let groups = [];
 function changed() { undoBtn.disabled = !undo.length; groups = computeGroups(); document.getElementById("delAll").disabled = !marks.length; persist(); renderList(); draw(); }
 
@@ -429,6 +455,8 @@ function drawScene(c, v, opts) {
   for (const g of list) drawLabel(c, S, g, font);
   // 悪人の陣形(今の陣形・作った陣形)
   drawFormLayer(c, S, v, opts);
+  // 候補セット
+  drawClusterLayer(c, S, v, opts);
   // スタンプ(大きさは拡大・縮小に関係なく一定)
   drawStampLayer(c, S, opts);
   // 選んでいる形の端のつまみ(ドラッグで大きさ・向きを変える)
@@ -531,7 +559,7 @@ function draw() {
   const dpr = window.devicePixelRatio || 1, w = stage.clientWidth, h = stage.clientHeight;
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  drawScene(ctx, view, { dpr, grid: lGrid.checked, sector: lSector.checked, police: lPolice.checked, villain: lVillain.checked, picked, selected, draft, handles: !draft && tool !== "formation", forms: showForms.checked, fsel, stamps: showStamps.checked, stampSel });
+  drawScene(ctx, view, { dpr, grid: lGrid.checked, sector: lSector.checked, police: lPolice.checked, villain: lVillain.checked, picked, selected, draft, handles: !draft && tool !== "formation", forms: showForms.checked, fsel, stamps: showStamps.checked, stampSel, clusters: showClusters.checked || tool === "cluster", clusterTool: tool === "cluster", clusterSel });
   // 範囲選択の枠
   if (drag && drag.kind === "range") {
     const x = Math.min(drag.sx, drag.ex), y = Math.min(drag.sy, drag.ey), rw = Math.abs(drag.ex - drag.sx), rh = Math.abs(drag.ey - drag.sy);
@@ -608,19 +636,23 @@ document.getElementById("delAll").addEventListener("click", () => {
 });
 document.getElementById("clearNo").addEventListener("click", () => clearDlg.close());
 document.getElementById("clearYes").addEventListener("click", () => { clearDlg.close(); pushUndo(); marks = []; memos = {}; pick([]); changed(); });
-const toolNames = { select: "選ぶ・動かす", open: "通れるようにする", close: "路地を閉じる", space: "悪人のスペース", formation: "悪人の陣形", stamp: "スタンプ" };
+const toolNames = { select: "選ぶ・動かす", open: "通れるようにする", close: "路地を閉じる", space: "悪人のスペース", formation: "悪人の陣形", stamp: "スタンプ", cluster: "候補セット" };
 const toolNotes = {
   select: "形をクリックで選び、ドラッグで動かします（Shift＋ドラッグで指示ごと）。何もない所からドラッグすると、囲んだ形をまとめて選べます（Shiftで追加）。まとめて動かす・消すこともできます。選んだ形の端の白い四角をドラッグすると、長さ・向き・大きさを変えられます（どの道具でも動かせます）。Delete で選んだ形を消せます。",
   open: "通れるようにしたい路地に沿ってドラッグします（幅は上の値）。触れた線は1つの指示にまとまります。描いた形の端の白い四角は、どの道具でもドラッグで動かせます。",
   close: "閉じたい路地を横切るようにドラッグします（幅は上の値）。触れた線は1つの指示にまとまります。描いた形の端の白い四角は、どの道具でもドラッグで動かせます。",
   formation: "地図の悪人の班をクリックすると、その陣形を写して編集できます（右の「悪人の陣形」）。点はドラッグで動かせます。何もない所のドラッグは地図の移動です。作った陣形は「保存」のファイルに入ります。Unity の Tools → Villain → 路地プランナーの陣形を配置する で読み込むと、ゲームに反映できます。",
   stamp: "チェック・バツ・はてな などのスタンプを地図に置きます。大きさは拡大・縮小しても変わりません。置いたスタンプは、どの道具でもドラッグで動かせます。",
+  cluster: "近くの悪人の班(スポーン位置)をまとめて候補セットにします。ゲームでは、候補セットごとに中からランダムな1つだけが湧き、どの候補セットにも入っていない班は必ず湧きます。班の点をクリックすると、選んでいる候補セットに入れる・外すができます（選んでいない時は新しい候補セットを作ります）。何もない所のドラッグは地図の移動です。「保存」のファイルを Unity の Tools → Villain → 路地プランナーの陣形を配置する で読み込むと、ゲームに反映できます。",
   space: "悪人を置くスペースの四角をドラッグで描きます。重なった四角は1つの指示にまとまります。描いた形の端の白い四角は、どの道具でもドラッグで動かせます。",
 };
 function setTool(t) {
   tool = t;
   document.getElementById("formSection").hidden = t !== "formation";
   document.getElementById("stampSection").hidden = t !== "stamp";
+  document.getElementById("clusterSection").hidden = t !== "cluster";
+  if (t === "cluster") { pick([]); renderList(); renderClusterPanel(); draw(); }
+  else if (clusterSel) { clusterSel = null; draw(); }
   if (t === "stamp") { pick([]); renderList(); renderStampPanel(); draw(); }
   else if (stampSel) { stampSel = null; draw(); }
   if (t === "formation") { pick([]); renderList(); fRender(); draw(); }
@@ -629,7 +661,7 @@ function setTool(t) {
   document.getElementById("toolNote").textContent = toolNotes[t];
   document.getElementById("toolTitle").textContent = toolNames[t];
   document.getElementById("widthRow").hidden = t !== "open" && t !== "close";
-  document.getElementById("selRow").hidden = t === "formation" || t === "stamp";
+  document.getElementById("selRow").hidden = t === "formation" || t === "stamp" || t === "cluster";
 }
 document.querySelectorAll(".tool").forEach(b => b.addEventListener("click", () => setTool(b.dataset.tool)));
 
@@ -653,6 +685,7 @@ stage.addEventListener("pointerdown", e => {
   if (tool === "stamp") { stampPlace(wx, wz); return; }
   if (stampSel) { stampSel = null; draw(); }
   if (tool === "formation") { fDown(e, sx, sy, wx, wz); return; }
+  if (tool === "cluster") { if (!clusterDown(sx, sy)) { drag = { kind: "pan", sx, sy, ox: view.ox, oy: view.oy, deselect: true }; stage.classList.add("panning"); } return; }
   // 選んでいる形の端のつまみ: どの道具でも、大きさ・向きを変えられる(描いた直後の形も選ばれている)
   const h = hitHandle(sx, sy);
   if (h) { pushUndo(); drag = { kind: "handle", p: selected, key: h.key, moved: false }; return; }
@@ -682,6 +715,7 @@ stage.addEventListener("pointermove", e => {
   if (sdrag) { stampMove(wx, wz); return; }
   if (!drag && stampHit(sx, sy)) { stage.style.cursor = "move"; return; }
   if (!drag && tool === "stamp") { stage.style.cursor = "crosshair"; return; }
+  if (!drag && tool === "cluster") { stage.style.cursor = clusterHit(sx, sy) ? "pointer" : ""; return; }
   if (!drag && tool === "formation") { const hov = fHit(sx, sy); stage.style.cursor = fmode ? (hov && !hov.pat ? "move" : "crosshair") : hov ? "pointer" : ""; return; }
   if (!drag) {
     // つまみ・形の上ではカーソルを変える
@@ -718,6 +752,7 @@ stage.addEventListener("pointerup", () => {
     if (drag.moved) changed();
     else { undo.pop(); if (drag.kind === "move" && picked.length > 1) { pick([drag.m]); renderList(); draw(); } }   // 動かさずに離したら、その形だけを選ぶ
   }
+  if (drag.deselect && drag.ox === view.ox && drag.oy === view.oy && clusterSel) { clusterSel = null; renderClusterPanel(); draw(); }   // 何もない所のクリックで、候補セットの選択を外す
   const ranged = drag.kind === "range";
   drag = null; if (ranged) { renderList(); draw(); } stage.classList.remove("panning");
 });
@@ -731,9 +766,10 @@ window.addEventListener("keydown", e => {
   if (clearDlg.open || exportDlg.open || e.target.matches?.("input:not([type=checkbox]), textarea, select")) return;
   if (e.code === "Space") { spaceDown = true; stage.classList.add("pan"); e.preventDefault(); }
   if (e.key === "Escape" && fmode) { fmode = null; fRender(); draw(); }
-  if ((e.key === "Delete" || e.key === "Backspace") && !drag && !fdrag && !sdrag) { if (stampDelete()) return; if (tool === "formation") fDelete(); else deletePicked(); }
+  if (e.key === "Escape" && clusterSel) { clusterSel = null; renderClusterPanel(); draw(); }
+  if ((e.key === "Delete" || e.key === "Backspace") && !drag && !fdrag && !sdrag) { if (stampDelete()) return; if (tool === "formation") fDelete(); else if (tool === "cluster") clusterDelete(); else deletePicked(); }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !drag) { doUndo(); e.preventDefault(); }
-  const keys = { "1": "select", "2": "open", "3": "close", "4": "space", "5": "formation", "6": "stamp" }; if (keys[e.key]) setTool(keys[e.key]);
+  const keys = { "1": "select", "2": "open", "3": "close", "4": "space", "5": "formation", "6": "stamp", "7": "cluster" }; if (keys[e.key]) setTool(keys[e.key]);
 });
 window.addEventListener("keyup", e => { if (e.code === "Space") { spaceDown = false; stage.classList.remove("pan"); } });
 window.addEventListener("resize", draw);
@@ -758,12 +794,37 @@ const toastEl = document.getElementById("toast"); let toastTimer = 0;
 function notice(text, err) { toastEl.textContent = text; toastEl.classList.toggle("err", !!err); toastEl.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastEl.hidden = true; }, err ? 6000 : 2500); }
 let pageDownloads = null;
 if (window.claude && typeof window.claude.use === "function") window.claude.use("downloads").then(d => { pageDownloads = d; }).catch(() => {});
+// ページの保存機能が使えない時(claude.aiにログインしていない・権限が無いなど)は、中身を画面に出して、コピーや右クリックで保存してもらう
+// (claude.aiのページの中では、ブラウザのダウンロードは止められていて、押しても何も起きないため)
+const inFrame = (() => { try { return window.top !== window; } catch (e) { return true; } })();
+const fbDlg = document.getElementById("fbDlg"), fbText = document.getElementById("fbText"), fbImg = document.getElementById("fbImg"), fbCopy = document.getElementById("fbCopy");
+let fbUrl = null;
+async function fallback(name, blob, reason) {
+  const isText = /json|text/.test(blob.type);
+  document.getElementById("fbText1").textContent = (reason ? reason + " " : "") + (isText
+    ? "下の文字を全部コピーして、メモ帳などに貼り付け、「" + name + "」の名前(拡張子 .json)で保存してください。"
+    : "下の画像を右クリックして「名前を付けて画像を保存」で保存してください。");
+  document.getElementById("fbNote").textContent = isText ? "保存したファイルは、左上の「開く」や Unity のツールでそのまま読み込めます。" : "";
+  fbText.hidden = !isText; fbImg.hidden = isText; fbCopy.hidden = !isText;
+  if (fbUrl) { URL.revokeObjectURL(fbUrl); fbUrl = null; }
+  if (isText) fbText.value = await blob.text(); else { fbUrl = URL.createObjectURL(blob); fbImg.src = fbUrl; }
+  fbDlg.showModal();
+  if (isText) { fbText.focus(); fbText.select(); }
+}
+fbCopy.addEventListener("click", async () => {
+  fbText.focus(); fbText.select();
+  let ok = false;
+  try { await navigator.clipboard.writeText(fbText.value); ok = true; } catch (e) { try { ok = document.execCommand("copy"); } catch (e2) {} }
+  notice(ok ? "コピーしました" : "コピーできませんでした。選択された文字を Ctrl+C でコピーしてください", !ok);
+});
+document.getElementById("fbClose").addEventListener("click", () => fbDlg.close());
 async function download(name, blob) {
   if (pageDownloads) {
     try { await pageDownloads.save({ filename: name, data: blob }); }
-    catch (err) { if (err && err.code !== "declined") notice("保存できませんでした: " + (err.message || err.code), true); }
+    catch (err) { if (!err || err.code !== "declined") fallback(name, blob, "保存できませんでした(" + ((err && (err.message || err.code)) || "不明なエラー") + ")。"); }
     return;
   }
+  if (inFrame) { fallback(name, blob, "このページではファイルの保存が使えません。"); return; }
   const url = URL.createObjectURL(blob), a = document.createElement("a"); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`; };
@@ -773,6 +834,8 @@ document.getElementById("save").addEventListener("click", () => {
     formationNote: "formations: 悪人の陣形。spawnPoint があれば今のスポーン位置のパターン(patternAsset)を変更、null なら新しいスポーン位置を追加。localPosition はスポーン位置からの相対(m。x: 右 / z: 前。スポーン位置の向き spawn.yaw で回す)で、CSO_VillainPatrolPattern の _localPosition の x・z にそのまま書ける(y は書かない。height がある物は屋根の上など、そのワールドの高さ)。world は参考のワールド座標。角度は度で、スポーン位置の向きからの角度(＋で右回り)。〜Value は enum の値",
     formations: forms.map(exportForm),
     stamps: stamps.map(o => ({ kind: o.k, name: stampKind(o.k).n, x: o.x, z: o.z })),
+    spawnClusterNote: "spawnClusters: 候補セット。エリアの悪人を生成する時、候補セットごとに members の中からランダムな1つだけが湧く。どの候補セットにも入っていないスポーン位置は必ず湧く。members の spawnPoint はスポーン位置の名前。null の物は新しく作った陣形で、formation(陣形の名前)で探す",
+    spawnClusters: exportClusters(),
     instructions: groups.map(g => ({ number: g.num, type: g.type, kind: KIND[g.type].name, memo: g.memo, size: sizeText(g), parts: g.parts.map(p => ({ a: p.a, b: p.b, ...(p.type === "space" ? {} : { width: +p.width || 3 }) })) })),
   };
   download(`路地の指示_${stamp()}.json`, new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }));
@@ -790,10 +853,11 @@ document.getElementById("openFile").addEventListener("change", async e => {
       }
     } else if (Array.isArray(d.marks)) {
       for (const p of d.marks) { const m = { id: newId(), type: p.type, a: p.a, b: p.b, width: p.width ?? 3 }; if (!validMark(m)) continue; next.push(m); if (p.memo) nextMemos[m.id] = p.memo; }
-    } else if (!Array.isArray(d.formations) && !Array.isArray(d.stamps)) throw new Error("路地プランナーの作業ファイルではありません");
+    } else if (!Array.isArray(d.formations) && !Array.isArray(d.stamps) && !Array.isArray(d.spawnClusters)) throw new Error("路地プランナーの作業ファイルではありません");
     pushUndo(); marks = next; memos = nextMemos;
     forms = Array.isArray(d.formations) ? d.formations.filter(validForm).map(importForm) : []; fsel = null; fmode = null; fRender();
     stamps = Array.isArray(d.stamps) ? d.stamps.filter(validStamp).map(importStamp) : []; stampSel = null; renderStampPanel();
+    clusters = Array.isArray(d.spawnClusters) ? importClusters(d.spawnClusters) : []; clusterSel = null; renderClusterPanel();
     if (d.title) exTitle.value = d.title;
     pick([]); for (const k in shown) setShown(k, true); changed();
     notice(`「${f.name}」を開きました`);
@@ -835,7 +899,7 @@ document.getElementById("export").addEventListener("click", () => {
   c.font = "14px " + font; c.fillStyle = "#6b6f78";
   const d = new Date(); c.fillText(`${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ・ 範囲 x ${x0.toFixed(0)}〜${x1.toFixed(0)} / z ${z0.toFixed(0)}〜${z1.toFixed(0)}（Unityのワールド座標、m）・ 指示 ${exGroups.length}件`, 20, 62);
   const mapCanvas = document.createElement("canvas"); mapCanvas.width = mapW; mapCanvas.height = mapH;
-  drawScene(mapCanvas.getContext("2d"), { s, ox: -(DIR > 0 ? x0 : x1) * s * DIR, oy: (DIR > 0 ? z1 : z0) * s * DIR }, { grid: lGrid.checked, sector: lSector.checked, police: lPolice.checked, villain: lVillain.checked, selected: null, forms: showForms.checked, fsel: null, stamps: showStamps.checked, stampSel: null });
+  drawScene(mapCanvas.getContext("2d"), { s, ox: -(DIR > 0 ? x0 : x1) * s * DIR, oy: (DIR > 0 ? z1 : z0) * s * DIR }, { grid: lGrid.checked, sector: lSector.checked, police: lPolice.checked, villain: lVillain.checked, selected: null, forms: showForms.checked, fsel: null, stamps: showStamps.checked, stampSel: null, clusters: showClusters.checked, clusterTool: false, clusterSel: null });
   c.drawImage(mapCanvas, 20, top);
   c.strokeStyle = "#23262d"; c.lineWidth = 1; c.strokeRect(20.5, top + .5, mapW, mapH);
   const px = mapW + 40;
@@ -1312,11 +1376,124 @@ function renderStampPanel() {
 const validStamp = s => s && Number.isFinite(+s.x) && Number.isFinite(+s.z);
 const importStamp = s => ({ id: newId(), k: stampKind(s.kind || s.k).k, x: +s.x, z: +s.z });
 
+// ===== 候補セット =====
+// 近くの悪人の班(スポーン位置)をまとめる。ゲームでは、候補セットごとに中からランダムな1つだけが湧き、入っていない班は必ず湧く(CS_VillainSpawner)
+// メンバーのキー: "p:名前" = 今のスポーン位置(OVERLAY.patterns の name。VillainSpawnPoint_名前) / "f:id" = 新しく作った陣形(forms の id)
+const CLUSTER_COLORS = ["#c4407e", "#2f6fd6", "#0f9a72", "#c47a0e", "#8a55d6", "#1a8fa8", "#d6453b", "#5f7d16"];
+let clusters = [];      // {id, name, color, members: [キー]}
+let clusterSel = null;  // 選んでいる候補セットのid
+const showClusters = document.getElementById("c-show");
+showClusters.addEventListener("change", draw);
+const clusterPanel = document.getElementById("clusterPanel");
+const validCluster = o => o && o.id && typeof o.name === "string" && Array.isArray(o.members);
+
+// 候補セットに入れられる班(今のスポーン位置と、新しく作った陣形)。変えた陣形は、変えた後の位置
+function clusterPoints() {
+  const list = [];
+  for (const p of PAT) { const f = forms.find(o => o.base === p.name); list.push({ key: "p:" + p.name, x: f ? f.spawn.x : p.spawn.x, z: f ? f.spawn.z : p.spawn.z, label: p.name }); }
+  for (const f of forms) if (!f.base) list.push({ key: "f:" + f.id, x: f.spawn.x, z: f.spawn.z, label: f.name + "（新規）" });
+  return list;
+}
+const clusterOf = key => clusters.find(o => o.members.includes(key));
+// 班がどのエリアか(エリアの境目の角度で分ける)
+function sectorOf(x, z) {
+  const a = ((deg(Math.atan2(x, z)) % 360) + 360) % 360, sec = OVERLAY.sectors;
+  for (let i = 0; i < sec.length; i++) { const s0 = sec[i].start, s1 = sec[(i + 1) % sec.length].start; if (s0 < s1 ? a >= s0 && a < s1 : a >= s0 || a < s1) return i; }
+  return 0;
+}
+function drawClusterLayer(c, S, v, opts) {
+  if (!opts.clusters) return;
+  const pts = clusterPoints(), byKey = new Map(pts.map(p => [p.key, p])), font = FONT();
+  // 候補セット: メンバーを囲む円と、真ん中からの線
+  for (const o of clusters) {
+    const ms = o.members.map(k => byKey.get(k)).filter(Boolean); if (!ms.length) continue;
+    const cx = ms.reduce((a, p) => a + p.x, 0) / ms.length, cz = ms.reduce((a, p) => a + p.z, 0) / ms.length;
+    const r = Math.max(...ms.map(p => Math.hypot(p.x - cx, p.z - cz))) + 4, [sx, sy] = S(cx, cz), sel = o.id === opts.clusterSel;
+    c.save();
+    c.fillStyle = o.color; c.globalAlpha = sel ? .2 : .1; c.beginPath(); c.arc(sx, sy, r * v.s, 0, Math.PI * 2); c.fill();
+    c.globalAlpha = 1; c.strokeStyle = o.color; c.lineWidth = sel ? 3 : 2; c.setLineDash([6, 4]); c.stroke(); c.setLineDash([]);
+    c.lineWidth = 1.5; c.globalAlpha = .8;
+    for (const p of ms) { const [x, y] = S(p.x, p.z); c.beginPath(); c.moveTo(sx, sy); c.lineTo(x, y); c.stroke(); }
+    c.restore();
+    tag(c, `${o.name}（${ms.length}→1）`, sx - 20, sy - r * v.s - 6, font);
+  }
+  // 班の点(候補セットの道具の時だけ)。候補セットに入っていない班は白(必ず湧く)
+  if (!opts.clusterTool) return;
+  for (const p of pts) {
+    const o = clusterOf(p.key), [x, y] = S(p.x, p.z), sel = o && o.id === opts.clusterSel;
+    c.fillStyle = o ? o.color : "#fff"; c.strokeStyle = o ? "#fff" : "#23262d"; c.lineWidth = 2;
+    c.beginPath(); c.arc(x, y, sel ? 8 : 6.5, 0, Math.PI * 2); c.fill(); c.stroke();
+    if (v.s > 2.5) tag(c, p.label, x + 9, y + 4, font);
+  }
+}
+// 画面の位置にある班
+function clusterHit(sx, sy) {
+  let best = null, bd = 12;
+  for (const p of clusterPoints()) { const [x, y] = toScreen(view, p.x, p.z), d = Math.hypot(x - sx, y - sy); if (d <= bd) { bd = d; best = p; } }
+  return best;
+}
+// 班をクリック: 選んでいる候補セットに入れる・外す / 別の候補セットの班ならそれを選ぶ / 選んでいなければ新しい候補セットを作る
+function clusterDown(sx, sy) {
+  const p = clusterHit(sx, sy); if (!p) return false;
+  const now = clusterOf(p.key), sel = clusters.find(o => o.id === clusterSel);
+  if (now && now !== sel) { clusterSel = now.id; renderClusterPanel(); draw(); return true; }
+  pushUndo();
+  if (now) { now.members = now.members.filter(k => k !== p.key); if (!now.members.length) { clusters = clusters.filter(o => o !== now); clusterSel = null; } }
+  else if (sel) sel.members.push(p.key);
+  else { const o = { id: newId(), name: nextClusterName(), color: CLUSTER_COLORS[clusters.length % CLUSTER_COLORS.length], members: [p.key] }; clusters.push(o); clusterSel = o.id; }
+  clustersChanged(); return true;
+}
+function nextClusterName() { let n = clusters.length + 1; while (clusters.some(o => o.name === "候補" + n)) n++; return "候補" + n; }
+function clusterDelete() { const o = clusters.find(q => q.id === clusterSel); if (!o) return; pushUndo(); clusters = clusters.filter(q => q !== o); clusterSel = null; clustersChanged(); }
+function clustersChanged() { persist(); renderClusterPanel(); draw(); }
+// 候補セットの欄: エリアごとの湧く数・候補セットの一覧
+function renderClusterPanel() {
+  clusterPanel.textContent = "";
+  const pts = clusterPoints(), keys = new Set(pts.map(p => p.key));
+  for (const o of clusters) o.members = o.members.filter(k => keys.has(k));   // 消した陣形を外す
+  const counts = OVERLAY.sectors.map(() => ({ points: 0, sure: 0, groups: new Set() }));
+  for (const p of pts) { const n = counts[sectorOf(p.x, p.z)], o = clusterOf(p.key); n.points++; if (o) n.groups.add(o.id); else n.sure++; }
+  const tbl = el("table", { className: "ctable" }, el("tr", {}, el("th", { textContent: "エリア" }), el("th", { textContent: "湧く数" }), el("th", { textContent: "内訳" })));
+  OVERLAY.sectors.forEach((s, i) => { const n = counts[i]; tbl.append(el("tr", {}, el("td", { textContent: s.name }), el("td", { textContent: String(n.sure + n.groups.size) }), el("td", { className: "note", textContent: `班 ${n.points}・必ず ${n.sure}・候補セット ${n.groups.size}` }))); });
+  clusterPanel.append(tbl, el("p", { className: "note", textContent: "湧く数 = 必ず湧く班 + 候補セットの数（エリアをまたぐ候補セットは、それぞれのエリアで1つと数えます）。" }));
+  const sel = clusters.find(o => o.id === clusterSel);
+  clusterPanel.append(el("p", { className: "note", textContent: sel ? `「${sel.name}」を選んでいます。白い班をクリックで入れ、色の付いた班をクリックで外します。Esc で選ぶのをやめます。` : "白い班（必ず湧く）をクリックすると、新しい候補セットを作ります。" }));
+  if (clusters.length) {
+    const ul = el("ul", { className: "clist" });
+    for (const o of clusters) {
+      const on = o.id === clusterSel;
+      ul.append(el("li", { className: on ? "on" : "" },
+        el("span", { className: "sw", style: `background:${o.color}` }),
+        el("input", { value: o.name, "aria-label": "候補セットの名前", on: { focus: () => { if (clusterSel !== o.id) { clusterSel = o.id; draw(); } }, change: ev => { const v = ev.target.value.trim(); if (!v || clusters.some(q => q !== o && q.name === v)) { ev.target.value = o.name; notice("名前が空か、ほかの候補セットと同じです", true); return; } pushUndo(); o.name = v; clustersChanged(); } } }),
+        el("button", { className: "link", textContent: `${o.members.length}か所→1`, on: { click: () => { clusterSel = o.id; const ms = pts.filter(p => o.members.includes(p.key)); if (ms.length) fit(Math.min(...ms.map(p => p.x)) - 25, Math.min(...ms.map(p => p.z)) - 25, Math.max(...ms.map(p => p.x)) + 25, Math.max(...ms.map(p => p.z)) + 25); renderClusterPanel(); } } }),
+        el("button", { className: "sub", textContent: "×", "aria-label": `${o.name}を消す`, on: { click: () => { pushUndo(); clusters = clusters.filter(q => q !== o); if (clusterSel === o.id) clusterSel = null; clustersChanged(); } } })));
+    }
+    clusterPanel.append(el("h3", { textContent: `候補セット（${clusters.length}）` }), ul);
+  }
+  clusterPanel.append(el("div", { className: "row" },
+    el("button", { className: "sub", textContent: "選ぶのをやめる", disabled: !sel, on: { click: () => { clusterSel = null; renderClusterPanel(); draw(); } } }),
+    el("button", { className: "danger", textContent: "候補セットを全部消す", disabled: !clusters.length, on: { click: () => { pushUndo(); clusters = []; clusterSel = null; clustersChanged(); } } })));
+}
+// 作業ファイルに書く形(Unity の CSED_VillainPlannerImport が読む)
+function exportClusters() {
+  const pts = new Map(clusterPoints().map(p => [p.key, p]));
+  return clusters.map(o => ({ name: o.name, members: o.members.filter(k => pts.has(k)).map(k => {
+    if (k.startsWith("p:")) return { spawnPoint: "VillainSpawnPoint_" + k.slice(2), formation: null };
+    const f = forms.find(q => q.id === k.slice(2)); return { spawnPoint: null, formation: f ? f.name : null };
+  }) })).filter(o => o.members.length);
+}
+// 作業ファイルから読む(forms を読んだ後に呼ぶ)
+function importClusters(list) {
+  return list.filter(o => o && Array.isArray(o.members)).map((o, i) => ({ id: newId(), name: String(o.name || "候補" + (i + 1)), color: CLUSTER_COLORS[i % CLUSTER_COLORS.length],
+    members: o.members.map(m => { if (m && m.spawnPoint) return "p:" + String(m.spawnPoint).replace("VillainSpawnPoint_", ""); const f = m && m.formation && forms.find(q => !q.base && q.name === m.formation); return f ? "f:" + f.id : null; }).filter(Boolean) })).filter(o => o.members.length);
+}
+
 // ===== 起動 =====
 restore();
 changed();
 img.onload = () => { readMap(); fit(...LIFE); fRender(); };
 renderStampPanel();
+renderClusterPanel();
 img.src = MAP_SRC;
 setTool("select");
 requestAnimationFrame(() => fit(...LIFE));

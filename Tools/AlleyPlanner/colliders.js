@@ -1,6 +1,8 @@
 // develop のプレハブ(入れ子・上書きも含めて)を読み、当たり判定をワールド座標で取り出す(Unityを開かずに)
 // 使い方: node colliders.js [<ルートのプレハブ>] [<ref>]   → colliders.json(箱・球・カプセル・メッシュの当たり判定)
 //   ルートの既定: Assets/Programmer/Prefab/Field/FieldElement/Field_Common.prefab、ref の既定: develop
+// 街の地区(Area01〜03)は 2026-12-14 から別のシーン(CityArea01 など)に入っていて、ゲーム中に CS_CityAreaSlot の子に付く
+//   → CS_CityAreaSlot があれば、その _sceneName のシーンを読み、シーンの根の物をスロットの子として扱う(ゲーム中と同じ位置)
 const fs = require("fs"), path = require("path"), cp = require("child_process");
 const ROOT = path.resolve(__dirname, "../..");
 const [rootPrefab = "Assets/Programmer/Prefab/Field/FieldElement/Field_Common.prefab", REF = "develop"] = process.argv.slice(2);
@@ -26,7 +28,9 @@ const MASK = (1n << 63n) - 1n;
 const vec = s => { const o = {}; (s || "").replace(/(\w+): (-?[\d.eE+-]+)/g, (_, k, v) => { o[k] = +v; }); return o; };
 const ref = s => { const m = (s || "").match(/fileID: (-?\d+)(?:, guid: (\w+))?/); return m ? { fileID: m[1], guid: m[2] } : null; };
 const field = (b, k) => (b.match(new RegExp("^  " + k + ": (.*)$", "m")) || [])[1];
-const TYPES = { 1: "go", 4: "tf", 224: "tf", 65: "box", 135: "sphere", 136: "capsule", 64: "mesh", 1001: "inst" };
+const TYPES = { 1: "go", 4: "tf", 224: "tf", 65: "box", 135: "sphere", 136: "capsule", 64: "mesh", 1001: "inst", 114: "mono" };
+const SLOT_SCRIPT = "Assets/Programmer/Script/GameController/CityArea/CS_CityAreaSlot.cs";
+const SCENE_DIR = "Assets/Programmer/Scene/InGame/CityArea/";
 
 // プレハブを平らにする: fileID → { kind, ... }(入れ子のプレハブの物は (instance ^ id) & MASK の番号)
 const flatCache = {};
@@ -36,7 +40,11 @@ function flat(file) {
   const docs = [...text.matchAll(/--- !u!(\d+) &(-?\d+)( stripped)?\n[A-Za-z]+:\n((?:  .*\n|  \n)*)/g)];
   for (const [, t, id, stripped, b] of docs) {
     const kind = TYPES[t]; if (!kind || stripped) continue;
-    if (kind === "go") objs[id] = { kind, name: field(b, "m_Name"), active: field(b, "m_IsActive") !== "0", layer: +field(b, "m_Layer") };
+    if (kind === "mono") {
+      const sc = ref(field(b, "m_Script"));
+      if (sc && byGuid[sc.guid] === SLOT_SCRIPT) objs[id] = { kind: "slot", go: ref(field(b, "m_GameObject")).fileID, scene: (field(b, "_sceneName") || "").trim() };
+    }
+    else if (kind === "go") objs[id] = { kind, name: field(b, "m_Name"), active: field(b, "m_IsActive") !== "0", layer: +field(b, "m_Layer") };
     else if (kind === "tf") objs[id] = { kind, go: ref(field(b, "m_GameObject")).fileID, p: vec(field(b, "m_LocalPosition")), q: vec(field(b, "m_LocalRotation")), s: vec(field(b, "m_LocalScale")), father: ref(field(b, "m_Father")).fileID };
     else if (kind !== "inst") objs[id] = { kind, go: ref(field(b, "m_GameObject")).fileID, enabled: field(b, "m_Enabled") !== "0", trigger: field(b, "m_IsTrigger") === "1",
       c: vec(field(b, "m_Center")), size: vec(field(b, "m_Size")), r: +field(b, "m_Radius") || 0, h: +field(b, "m_Height") || 0, dir: +(field(b, "m_Direction") ?? 1), mesh: ref(field(b, "m_Mesh")), convex: field(b, "m_Convex") === "1" };
@@ -74,7 +82,7 @@ function flat(file) {
         case "m_Center": set("c"); break; case "m_Size": set("size"); break;
         case "m_Radius": o.r = +v; break; case "m_Height": o.h = +v; break; case "m_Direction": o.dir = +v; break;
         case "m_IsActive": o.active = v !== "0"; break; case "m_Enabled": o.enabled = v !== "0"; break; case "m_IsTrigger": o.trigger = v === "1"; break;
-        case "m_Name": o.name = v; break; case "m_Layer": o.layer = +v; break;
+        case "m_Name": o.name = v; break; case "_sceneName": o.scene = v.trim(); break; case "m_Layer": o.layer = +v; break;
         case "m_Mesh": o.mesh = ref(m[4]); break; case "m_Convex": o.convex = v === "1"; break;
       }
     }
@@ -96,7 +104,28 @@ function flat(file) {
 
 // ワールド行列
 const rot = (q, v) => { const tx = 2 * (q.y * v.z - q.z * v.y), ty = 2 * (q.z * v.x - q.x * v.z), tz = 2 * (q.x * v.y - q.y * v.x); return { x: v.x + q.w * tx + q.y * tz - q.z * ty, y: v.y + q.w * ty + q.z * tx - q.x * tz, z: v.z + q.w * tz + q.x * ty - q.y * tx }; };
-const objs = flat(rootPrefab);
+const objs = { ...flat(rootPrefab) };
+// 街の地区のシーンを、スロットの子として足す(シーンの根はゲーム中に有効になるので、有効とみなす)
+{
+  const slots = Object.entries(objs).filter(([, o]) => o.kind === "slot" && o.scene);
+  let n = 0;
+  for (const [sid, slot] of slots) {
+    const file = SCENE_DIR + slot.scene + ".unity";
+    let inner; try { inner = flat(file); } catch (e) { console.warn("地区のシーンが読めません: " + file); continue; }
+    const slotTf = Object.keys(objs).find(k => objs[k].kind === "tf" && objs[k].go === slot.go);
+    if (!slotTf) continue;
+    const P = (BigInt(sid) * 1000003n + BigInt(++n)) & MASK, nid = k => String((P ^ BigInt(k)) & MASK);
+    for (const [k, o] of Object.entries(inner)) {
+      const c = { ...o };
+      if (c.go) c.go = nid(c.go);
+      if (c.fbxTf) c.fbxTf = nid(c.fbxTf);
+      if (c.kind === "tf") { if (c.father === "0") { c.father = slotTf; c.root = true; } else c.father = nid(c.father); }
+      objs[nid(k)] = c;
+    }
+    for (const o of Object.values(objs)) if (o.kind === "tf" && o.root && o.father === slotTf && objs[o.go]) objs[o.go] = { ...objs[o.go], active: true };
+    console.log("地区のシーン", slot.scene, "を足しました");
+  }
+}
 const tfOfGo = {}; for (const [id, o] of Object.entries(objs)) { if (o.kind === "tf" && o.go) tfOfGo[o.go] = id; if (o.kind === "go" && o.fbxTf) tfOfGo[id] = o.fbxTf; }
 const mat = {}, act = {};
 function world(tfId) {

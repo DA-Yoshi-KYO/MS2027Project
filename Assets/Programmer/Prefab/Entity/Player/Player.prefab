@@ -93,64 +93,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &4211430122996071286
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1825699444668748530}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: efde9a62927d4d76a95740cfb8db522a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerDeadPassThrough
-  _passThroughLayers:
-    serializedVersion: 2
-    m_Bits: 2147483648
---- !u!114 &1648656626968873172
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1825699444668748530}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4796f09aec7543c7bf6aebfc39d4f037, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerAmbushUiShake
-  _useUiShake: 1
-  _amplitude: 18
-  _shakeTime: 0.25
-  _frequency: 30
-  _decayCurve:
-    serializedVersion: 2
-    m_Curve:
-    - serializedVersion: 3
-      time: 0
-      value: 1
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0
-      outWeight: 0
-    - serializedVersion: 3
-      time: 1
-      value: 0
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0
-      outWeight: 0
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
-  _growPerChain: 0.15
-  _maxGrow: 2
-  _keepCanvasNames: []
 --- !u!4 &4820281250556657357
 Transform:
   m_ObjectHideFlags: 0
@@ -234,7 +176,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 2681437817
+  GlobalObjectIdHash: 2789187359
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -1097,6 +1039,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerHideScreenEffect
   _hideEffect: {fileID: 11400000, guid: 105e1c159b4c433faa2cce73892ffa49, type: 2}
+  _matchBgm: 1
 --- !u!114 &7746205138316608213
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1272,6 +1215,8 @@ MonoBehaviour:
   _hitMicroShakeForce: 0.3
   _hitMicroShakeTime: 0.2
   _hitMicroShakeShape: 3
+  _microShakeGrowPerChain: 0.25
+  _microShakeMaxGrow: 2.5
   _lungeShakeForce: 0.08
   _lungeShakeInterval: 0.04
   _finishHitShakeForce: 1.6
@@ -1688,7 +1633,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f0f1a9bf5268f0947bac886ec5df1312, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerTowerDescentFlight
-  _standTime: 1
+  _standTime: 0
   _runSpeed: 14
   _runAccelerateTime: 0.4
   _duration: 3
@@ -1729,41 +1674,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bdafe10461b799d4f9df2321775a8c72, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerTowerDescentCamera
-  _cameraOffset: {x: -0.15, y: -1.9, z: 1.8}
-  _lookOffset: {x: 0, y: 1, z: 0}
-  _screenUp: 0
-  _fieldOfView: 30
+  _cameraOffset: {x: 0, y: 7, z: -3.5}
+  _lookOffset: {x: 0, y: 0.5, z: 1.5}
+  _screenUp: 1
+  _fieldOfView: 55
   _groundClearance: 1
   _useWideShot: 1
   _wideCameraOffset: {x: 10, y: -20, z: 25}
   _wideLookOffset: {x: 0, y: 1, z: 0}
   _wideFieldOfView: 40
-  _slowMotionTime: 2
-  _slowMotionCurve:
-    serializedVersion: 2
-    m_Curve:
-    - serializedVersion: 3
-      time: 0
-      value: 0
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0
-      outWeight: 0
-    - serializedVersion: 3
-      time: 1
-      value: 1
-      inSlope: 2
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0
-      outWeight: 0
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
-  _zoomInTime: 0.3
   _handShakeAngle: 0.8
   _handShakeFrequency: 3
   _useWideShotFocus: 1
@@ -1779,6 +1698,7 @@ MonoBehaviour:
   _liftReturnTime: 0.3
   _runCameraOffset: {x: 0, y: 0.3, z: -3.5}
   _runLookOffset: {x: 0, y: 1.5, z: 3}
+  _runFieldOfView: 30
   _windShakeAngle: 0.2
   _windShakeFrequency: 10
   _windSwayAngle: 0.7
@@ -1789,7 +1709,8 @@ MonoBehaviour:
   _shakeFrequency: 18
   _shakeTime: 0.6
   _fixedReturnDelay: 0.8
-  _returnHeight: 115
+  _landingZoomTime: 0.5
+  _landingZoomRate: 0.5
   _returnTime: 1
   _activePriority: 100
   _idlePriority: -100
@@ -1837,6 +1758,64 @@ MonoBehaviour:
   - {fileID: 2100000, guid: d79ea6a13ccf4cc47bb30110df5deea7, type: 2}
   _overGroundShader: {fileID: 4800000, guid: 95d3b71c66ab4e9da166d59fd02ee0d4, type: 3}
   _groundMargin: 0.1
+--- !u!114 &4211430122996071286
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1825699444668748530}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: efde9a62927d4d76a95740cfb8db522a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerDeadPassThrough
+  _passThroughLayers:
+    serializedVersion: 2
+    m_Bits: 2147483648
+--- !u!114 &1648656626968873172
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1825699444668748530}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4796f09aec7543c7bf6aebfc39d4f037, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CS_PlayerAmbushUiShake
+  _useUiShake: 1
+  _amplitude: 18
+  _shakeTime: 0.25
+  _frequency: 30
+  _decayCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  _growPerChain: 0.15
+  _maxGrow: 2
+  _keepCanvasNames: []
 --- !u!1 &3298430547158640491
 GameObject:
   m_ObjectHideFlags: 0
@@ -1866,7 +1845,7 @@ Transform:
   m_GameObject: {fileID: 3298430547158640491}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 1.65, y: 1.13, z: -1.1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -3171,6 +3150,22 @@ PrefabInstance:
     - target: {fileID: 9174889190020379773, guid: d215b6c59d0a5f742a28532f816f11e1, type: 3}
       propertyPath: m_LocalPosition.z
       value: 0.00053030904
+      objectReference: {fileID: 0}
+    - target: {fileID: 9174889190020379773, guid: d215b6c59d0a5f742a28532f816f11e1, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.55494165
+      objectReference: {fileID: 0}
+    - target: {fileID: 9174889190020379773, guid: d215b6c59d0a5f742a28532f816f11e1, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0.5539059
+      objectReference: {fileID: 0}
+    - target: {fileID: 9174889190020379773, guid: d215b6c59d0a5f742a28532f816f11e1, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.4461022
+      objectReference: {fileID: 0}
+    - target: {fileID: 9174889190020379773, guid: d215b6c59d0a5f742a28532f816f11e1, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0.4315332
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

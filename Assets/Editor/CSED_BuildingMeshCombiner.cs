@@ -10,30 +10,32 @@ using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Play開始時とビルド時に、建物の部品を地区×マテリアルごとに1つのメッシュへ結合する。
+/// Play開始時とビルド時に、建物の部品を建物×マテリアルごとに1つのメッシュへ結合する。
 /// 部品が約5.4万個に分かれていると、レイトレ用のデータの組み直しと描画の命令が重いため。
 ///
 /// ・シーンやPrefabのファイルは書き換えない(読み込んだシーンにだけ適用される)
 /// ・地区は、子に「Colliders」を持つオブジェクト(CSED_HdaTopOutputBaker が作る地区Prefab)
+/// ・建物は CSED_BuildingSplitter が見分ける。カメラの前に来た建物を、丸ごと透過させるため(CS_PlayerCameraOcclusion)
 /// ・結合した部品は、描画用のコンポーネントを消す(約4万個残っていると、それだけで重いため)。当たり判定は変えない
 /// ・結合の処理(Combine)は、編集中の街(CSED_CityPreview)も使う
 /// </summary>
 public class CSED_BuildingMeshCombiner : IProcessSceneWithReport
 {
     // 結合する部品のメッシュ名の先頭
-    private const string meshPrefix = "Bld_";
+    public const string meshPrefix = "Bld_";
 
-    // 同じ地区・同じマテリアルで結合する部品のまとまり
+    // 同じ建物・同じマテリアルで結合する部品のまとまり
     private class CombineGroup
     {
         public MeshRenderer template;    // 影などの設定を写す元
         public readonly List<CombineInstance> instances = new List<CombineInstance>();
     }
 
-    // 結合したメッシュ1つ分(地区×マテリアル)
+    // 結合したメッシュ1つ分(建物×マテリアル)
     public class CombinedMesh
     {
         public Transform district;      // 部品が属する地区
+        public int building;            // 部品が属する建物(地区の中の番号。CSED_BuildingSplitter)
         public Material material;
         public MeshRenderer template;   // 影などの設定を写す元
         public Mesh mesh;               // 結合したメッシュ(呼んだ側が使い終わったら消す・保存する)
@@ -55,37 +57,46 @@ public class CSED_BuildingMeshCombiner : IProcessSceneWithReport
         List<CombinedMesh> combined = Combine(renderers, true, null, out List<MeshRenderer> sources);
         if (sources.Count == 0) return;
 
+        RemoveSources(sources);
+
+        // 建物ごとのオブジェクトを作り、結合したメッシュをその下に置く
+        var buildings = new Dictionary<Transform, List<Transform>>();
         foreach (CombinedMesh part in combined)
         {
-            CreateCombinedRenderer(part);
+            if (!buildings.TryGetValue(part.district, out List<Transform> districtBuildings))
+            {
+                districtBuildings = new CSED_BuildingSplitter(part.district).MoveColliders();
+                buildings.Add(part.district, districtBuildings);
+            }
+            CreateCombinedRenderer(part, districtBuildings[part.building]);
         }
-        RemoveSources(sources);
         double seconds = EditorApplication.timeSinceStartup - startTime;
         Debug.Log($"[BuildingMeshCombiner] {scene.name}: 建物の部品 {sources.Count} 個を {combined.Count} 個に結合しました({seconds:F1}秒)。");
     }
 
     /// <summary>
-    /// 建物の部品を、地区×マテリアルごとに1つのメッシュへ結合して返す(シーンには何も作らない)。
+    /// 建物の部品を、建物×マテリアルごとに1つのメッシュへ結合して返す(シーンには何も作らない)。
     /// requireActive: 非アクティブの部品を除くか。space: 結合したメッシュの座標の基準(null なら地区ごと)。
     /// sources には結合した部品が入る。
     /// </summary>
     public static List<CombinedMesh> Combine(IEnumerable<MeshRenderer> renderers, bool requireActive, Transform space, out List<MeshRenderer> sources)
     {
-        var groups = new Dictionary<(Transform district, Material material), CombineGroup>();
+        var groups = new Dictionary<(Transform district, int building, Material material), CombineGroup>();
+        var splitters = new Dictionary<Transform, CSED_BuildingSplitter>();
         var readableMeshes = new Dictionary<Mesh, Mesh>();
         sources = new List<MeshRenderer>();
 
         foreach (MeshRenderer renderer in renderers)
         {
-            if (TryAddPart(renderer, requireActive, space, groups, readableMeshes)) sources.Add(renderer);
+            if (TryAddPart(renderer, requireActive, space, groups, splitters, readableMeshes)) sources.Add(renderer);
         }
 
         var result = new List<CombinedMesh>();
         foreach (var pair in groups)
         {
-            Mesh mesh = new Mesh { name = $"{pair.Key.district.name}_{pair.Key.material.name}", indexFormat = IndexFormat.UInt32 };
+            Mesh mesh = new Mesh { name = $"{pair.Key.district.name}_{pair.Key.building}_{pair.Key.material.name}", indexFormat = IndexFormat.UInt32 };
             mesh.CombineMeshes(pair.Value.instances.ToArray(), true, true);
-            result.Add(new CombinedMesh { district = pair.Key.district, material = pair.Key.material, template = pair.Value.template, mesh = mesh });
+            result.Add(new CombinedMesh { district = pair.Key.district, building = pair.Key.building, material = pair.Key.material, template = pair.Value.template, mesh = mesh });
         }
 
         // 読み取り用に作った部品のコピーは、結合が終わったら消す
@@ -110,9 +121,9 @@ public class CSED_BuildingMeshCombiner : IProcessSceneWithReport
     }
 
     /// <summary>
-    /// 結合の対象なら、地区とマテリアルのまとまりに追加して true を返す。
+    /// 結合の対象なら、建物とマテリアルのまとまりに追加して true を返す。
     /// </summary>
-    private static bool TryAddPart(MeshRenderer renderer, bool requireActive, Transform space, Dictionary<(Transform district, Material material), CombineGroup> groups, Dictionary<Mesh, Mesh> readableMeshes)
+    private static bool TryAddPart(MeshRenderer renderer, bool requireActive, Transform space, Dictionary<(Transform district, int building, Material material), CombineGroup> groups, Dictionary<Transform, CSED_BuildingSplitter> splitters, Dictionary<Mesh, Mesh> readableMeshes)
     {
         if (!renderer.enabled) return false;
         if (requireActive && !IsActive(renderer.transform)) return false;
@@ -123,6 +134,13 @@ public class CSED_BuildingMeshCombiner : IProcessSceneWithReport
         Transform district = FindDistrict(renderer.transform);
         if (district == null) return false;
 
+        if (!splitters.TryGetValue(district, out CSED_BuildingSplitter splitter))
+        {
+            splitter = new CSED_BuildingSplitter(district);
+            splitters.Add(district, splitter);
+        }
+        int building = splitter.FindBuilding(renderer.transform.TransformPoint(meshFilter.sharedMesh.bounds.center));
+
         Mesh mesh = GetReadableMesh(meshFilter.sharedMesh, readableMeshes);
         Transform basis = space != null ? space : district;
         Matrix4x4 toDistrict = basis.worldToLocalMatrix * renderer.transform.localToWorldMatrix;
@@ -131,7 +149,7 @@ public class CSED_BuildingMeshCombiner : IProcessSceneWithReport
         {
             if (materials[i] == null) continue;
 
-            var key = (district, materials[i]);
+            var key = (district, building, materials[i]);
             if (!groups.TryGetValue(key, out CombineGroup group))
             {
                 group = new CombineGroup { template = renderer };
@@ -219,7 +237,7 @@ public class CSED_BuildingMeshCombiner : IProcessSceneWithReport
     /// <summary>
     /// 部品が属する地区を返す。地区でなければ null。
     /// </summary>
-    private static Transform FindDistrict(Transform part)
+    public static Transform FindDistrict(Transform part)
     {
         for (Transform current = part.parent; current != null; current = current.parent)
         {
@@ -271,12 +289,12 @@ public class CSED_BuildingMeshCombiner : IProcessSceneWithReport
     }
 
     /// <summary>
-    /// 結合したメッシュを描く Renderer を、地区の子に作る。
+    /// 結合したメッシュを描く Renderer を、建物のオブジェクトの子に作る。
     /// </summary>
-    private static void CreateCombinedRenderer(CombinedMesh part)
+    private static void CreateCombinedRenderer(CombinedMesh part, Transform building)
     {
         GameObject combined = new GameObject($"Combined_{part.material.name}") { layer = part.template.gameObject.layer };
-        combined.transform.SetParent(part.district, false);
+        combined.transform.SetParent(building, false);    // 建物の原点は地区と同じ
         combined.AddComponent<MeshFilter>().sharedMesh = part.mesh;
         CopyRendererSettings(part.template, combined.AddComponent<MeshRenderer>(), part.material);
     }

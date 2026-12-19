@@ -134,7 +134,12 @@ public class CSED_CityAreaLite : IProcessSceneWithReport
             {
                 if (CSED_BuildingMeshCombiner.IsPart(renderer, true)) sources.Add(renderer);
             }
+            var districts = new HashSet<Transform>();
+            foreach (MeshRenderer renderer in sources) districts.Add(CSED_BuildingMeshCombiner.FindDistrict(renderer.transform));
             CSED_BuildingMeshCombiner.RemoveSources(sources);
+
+            // 建物ごとのオブジェクトに分けて保存する(Play開始時に、結合したメッシュをこの下に付ける)
+            foreach (Transform district in districts) new CSED_BuildingSplitter(district).MoveColliders();
 
             string litePath = GetLitePath(sceneName);
             EditorSceneManager.SaveScene(lite, litePath);
@@ -239,7 +244,7 @@ public class CSED_CityAreaLite : IProcessSceneWithReport
                 Debug.LogWarning($"[CityAreaLite] {rootObject.name} の編集用の街がないので、{scene.name} の建物が見えません。");
                 continue;
             }
-            CSED_CityPreview.CreateRenderers(rootObject.transform, area, HideFlags.None);
+            CSED_CityPreview.CreateRenderers(rootObject.transform, area, HideFlags.None, CSED_BuildingSplitter.FindBuildings(rootObject.transform));
         }
     }
 

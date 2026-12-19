@@ -28,6 +28,7 @@ using UnityEngine.Serialization;
  *     2) 見つからなければ、キャラクターの一番大きいメッシュ(体)
  *     SkinnedMeshRenderer なら Skinned Mesh Renderer、MeshRenderer なら Mesh Renderer になる
  *     子の ParticleSystem も、Shape がメッシュ系(Mesh / Mesh Renderer / Skinned Mesh Renderer)なら同じメッシュにする
+ * ・Play 中にプレハブを開いた時、その中ではパーティクルを出さない(出すと、プレハブを保存した時に一緒に残ってしまうため)
  * ・右クリックメニュー(︙)の Play / Stop でも試せる。デバッグ用に Enter で切り替えるなら CS_AuraDebugKey を付ける
  * ・色・幅・揺らめきは Material(初期値 MT_Aura)で変える。キャラクターごとに別のマテリアルを使える
  * ・オーラの幅は、カメラから1mの距離の時に、マテリアルの Width になる。遠いほど細くなる
@@ -82,7 +83,7 @@ public class CS_Aura : MonoBehaviour
         if (!CS_AuraPass.auras.Contains(this)) CS_AuraPass.auras.Add(this);
         EnsureVolume();
 
-        if (Application.isPlaying)
+        if (Application.IsPlaying(gameObject))   // Play 中に開いたプレハブの中では false になる(メモ参照)
         {
             PrepareParticles();
             ApplyStartState();
@@ -92,7 +93,7 @@ public class CS_Aura : MonoBehaviour
     // 他のオブジェクトの OnEnable(パーティクルの Play On Awake)より後でも、もう一度そろえる
     private void Start()
     {
-        if (Application.isPlaying) ApplyStartState();
+        if (Application.IsPlaying(gameObject)) ApplyStartState();
     }
 
     // 開始時は停止(パーティクルも消す)
@@ -182,7 +183,7 @@ public class CS_Aura : MonoBehaviour
     public void Play()
     {
         _isPlaying = true;
-        if (!Application.isPlaying) return;   // パーティクルは Play 中だけ
+        if (!Application.IsPlaying(gameObject)) return;   // パーティクルは Play 中だけ
         PrepareParticles();
         foreach (var ps in _activeParticles) if (ps != null) ps.Play(true);
     }

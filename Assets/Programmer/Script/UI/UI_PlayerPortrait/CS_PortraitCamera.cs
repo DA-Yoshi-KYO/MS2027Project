@@ -13,6 +13,8 @@ using UnityEngine;
 /// ・通常は無効にしておき、ローカルプレイヤー(IsOwner)のときだけ ActivateAsLocal() で有効にする
 ///   (他のプレイヤーのカメラまで描画して、負荷を増やさないため)
 /// ・顔のメッシュ(Mesh_Nose)の位置を毎フレーム追いかけ、走って顔の高さが変わっても顔が映り続ける
+/// ・カメラの向きは、頭の骨の動きを _turnFollow の割合だけ追いかける
+///   (全部追うと、アイコンの中で顔が止まって見えるため)
 /// ・映像はRenderTextureへ描画し、Model経由で顔アイコンのUIへ渡す
 /// ・このカメラのタグは MainCamera にしない(Camera.main がこのカメラになるのを防ぐため)
 /// </summary>
@@ -49,20 +51,26 @@ public class CS_PortraitCamera : MonoBehaviour
     [SerializeField]
     private string _targetName = "Mesh_Nose";
 
-    [Tooltip("カメラの向きの基準にするTransform。未設定ならプレイヤーのルートを使う。" +
+    [Tooltip("体の向きの基準にするTransform。未設定ならプレイヤーのルートを使う。" +
              "このTransformの正面(Z軸)の方向へ、カメラを置く")]
     [SerializeField]
     private Transform _facingRoot;
 
-    [Tooltip("顔の中心からカメラまでの距離と向き(基準Transformから見た位置)。" +
+    [Tooltip("顔の中心からカメラまでの距離と向き(顔の向きから見た位置)。" +
              "Zがプラスなら、顔の正面から映す")]
     [SerializeField]
     private Vector3 _cameraOffset = new Vector3(0f, 0f, 0.8f);
 
-    [Tooltip("映す位置の調整(基準Transformから見た位置)。" +
+    [Tooltip("映す位置の調整(顔の向きから見た位置)。" +
              "Yをプラスにすると、顔が画面の下寄りになる")]
     [SerializeField]
     private Vector3 _lookOffset = Vector3.zero;
+
+    [Tooltip("頭の向きを追いかける強さ。0なら体の向きのまま、1なら顔がいつも正面から映る。" +
+             "小さくすると、アイコンの中で顔の動きが大きく見える")]
+    [Range(0f, 1f)]
+    [SerializeField]
+    private float _turnFollow = 0.5f;
 
     [Tooltip("追従をなめらかにする時間(秒)。0なら顔にぴったり追従する")]
     [Min(0f)]
@@ -84,6 +92,13 @@ public class CS_PortraitCamera : MonoBehaviour
 
     // 追いかける顔のメッシュ
     private Renderer _target;
+
+    // 顔のメッシュを動かしている頭の骨と、骨から顔の向きを求めるためのバインドポーズ
+    private Transform _headBone;
+    private Matrix4x4 _headBindPose;
+
+    // 顔のメッシュの中心(メッシュから見た位置)
+    private Vector3 _faceCenter;
 
     // なめらかな追従に使う、現在の注視点と速度
     private Vector3 _smoothedLookPoint;
@@ -185,6 +200,7 @@ public class CS_PortraitCamera : MonoBehaviour
         }
 
         _target = null;
+        _headBone = null;
         _hasSmoothedLookPoint = false;
     }
 
@@ -199,6 +215,7 @@ public class CS_PortraitCamera : MonoBehaviour
     private void FindTarget()
     {
         _target = null;
+        _headBone = null;
 
         Transform root =
             _searchRoot != null
@@ -246,28 +263,95 @@ public class CS_PortraitCamera : MonoBehaviour
         {
             skinned.updateWhenOffscreen = true;
         }
+
+        FindHeadBone();
+    }
+
+    /// <summary>
+    /// 顔のメッシュを動かしている頭の骨と、そのバインドポーズを覚える。
+    /// 見つからない時は、向きの基準に _facingRoot を使う。
+    /// </summary>
+    private void FindHeadBone()
+    {
+        if (_target is not SkinnedMeshRenderer skinned ||
+            skinned.sharedMesh == null ||
+            skinned.rootBone == null)
+        {
+            return;
+        }
+
+        int index =
+            System.Array.IndexOf(
+                skinned.bones,
+                skinned.rootBone
+            );
+
+        Matrix4x4[] bindPoses =
+            skinned.sharedMesh.bindposes;
+
+        if (index < 0 ||
+            index >= bindPoses.Length)
+        {
+            return;
+        }
+
+        _headBone = skinned.rootBone;
+        _headBindPose = bindPoses[index];
+        _faceCenter = skinned.sharedMesh.bounds.center;
+    }
+
+    /// <summary>
+    /// 今の顔の中心と向きを求める。
+    /// 頭の骨があれば、体の向きから頭の向きへ _turnFollow の割合だけ回す。
+    /// なければ基準Transformの向きを使う。
+    /// </summary>
+    private void GetFacePose(
+        out Vector3 center,
+        out Quaternion rotation)
+    {
+        Transform facing =
+            _facingRoot != null
+                ? _facingRoot
+                : transform.root;
+
+        if (_headBone != null)
+        {
+            // バインドポーズを掛けると、骨の軸の向きに関係なく、顔の正面がZ軸になる。
+            Matrix4x4 faceToWorld =
+                _headBone.localToWorldMatrix *
+                _headBindPose;
+
+            center = faceToWorld.MultiplyPoint3x4(_faceCenter);
+            rotation =
+                Quaternion.Slerp(
+                    facing.rotation,
+                    faceToWorld.rotation,
+                    _turnFollow
+                );
+            return;
+        }
+
+        center = _target.bounds.center;
+        rotation = facing.rotation;
     }
 
     /// <summary>
     /// カメラを、顔の中心を映す位置へ動かす。
-    /// 位置と向きは、基準Transform(プレイヤーのルート)の向きに合わせる。
+    /// 位置は顔の中心に、向きは頭の骨の動きに合わせる。
     /// </summary>
     private void FollowFace()
     {
         if (_target == null)
             return;
 
-        Transform facing =
-            _facingRoot != null
-                ? _facingRoot
-                : transform.root;
+        // 走ると顔の高さや向きが変わるので、毎フレーム取り直す。
+        GetFacePose(
+            out Vector3 faceCenter,
+            out Quaternion facingRotation
+        );
 
-        Quaternion facingRotation =
-            facing.rotation;
-
-        // 走ると顔の高さが変わるので、メッシュの中心を毎フレーム取り直す。
         Vector3 lookPoint =
-            _target.bounds.center +
+            faceCenter +
             facingRotation * _lookOffset;
 
         if (_smoothTime > 0f &&
@@ -305,7 +389,7 @@ public class CS_PortraitCamera : MonoBehaviour
             cameraPosition,
             Quaternion.LookRotation(
                 toLook,
-                facing.up
+                facingRotation * Vector3.up
             )
         );
     }

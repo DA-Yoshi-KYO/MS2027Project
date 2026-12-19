@@ -2108,7 +2108,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: -0.5}
-  m_LocalScale: {x: 0.4, y: 0.4, z: 0.4}
+  m_LocalScale: {x: 0.6, y: 0.6, z: 0.6}
   m_ConstrainProportionsScale: 1
   m_Children: []
   m_Father: {fileID: 4820281250556657357}
@@ -2523,8 +2523,9 @@ MonoBehaviour:
   _searchRoot: {fileID: 1154977646923547890}
   _targetName: Mesh_Nose
   _facingRoot: {fileID: 1154977646923547890}
-  _cameraOffset: {x: 0, y: 0, z: 0.35}
+  _cameraOffset: {x: 0, y: 0, z: 0.45}
   _lookOffset: {x: 0.05, y: 0.05, z: 0}
+  _turnFollow: 0.5
   _smoothTime: 0
   _updateMeshWhenOffscreen: 1
 --- !u!1001 &6123383944589523619

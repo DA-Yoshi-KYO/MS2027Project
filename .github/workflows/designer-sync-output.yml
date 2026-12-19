@@ -1,9 +1,12 @@
-name: Sync Designer Assets to Output
+name: Send Designer Assets to Output
 
-# designer_develop の Assets/Designer 以下の実体ファイルのうち、push で追加・変更・削除されたものだけを designer_output へ反映する。
-# (develop 側にだけあるファイルを消さないため、全体ミラー(rsync --delete)はしない)
-# .meta も同期する。.meta(GUID)の正は designer_develop で、designer_output 側に別の GUID があれば designer_develop のもので上書きする。
-# .meta が無いファイルの .meta は Generate Designer Meta Files が designer_develop 上で生成する。
+# designer_develop の Assets/Designer 以下の変更(実体ファイルと .meta)を、まとめて1回の push で designer_output へ送る。
+# 先に足りない .meta を designer_develop 上で作り、すべてそろってから送る。designer_output が「画像だけで .meta が無い」状態になることはない。
+# 途中で失敗した場合は designer_output へ何も送らない。送れていない分は、次の実行(または Re-run)でまとめて送る。
+# .meta(GUID)の正は designer_develop。designer_output 側に別の GUID があれば designer_develop のもので上書きし、警告に残す。
+# (develop 側にだけあるファイルを消さないため、全体ミラーはしない)
+# push で動く時は designer_develop にあるこのファイルの内容で動く。手動実行する時もブランチに designer_develop を選ぶこと。
+# 必要な Secrets: UNITY_LICENSE / UNITY_EMAIL / UNITY_PASSWORD / DISCORD_WEBHOOK_DESIGNER
 # 詳細: ClaudeUsers/meta自動生成フローガイド.md
 
 on:
@@ -16,121 +19,285 @@ on:
 permissions:
   contents: write
 
-# designer_output へ push するワークフロー同士を直列化する
+# designer_output へ push するワークフロー同士を直列化する。
+# 待機中の実行は新しい実行に置き換わることがあるが、前回送ったコミットからの差分を送るので取りこぼさない。
 concurrency:
   group: designer-output
   cancel-in-progress: false
 
 env:
-  # LFS 実体はダウンロードせずポインタのまま同期する(実体はデザイナーの push で既にサーバーにある)
-  GIT_LFS_SKIP_SMUDGE: 1
+  # 前回 designer_output へ送った designer_develop のコミットを記録する ref(ブランチ一覧には出ない)
+  LAST_SENT_REF: refs/designer-sync/last
 
 jobs:
-  sync:
+  send:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout designer_output
-        uses: actions/checkout@v4
-        with:
-          ref: designer_output
-
-      - name: Checkout designer_develop
+      - name: Checkout designer_develop (LFS は後で必要な場合のみ取得)
         uses: actions/checkout@v4
         with:
           ref: designer_develop
-          path: .dev-src
-          fetch-depth: 0  # push 前後の差分(before..after)を取るため
-
-      - name: Apply Assets/Designer changes (実体ファイルと .meta)
+          fetch-depth: 0  # 前回送った時点との差分と、push の競合時の rebase に履歴が必要
         env:
-          BEFORE: ${{ github.event.before }}
-          AFTER: ${{ github.sha }}
+          GIT_LFS_SKIP_SMUDGE: 1
+
+      # designer_output にだけある .meta を designer_develop へ取り込む。
+      # 取り込まずに Unity を起動すると、同じファイルに別の GUID の .meta が作られて食い違うため。
+      - name: Import .meta that exist only in designer_output
         run: |
-          mkdir -p Assets/Designer
-
-          # designer_output に別の GUID の .meta があれば、designer_develop のもので上書きする(警告に残す)
-          guid_of() { sed -n 's/^guid: *//p' "$1" | head -n 1; }
-          warn_if_guid_differs() {
-            local src="$1" dst="$2"
-            if [ -f "$dst" ] && [ "$(guid_of "$src")" != "$(guid_of "$dst")" ]; then
-              echo "::warning::GUID を designer_develop のもので上書きします: $dst ($(guid_of "$dst") -> $(guid_of "$src"))"
-            fi
-          }
-
-          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ -n "$BEFORE" ] && [ "${BEFORE//0/}" != "" ] \
-             && git -C .dev-src cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            # push の差分だけを反映する。designer_develop で消したファイルだけが消え、develop 側にだけあるファイルには触らない
-            git -C .dev-src diff --name-status -z --no-renames "$BEFORE" "$AFTER" -- Assets/Designer \
-            | while IFS= read -r -d '' status && IFS= read -r -d '' path; do
-                case "$status" in
-                  D) rm -f -- "$path" ;;
-                  *)
-                    case "$path" in *.meta) warn_if_guid_differs ".dev-src/$path" "$path" ;; esac
-                    mkdir -p -- "$(dirname -- "$path")"; cp -p -- ".dev-src/$path" "$path" ;;
-                esac
-              done
-          else
-            # 手動実行など差分が取れない場合は、追加・更新だけを反映する(削除はしない)
-            # .meta は GUID が違うものを警告に残してから上書きする
-            find .dev-src/Assets/Designer -name '*.meta' -print0 | while IFS= read -r -d '' m; do
-              warn_if_guid_differs "$m" "${m#.dev-src/}"
+          git fetch origin designer_output
+          git ls-tree -r -z --name-only origin/designer_output -- Assets/Designer Assets/Designer.meta \
+          | while IFS= read -r -d '' m; do
+              case "$m" in *.meta) ;; *) continue ;; esac
+              [ -e "$m" ] && continue         # designer_develop にある .meta が正
+              [ -e "${m%.meta}" ] || continue # 実体が無い .meta は取り込まない
+              GIT_LITERAL_PATHSPECS=1 git checkout origin/designer_output -- "$m"
+              echo "取り込み: $m"
             done
-            rsync -a .dev-src/Assets/Designer/ Assets/Designer/
-          fi
-          # Assets/Designer フォルダ自体の .meta も designer_develop のものを正とする
-          if [ -f .dev-src/Assets/Designer.meta ]; then
-            warn_if_guid_differs .dev-src/Assets/Designer.meta Assets/Designer.meta
-            cp -p .dev-src/Assets/Designer.meta Assets/Designer.meta
-          fi
-          rm -rf .dev-src
 
-      - name: Remove orphaned .meta（実体が削除された場合の掃除）
+      - name: Check for files without .meta
+        id: check
         run: |
-          find Assets/Designer -name '*.meta' -print0 | while IFS= read -r -d '' meta; do
-            src="${meta%.meta}"
-            [ -e "$src" ] || rm -- "$meta"
-          done
-
-      - name: Commit & push if changed
-        id: push
-        run: |
-          git config user.name "sync-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A Assets/Designer
-          [ -e Assets/Designer.meta ] && git add Assets/Designer.meta
-          if ! git diff --cached --quiet; then
-            git commit -m "chore: sync Assets/Designer from designer_develop"
-            git push origin HEAD:designer_output
-            echo "pushed=true" >> "$GITHUB_OUTPUT"
+          # Unity がインポート対象外にする隠しファイル・~終わり・.tmp は除外
+          cat > "$RUNNER_TEMP/list-missing-meta.sh" <<'SH'
+          find Assets/Designer \
+            \( -name '.*' -o -name '*~' -o -name '*.tmp' \) -prune -o \
+            ! -name '*.meta' -print | while IFS= read -r f; do
+              [ -e "$f.meta" ] || echo "$f"
+            done
+          SH
+          missing=$(bash "$RUNNER_TEMP/list-missing-meta.sh")
+          if [ -z "$missing" ]; then
+            echo "すべてのファイルに .meta があります。Unity の起動をスキップします。"
+            echo "needed=false" >> "$GITHUB_OUTPUT"
           else
-            echo "No changes"
+            echo "::group::.meta が無いファイル"
+            echo "$missing"
+            echo "::endgroup::"
+            echo "needed=true" >> "$GITHUB_OUTPUT"
           fi
 
-      # 「作業完了」通知(Generate Designer Meta Files)で designer_develop のコミット一覧を使うため受け渡す
-      - name: Save designer_develop commits
-        if: steps.push.outputs.pushed == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          # push イベントの commits[] には変更ファイル一覧(added/modified/removed)が入らないため、
-          # コミットごとに API で変更ファイルを取得して Assets/Designer/ を触ったものだけ残す。
-          # develop の取り込み(マージコミット)は除外する。
-          commits_json='[]'
-          while IFS= read -r c; do
-            sha=$(echo "$c" | jq -r '.id')
-            hit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha" \
-              --jq 'if (.parents | length) > 1 then false else ([.files[]?.filename] | any(startswith("Assets/Designer/"))) end')
-            if [ "$hit" = "true" ]; then
-              commits_json=$(echo "$commits_json" | jq -c --argjson c "$c" '. + [{message: ($c.message | split("\n")[0]), url: $c.url, author: $c.author.name}]')
-            fi
-          done < <(jq -c '.commits[]?' "$GITHUB_EVENT_PATH")
-          echo "$commits_json" > designer-commits.json
-          cat designer-commits.json
+      - name: Pull LFS objects
+        if: steps.check.outputs.needed == 'true'
+        run: git lfs pull
 
-      - name: Upload designer_develop commits
-        if: steps.push.outputs.pushed == 'true'
-        uses: actions/upload-artifact@v4
+      - name: Free disk space
+        if: steps.check.outputs.needed == 'true'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Cache Library
+        if: steps.check.outputs.needed == 'true'
+        uses: actions/cache@v4
         with:
-          name: designer-commits
-          path: designer-commits.json
-          retention-days: 1
+          path: Library
+          key: Library-DesignerMeta-${{ github.sha }}
+          restore-keys: Library-DesignerMeta-
+
+      - name: Generate .meta via Unity batchmode
+        if: steps.check.outputs.needed == 'true'
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: StandaloneLinux64
+          buildMethod: UnityEditor.AssetDatabase.SaveAssets
+          versioning: None
+          allowDirtyBuild: true
+          # Programmer 側のコンパイルエラーで batchmode が中断されると meta が生成されないため、エラーを無視して取り込みまで進める
+          # DesignerMetaGenerator は Assets/Editor にありコンパイルエラーで見つからなくなるため、コンパイル不要の標準メソッドを呼ぶ(meta は起動時のインポートで生成される)
+          customParameters: -ignorecompilererrors
+
+      # 1つでも .meta が足りなければ、ここで止めて designer_output へは送らない
+      - name: Verify that every file has .meta
+        if: steps.check.outputs.needed == 'true'
+        run: |
+          # Docker 内で root 所有になったファイルを戻す
+          sudo chown -R "$(id -u):$(id -g)" .
+          missing=$(bash "$RUNNER_TEMP/list-missing-meta.sh")
+          if [ -n "$missing" ]; then
+            echo "$missing"
+            echo "::error::.meta を作れなかったファイルがあるため、designer_output へは送りません。"
+            exit 1
+          fi
+
+      # 新しく増えた .meta(取り込んだもの + Unity が作ったもの)だけを designer_develop に commit する。
+      # デザイナーの既存 .meta を Unity が再シリアライズしても commit しない。
+      # push が拒否されたら fetch して載せ直す(bot の commit は .meta だけなので通常は競合しない)。
+      - name: Commit new .meta files to designer_develop
+        id: commit
+        env:
+          GIT_LFS_SKIP_SMUDGE: 1
+        run: |
+          git config user.name "unity-meta-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git ls-files -z --others --exclude-standard -- Assets/Designer.meta ':(glob)Assets/Designer/**/*.meta' \
+            | GIT_LITERAL_PATHSPECS=1 xargs -0 -r git add --
+          created=false
+          if git diff --cached --quiet; then
+            echo "No new .meta files to commit"
+          else
+            git diff --cached --name-status
+            git commit -q -m "chore: auto-generate .meta files for Assets/Designer"
+            created=true
+          fi
+          # designer_output へ送るのはこの時点の内容。
+          # 下の rebase で他の人の新しい push が混ざると、その分の .meta がまだ無いことがあるため。
+          echo "snapshot=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "created=$created" >> "$GITHUB_OUTPUT"
+          [ "$created" = "true" ] || exit 0
+
+          for i in 1 2 3 4 5; do
+            if git push origin HEAD:designer_develop; then exit 0; fi
+            echo "push が拒否されました。designer_develop を取り込み直して再試行します($i/5)"
+            git fetch origin designer_develop
+            git reset -q --hard HEAD  # Unity が再シリアライズしたファイルを捨てる(commit 済みの .meta は残る)
+            if ! git rebase origin/designer_develop; then
+              git rebase --abort
+              break
+            fi
+          done
+          echo "::error::.meta を designer_develop へ push できなかったため、designer_output へは送りません。次の実行でまとめて送ります。"
+          exit 1
+
+      # 実体と .meta を、1回の push でまとめて designer_output へ送る。
+      # 新しい .meta を作った時は、先に develop を取り込む(develop 側の既存 .meta と食い違わないようにするため)。
+      # 競合した場合は自動で解決せず、何も送らずに失敗させる(管理者が手動で解決してから Re-run する)。
+      - name: Send to designer_output
+        id: send
+        env:
+          GIT_LFS_SKIP_SMUDGE: 1
+          GIT_LITERAL_PATHSPECS: 1
+          BEFORE: ${{ github.event.before }}
+          SNAPSHOT: ${{ steps.commit.outputs.snapshot }}
+          CREATED: ${{ steps.commit.outputs.created }}
+        run: |
+          out="$RUNNER_TEMP/out"
+          git fetch origin designer_output develop "+refs/designer-sync/*:refs/designer-sync/*"
+
+          # 前回送ったコミット。記録が無い初回は push 直前のコミットを使う。
+          # 手動実行とどちらも無い場合は空にして、追加・更新だけを全体に反映する(削除はしない)。
+          prev=""
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            prev=$(git rev-parse -q --verify "$LAST_SENT_REF^{commit}" || true)
+            if [ -z "$prev" ] && [ -n "$BEFORE" ]; then
+              prev=$(git rev-parse -q --verify "$BEFORE^{commit}" || true)
+            fi
+          fi
+          echo "送信範囲: ${prev:-(全体)} -> $SNAPSHOT"
+
+          git worktree add -q -B designer_output "$out" origin/designer_output
+          cd "$out"
+          if [ "$CREATED" = "true" ]; then
+            if git merge-base --is-ancestor origin/develop HEAD; then
+              echo "develop は取り込み済みです。"
+            elif ! git merge --no-edit -m "Merge branch 'develop' into designer_output" origin/develop; then
+              echo "::error::develop の取り込みで競合したため、designer_output へは送りません。designer_output に develop を手動でマージして競合を解決してから、Re-run してください。"
+              git merge --abort
+              exit 1
+            fi
+          fi
+
+          # 送るファイルと消すファイルの一覧を作る。designer_develop で消したファイルだけを消し、develop 側にだけあるファイルには触らない
+          if [ -n "$prev" ]; then
+            git diff --name-only -z --no-renames --diff-filter=d "$prev" "$SNAPSHOT" -- Assets/Designer Assets/Designer.meta > "$RUNNER_TEMP/copy"
+            git diff --name-only -z --no-renames --diff-filter=D "$prev" "$SNAPSHOT" -- Assets/Designer > "$RUNNER_TEMP/delete"
+          else
+            git diff --name-only -z --no-renames --diff-filter=d HEAD "$SNAPSHOT" -- Assets/Designer Assets/Designer.meta > "$RUNNER_TEMP/copy"
+            : > "$RUNNER_TEMP/delete"
+          fi
+
+          # 実体は designer_output にあるのに .meta だけ届いていないもの(以前の失敗で残った分)も一緒に送る
+          git ls-tree -r -z --name-only "$SNAPSHOT" -- Assets/Designer | while IFS= read -r -d '' m; do
+            case "$m" in *.meta) ;; *) continue ;; esac
+            if [ -e "${m%.meta}" ] && [ ! -e "$m" ]; then printf '%s\0' "$m"; fi
+          done >> "$RUNNER_TEMP/copy"
+
+          # designer_output に別の GUID の .meta があれば、上書きすることを警告に残す
+          while IFS= read -r -d '' m; do
+            case "$m" in *.meta) ;; *) continue ;; esac
+            [ -f "$m" ] || continue
+            old=$(sed -n 's/^guid: *//p' "$m" | head -n 1 | tr -d '\r')
+            new=$(git show "$SNAPSHOT:$m" | sed -n 's/^guid: *//p' | head -n 1 | tr -d '\r')
+            if [ "$old" != "$new" ]; then
+              echo "::warning::GUID を designer_develop のもので上書きします: $m ($old -> $new)"
+            fi
+          done < "$RUNNER_TEMP/copy"
+
+          # コミット済みの内容をそのままコピーする(Unity が書き換えた作業ファイルや、LFS の変換を混ぜないため)
+          if [ -s "$RUNNER_TEMP/delete" ]; then
+            git rm -q -f --ignore-unmatch --pathspec-from-file="$RUNNER_TEMP/delete" --pathspec-file-nul
+          fi
+          if [ -s "$RUNNER_TEMP/copy" ]; then
+            git checkout "$SNAPSHOT" --pathspec-from-file="$RUNNER_TEMP/copy" --pathspec-file-nul
+          fi
+
+          # 実体が消えたファイルの孤児 .meta を消す
+          find Assets/Designer -name '*.meta' -print0 | while IFS= read -r -d '' meta; do
+            [ -e "${meta%.meta}" ] || printf '%s\0' "$meta"
+          done > "$RUNNER_TEMP/orphan"
+          if [ -s "$RUNNER_TEMP/orphan" ]; then
+            git rm -q -f --ignore-unmatch --pathspec-from-file="$RUNNER_TEMP/orphan" --pathspec-file-nul
+          fi
+
+          sent=false
+          if git diff --cached --quiet; then
+            echo "No changes"
+          else
+            git diff --cached --stat | tail -n 1
+            git -c user.name="sync-bot" commit -q -m "chore: sync Assets/Designer from designer_develop"
+            sent=true
+          fi
+          # 送信と「どこまで送ったか」の記録を同時に行う(片方だけ成功することはない)
+          git push --atomic origin HEAD:refs/heads/designer_output "+$SNAPSHOT:$LAST_SENT_REF"
+          echo "sent=$sent" >> "$GITHUB_OUTPUT"
+          echo "prev=$prev" >> "$GITHUB_OUTPUT"
+
+      # ---- 「作業完了」通知 ----
+      - name: Notify Discord (作業完了)
+        if: steps.send.outputs.sent == 'true' && steps.send.outputs.prev != ''
+        env:
+          DISCORD_WEBHOOK_DESIGNER: ${{ secrets.DISCORD_WEBHOOK_DESIGNER }}
+          MENTION_USER_ID: '550266248705998848'
+          REPO_URL: ${{ github.event.repository.html_url }}
+          PREV: ${{ steps.send.outputs.prev }}
+          SNAPSHOT: ${{ steps.commit.outputs.snapshot }}
+        run: |
+          if [ -z "$DISCORD_WEBHOOK_DESIGNER" ]; then
+            echo "DISCORD_WEBHOOK_DESIGNER が未設定のためスキップします" >&2
+            exit 0
+          fi
+
+          # 今回送った designer_develop のコミット(bot とマージコミットは除く)。長すぎると送れないので20件まで
+          description=$(git log --reverse --no-merges --format='%H%x09%an%x09%s' "$PREV..$SNAPSHOT" -- Assets/Designer \
+            | jq -R -s -r --arg url "$REPO_URL" '
+                [split("\n")[] | select(length > 0) | split("\t")
+                  | {sha: .[0], author: .[1], message: (.[2:] | join(" "))}
+                  | select(.author != "unity-meta-bot" and .author != "sync-bot")] as $c
+                | ([$c[:20][] | "- [\(.message[:100])](\($url)/commit/\(.sha)) (\(.author))"]
+                   + (if ($c | length) > 20 then ["ほか \(($c | length) - 20) 件"] else [] end))
+                | join("\n")')
+          if [ -z "$description" ]; then
+            echo "通知対象のコミットが無いためスキップします" >&2
+            exit 0
+          fi
+
+          payload=$(jq -n \
+            --arg desc "$description" \
+            --arg url "$REPO_URL/tree/designer_output" \
+            --arg uid "$MENTION_USER_ID" \
+            '{
+              content: "<@\($uid)>",
+              allowed_mentions: { users: [$uid] },
+              embeds: [{
+                title: "✅ 作業完了 (designer_output)",
+                description: $desc,
+                url: $url,
+                color: 5763719
+              }]
+            }')
+
+          curl -sf -X POST -H "Content-Type: application/json" -d "$payload" "$DISCORD_WEBHOOK_DESIGNER"

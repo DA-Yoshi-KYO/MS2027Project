@@ -1,5 +1,21 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!114 &-3838925983558935627
+MonoBehaviour:
+  m_ObjectHideFlags: 11
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da692e001514ec24dbc4cca1949ff7e8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.HighDefinition.Editor::UnityEditor.Rendering.HighDefinition.AssetVersion
+  version: 13
+  hdPluginSubTargetMaterialVersions:
+    m_Keys: []
+    m_Values: 
 --- !u!21 &2100000
 Material:
   serializedVersion: 8
@@ -32,7 +48,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: bdce75aa6c597104db00dfdb79391cf4, type: 3}
+        m_Texture: {fileID: 2800000, guid: 6d7d0d159758e5e91929bd789c31d62b, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _ClothFuzzMap:
@@ -99,23 +115,23 @@ Material:
     - _AlphaSrcBlend: 1
     - _BackFaceShade: 1
     - _BlendMode: 0
-    - _BottomShade: 0.45
-    - _CelBrightness: 1.15
+    - _BottomShade: 0.7678084
+    - _CelBrightness: 0.6
     - _CelCastShadowStrength: 0.8
-    - _CelRimStrength: 0.08
-    - _CelRimWidth: 0.3
+    - _CelRimStrength: 0.5895875
+    - _CelRimWidth: 0.3602743
     - _CelShadowSaturation: 0.5
     - _CelShadowSoftness: 0.15
-    - _CelShadowStrength: 0.45
+    - _CelShadowStrength: 0.8390414
     - _CelShadowThreshold: 0.45
-    - _ClothAnisotropy: -0.75
+    - _ClothAnisotropy: -0.64287543
     - _ClothFuzzSize: 6
     - _ClothFuzzStrength: 0
-    - _ClothGlossStrength: 0.4
+    - _ClothGlossStrength: 0.33698678
     - _ClothMaterial: 5
     - _ClothMottle: 0
-    - _ClothSheenStrength: 0.2
-    - _ClothSmoothness: 0.58
+    - _ClothSheenStrength: 1.383561
+    - _ClothSmoothness: 0.10328699
     - _ClothStitchAngle: 0
     - _ClothStitchEdge: 1
     - _ClothStitchGrid: 0
@@ -126,12 +142,12 @@ Material:
     - _ClothStitchStrength: 0
     - _ClothStitchTwin: 0
     - _ClothStitchWidth: 2.246579
-    - _ClothThreadAngle: 0
-    - _ClothThreadAspect: 1
-    - _ClothThreadBump: 0.4
-    - _ClothThreadShade: 0.4
-    - _ClothThreadSize: 2
-    - _ClothThreadSmoothness: 0.1
+    - _ClothThreadAngle: -7.6437736
+    - _ClothThreadAspect: 1.4815108
+    - _ClothThreadBump: 3.495891
+    - _ClothThreadShade: 0.8931507
+    - _ClothThreadSize: 0.4449464
+    - _ClothThreadSmoothness: 0.15890375
     - _ClothWeave: 2
     - _ConservativeDepthOffsetEnable: 0
     - _CullMode: 0
@@ -177,10 +193,10 @@ Material:
     - _ZWrite: 1
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
-    - _CelRimColor: {r: 1, g: 0.96999997, b: 0.94, a: 1}
+    - _CelRimColor: {r: 0.50857145, g: 0.48279822, b: 0.46207327, a: 1}
     - _ClothFuzzColor: {r: 1, g: 1, b: 1, a: 1}
     - _ClothGlossColor: {r: 1, g: 1, b: 1, a: 1}
-    - _ClothSheenColor: {r: 1, g: 1, b: 1, a: 1}
+    - _ClothSheenColor: {r: 0.56571436, g: 0.5141028, b: 0.49459606, a: 1}
     - _ClothStitchColor: {r: 0.9, g: 0.86, b: 0.78, a: 1}
     - _DeepShadowColor: {r: 0.54999995, g: 0.15999997, b: 0.15999997, a: 1}
     - _DoubleSidedConstants: {r: 1, g: 1, b: -1, a: 0}
@@ -190,19 +206,3 @@ Material:
     - _ShadowColor: {r: 0.7, g: 0.7, b: 0.7, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
---- !u!114 &3938391760448741240
-MonoBehaviour:
-  m_ObjectHideFlags: 11
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: da692e001514ec24dbc4cca1949ff7e8, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.RenderPipelines.HighDefinition.Editor::UnityEditor.Rendering.HighDefinition.AssetVersion
-  version: 13
-  hdPluginSubTargetMaterialVersions:
-    m_Keys: []
-    m_Values: 

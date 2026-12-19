@@ -42,11 +42,15 @@ using UnityEngine.Rendering.HighDefinition;
                      A "MeshFrame" under the root bone, where the mesh was at bind time, becomes the root bone:
                      the mesh's space again, still moving with the root joint.
                      Tools > Maya Preview > Fix Skinned Prefabs does it for prefabs exported before
+          2026/12/20 A material labelled MayaPreviewKeep (tuned in Unity) is not overwritten by an export
 =====================================+
 */
 public class CSE_MayaPreviewExportImporter : AssetPostprocessor
 {
     private static readonly HashSet<string> s_pending = new HashSet<string>();
+    // A material with this asset label is not overwritten by exports (see BuildMaterial).
+    public const string KeepLabel = "MayaPreviewKeep";
+    private static bool IsKept(Material material) => material != null && Array.IndexOf(AssetDatabase.GetLabels(material), KeepLabel) >= 0;
 
 
     // =========================================================
@@ -293,6 +297,7 @@ public class CSE_MayaPreviewExportImporter : AssetPostprocessor
             foreach (Material material in renderer.sharedMaterials)
             {
                 if (material == null || !widths.TryGetValue(material, out float width)) continue;
+                if (IsKept(material)) continue;     // labelled MayaPreviewKeep: its outline width is kept too
                 if (material.HasProperty("_OutlineWidth")) material.SetFloat("_OutlineWidth", width / scale);
                 material.SetShaderPassEnabled("ShadowCaster", false);
                 EditorUtility.SetDirty(material);
@@ -572,6 +577,14 @@ public class CSE_MayaPreviewExportImporter : AssetPostprocessor
 
         string path = materialFolder + "/" + CS_MayaPreviewExport.SafeName(assetName) + ".mat";
         var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+        // Labelled MayaPreviewKeep (tuned in Unity; Inspector, bottom: Asset Labels): its values stay as they are (the
+        // FBX is still given this material). Remove the label to let exports write it again.
+        if (existing != null && IsKept(existing))
+        {
+            UnityEngine.Object.DestroyImmediate(material);
+            Debug.Log("Maya Preview Import : ラベル " + KeepLabel + " 付きのマテリアルは上書きしませんでした " + path);
+            return existing;
+        }
         if (existing != null)
         {
             existing.shader = material.shader;

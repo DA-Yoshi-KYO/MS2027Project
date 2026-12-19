@@ -264,8 +264,9 @@ public static class CSED_CityPreview
 
     /// <summary>
     /// 結合したメッシュを描く物を、parent の子に作る(Play用の軽い地区でも使う)。
+    /// buildings を渡すと、その建物の子にする(キーは CSED_BuildingSplitter.GetBuildingKey)。
     /// </summary>
-    public static void CreateRenderers(Transform parent, CSED_CityPreviewCache.Area area, HideFlags hideFlags)
+    public static void CreateRenderers(Transform parent, CSED_CityPreviewCache.Area area, HideFlags hideFlags, Dictionary<string, Transform> buildings = null)
     {
         foreach (CSED_CityPreviewCache.Part entry in area.parts)
         {
@@ -273,6 +274,7 @@ public static class CSED_CityPreview
 
             var child = new GameObject(entry.mesh.name) { hideFlags = hideFlags, layer = entry.layer };
             child.transform.SetParent(parent, false);
+            if (buildings != null && buildings.TryGetValue(entry.buildingKey, out Transform building)) child.transform.SetParent(building, true);
             child.AddComponent<MeshFilter>().sharedMesh = entry.mesh;
 
             MeshRenderer renderer = child.AddComponent<MeshRenderer>();
@@ -402,6 +404,7 @@ public static class CSED_CityPreview
             area.parts.Add(new CSED_CityPreviewCache.Part
             {
                 mesh = part.mesh,
+                buildingKey = CSED_BuildingSplitter.GetBuildingKey(part.district, part.building),
                 material = part.material,
                 layer = part.template.gameObject.layer,
                 shadowCastingMode = part.template.shadowCastingMode,

@@ -20,7 +20,7 @@ public static class CSED_CityPreviewCache
 {
     private const string cacheFolder = "Library/CityPreviewCache";
     private const string meshPrefix = "CityPreview_";
-    private const int fileVersion = 3;
+    private const int fileVersion = 4;
 
     // GPUに送る頂点1つ分(28バイト)
     [StructLayout(LayoutKind.Sequential)]
@@ -46,6 +46,7 @@ public static class CSED_CityPreviewCache
     public class Part
     {
         public Mesh mesh;
+        public string buildingKey;  // どの建物か(CSED_BuildingSplitter.GetBuildingKey)
         public Material material;
         public int layer;
         public ShadowCastingMode shadowCastingMode;
@@ -194,6 +195,7 @@ public static class CSED_CityPreviewCache
     private static void WriteHeader(BinaryWriter writer, Part part, Header header)
     {
         writer.Write(GlobalObjectId.GetGlobalObjectIdSlow(part.material).ToString());
+        writer.Write(part.buildingKey ?? "");
         writer.Write(part.layer);
         writer.Write((int)part.shadowCastingMode);
         writer.Write(part.receiveShadows);
@@ -270,6 +272,7 @@ public static class CSED_CityPreviewCache
         var part = new Part();
         GlobalObjectId.TryParse(reader.ReadString(), out GlobalObjectId materialId);
         part.material = GlobalObjectId.GlobalObjectIdentifierToObjectSlow(materialId) as Material;
+        part.buildingKey = reader.ReadString();
         part.layer = reader.ReadInt32();
         part.shadowCastingMode = (ShadowCastingMode)reader.ReadInt32();
         part.receiveShadows = reader.ReadBoolean();

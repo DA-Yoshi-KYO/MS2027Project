@@ -10,8 +10,11 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 警戒中に、画面上部と下部の赤画像を
-/// UVスクロールによって左から右へループ表示するView。
+/// 警戒中に、画面の四隅(左上・右上・左下・右下)の赤画像を
+/// UVスクロールによってループ表示するView。
+///
+/// ・左上・左下 : 左から右へ移動する
+/// ・右上・右下 : 右から左へ移動する
 ///
 /// RectTransformの位置は変更しないため、
 /// Inspectorで設定したX・Y座標は維持される。
@@ -27,13 +30,23 @@ public sealed class CS_UIAttentionAlertView :
     [SerializeField]
     private GameObject _displayRoot;
 
-    [Header("上の赤画像")]
-    [SerializeField]
-    private RawImage _topRedImage;
+    [Header("赤画像(左は左から右へ、右は右から左へ移動)")]
 
-    [Header("下の赤画像")]
+    [Tooltip("左上(左から右へ移動)")]
     [SerializeField]
-    private RawImage _bottomRedImage;
+    private RawImage _upLeftImage;
+
+    [Tooltip("右上(右から左へ移動)")]
+    [SerializeField]
+    private RawImage _upRightImage;
+
+    [Tooltip("左下(左から右へ移動)")]
+    [SerializeField]
+    private RawImage _downLeftImage;
+
+    [Tooltip("右下(右から左へ移動)")]
+    [SerializeField]
+    private RawImage _downRightImage;
 
     [Header("UVスクロール")]
 
@@ -47,21 +60,12 @@ public sealed class CS_UIAttentionAlertView :
     private float _uvScrollAmount = 1f;
 
     [Tooltip(
-        "下画像の開始位置をずらす。"
+        "下の画像(左下・右下)の開始位置をずらす。"
         + "0なら上下同時、0.5なら半周ずらす"
     )]
     [Range(0f, 1f)]
     [SerializeField]
     private float _bottomPhaseOffset;
-
-    [Header("移動方向")]
-
-    [Tooltip(
-        "ONなら左から右、"
-        + "OFFなら右から左へ移動する"
-    )]
-    [SerializeField]
-    private bool _moveLeftToRight = true;
 
     [Header("フェードアウト")]
 
@@ -83,8 +87,10 @@ public sealed class CS_UIAttentionAlertView :
     private float _fadeElapsed;
     private CanvasGroup _canvasGroup;
 
-    private Rect _topInitialUvRect;
-    private Rect _bottomInitialUvRect;
+    private Rect _upLeftInitialUv;
+    private Rect _upRightInitialUv;
+    private Rect _downLeftInitialUv;
+    private Rect _downRightInitialUv;
 
     // =========================================================
     // 初期化
@@ -92,17 +98,17 @@ public sealed class CS_UIAttentionAlertView :
 
     private void Awake()
     {
-        if (_topRedImage != null)
-        {
-            _topRedImage.raycastTarget = false;
-            _topInitialUvRect = _topRedImage.uvRect;
-        }
+        _upLeftInitialUv =
+            InitializeImage(_upLeftImage);
 
-        if (_bottomRedImage != null)
-        {
-            _bottomRedImage.raycastTarget = false;
-            _bottomInitialUvRect = _bottomRedImage.uvRect;
-        }
+        _upRightInitialUv =
+            InitializeImage(_upRightImage);
+
+        _downLeftInitialUv =
+            InitializeImage(_downLeftImage);
+
+        _downRightInitialUv =
+            InitializeImage(_downRightImage);
 
         // 初期状態は必ず非表示にする。
         _isAlerted = false;
@@ -113,6 +119,19 @@ public sealed class CS_UIAttentionAlertView :
         }
 
         ResetUvAnimation();
+    }
+
+    // Raycastを切って、元のUVを覚える(画像が無ければ空のRect)
+    private static Rect InitializeImage(RawImage image)
+    {
+        if (image == null)
+        {
+            return default;
+        }
+
+        image.raycastTarget = false;
+
+        return image.uvRect;
     }
 
     // 表示ルートのCanvasGroup(無ければ追加する。プレハブは編集しない)
@@ -268,6 +287,12 @@ public sealed class CS_UIAttentionAlertView :
             1f
         );
 
+        ApplyAll(loopRate);
+    }
+
+    // 上は同じ位相、下は_bottomPhaseOffsetだけずらして、4枚に反映する
+    private void ApplyAll(float loopRate)
+    {
         float topRate = loopRate;
 
         float bottomRate = Mathf.Repeat(
@@ -275,29 +300,24 @@ public sealed class CS_UIAttentionAlertView :
             1f
         );
 
-        ApplyUvOffset(
-            _topRedImage,
-            _topInitialUvRect,
-            topRate
-        );
-
-        ApplyUvOffset(
-            _bottomRedImage,
-            _bottomInitialUvRect,
-            bottomRate
-        );
+        // 左は左から右(-1)、右は右から左(+1)
+        ApplyUvOffset(_upLeftImage, _upLeftInitialUv, topRate, true);
+        ApplyUvOffset(_upRightImage, _upRightInitialUv, topRate, false);
+        ApplyUvOffset(_downLeftImage, _downLeftInitialUv, bottomRate, true);
+        ApplyUvOffset(_downRightImage, _downRightInitialUv, bottomRate, false);
     }
 
     private void ApplyUvOffset(
         RawImage rawImage,
         Rect initialUvRect,
-        float rate)
+        float rate,
+        bool moveLeftToRight)
     {
         if (rawImage == null)
             return;
 
         float direction =
-            _moveLeftToRight ? -1f : 1f;
+            moveLeftToRight ? -1f : 1f;
 
         float offsetX =
             rate *
@@ -316,34 +336,24 @@ public sealed class CS_UIAttentionAlertView :
     {
         _loopElapsed = 0f;
 
-        ApplyUvOffset(
-            _topRedImage,
-            _topInitialUvRect,
-            0f
-        );
-
-        ApplyUvOffset(
-            _bottomRedImage,
-            _bottomInitialUvRect,
-            _bottomPhaseOffset
-        );
+        ApplyAll(0f);
     }
 
     private void ResetUvAnimation()
     {
         _loopElapsed = 0f;
 
-        if (_topRedImage != null)
-        {
-            _topRedImage.uvRect =
-                _topInitialUvRect;
-        }
+        if (_upLeftImage != null)
+            _upLeftImage.uvRect = _upLeftInitialUv;
 
-        if (_bottomRedImage != null)
-        {
-            _bottomRedImage.uvRect =
-                _bottomInitialUvRect;
-        }
+        if (_upRightImage != null)
+            _upRightImage.uvRect = _upRightInitialUv;
+
+        if (_downLeftImage != null)
+            _downLeftImage.uvRect = _downLeftInitialUv;
+
+        if (_downRightImage != null)
+            _downRightImage.uvRect = _downRightInitialUv;
     }
 
     // =========================================================
